@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Award, Check, ChevronDown, Keyboard, RotateCcw } from 'lucide-react';
-import { BhaktiEntry, ChantSource, SadhanaTarget } from '../types';
+import { Award, Check, ChevronDown, Keyboard, Pause, Play, RotateCcw } from 'lucide-react';
+import { BhaktiEntry, ChantSource, SadhanaTarget, TimerMode, TimerSession } from '../types';
 import {
   CASE_INSENSITIVE_TYPING,
   ResolvedMantra,
@@ -27,7 +27,19 @@ import {
   todayBreakdown,
 } from '../sadhana';
 import { STRINGS } from '../strings';
+import {
+  clearTimerSession,
+  elapsedMs,
+  finishTimer,
+  formatClockMs,
+  loadTimerSession,
+  pauseTimer,
+  resumeTimer,
+  startTimer,
+} from '../timer';
 import { CustomMantraDialog } from './CustomMantraDialog';
+
+type NaamJapTabMode = ChantSource | 'timer';
 
 const BHAKTI_DATA_UPDATED_EVENT = 'bhakti-data-updated';
 const MALA_SIZE = 108;
@@ -168,8 +180,10 @@ export function NaamJapScreen({
   // Keep reference so TypeScript and Stage 4 share the single typing sensitivity toggle
   void CASE_INSENSITIVE_TYPING;
 
-  const [mode, setMode] = useState<ChantSource>(() => {
+  const [mode, setMode] = useState<NaamJapTabMode>(() => {
     const active = getActiveSession();
+    if (active && active.count > 0) return active.source;
+    if (loadTimerSession()) return 'timer';
     return active?.source ?? 'tap';
   });
   const [selectedMantraId, setSelectedMantraId] = useState<string>(() =>
@@ -182,6 +196,17 @@ export function NaamJapScreen({
     const existing = getActiveSession();
     return existing?.count ?? 0;
   });
+
+  // Timer mode state (backed by bhakti_timer_session timestamps)
+  const [timerSession, setTimerSession] = useState<TimerSession | null>(() =>
+    loadTimerSession()
+  );
+  const [timerSubMode, setTimerSubMode] = useState<TimerMode>(
+    () => loadTimerSession()?.mode ?? 'stopwatch'
+  );
+  const [timerNowMs, setTimerNowMs] = useState<number>(() => Date.now());
+  const [confirmTimerClear, setConfirmTimerClear] = useState(false);
+  const [timerNotice, setTimerNotice] = useState<string | null>(null);
 
   const [showMalaOverlay, setShowMalaOverlay] = useState(false);
   const [overlayMaalasCount, setOverlayMaalasCount] = useState(0);
@@ -242,9 +267,8 @@ export function NaamJapScreen({
     setCustomText(loadCustomMantra());
     const active = getActiveSession();
     setSessionCount(active?.count ?? 0);
-    if (active) {
-      setMode(active.source);
-    }
+    setTimerSession(loadTimerSession());
+    setTimerNowMs(Date.now());
   }, []);
 
   const resetTypingScreen = useCallback((keepFocus: boolean) => {
@@ -278,7 +302,7 @@ export function NaamJapScreen({
   }, []);
 
   useEffect(() => {
-    if (!getActiveSession()) {
+    if (mode !== 'timer' && !getActiveSession()) {
       startSession(mode);
     }
 
@@ -289,14 +313,24 @@ export function NaamJapScreen({
           addToSession(0, active.source);
           window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
         }
+      } else {
+        setTimerSession(loadTimerSession());
+        setTimerNowMs(Date.now());
       }
     };
 
+    const handleWindowFocus = () => {
+      setTimerSession(loadTimerSession());
+      setTimerNowMs(Date.now());
+    };
+
     window.addEventListener(BHAKTI_DATA_UPDATED_EVENT, syncFromStore);
+    window.addEventListener('focus', handleWindowFocus);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.removeEventListener(BHAKTI_DATA_UPDATED_EVENT, syncFromStore);
+      window.removeEventListener('focus', handleWindowFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (malaTimerRef.current) clearTimeout(malaTimerRef.current);
       if (screenFadeTimerRef.current) clearTimeout(screenFadeTimerRef.current);
@@ -304,6 +338,17 @@ export function NaamJapScreen({
       if (focusScrollTimerRef.current) clearTimeout(focusScrollTimerRef.current);
     };
   }, [syncFromStore]);
+
+  // Tick timer display roughly once per second only while running
+  const isTimerRunning = Boolean(timerSession && timerSession.pausedAt === null);
+  useEffect(() => {
+    if (!isTimerRunning) return;
+    setTimerNowMs(Date.now());
+    const id = setInterval(() => {
+      setTimerNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isTimerRunning]);
 
   // Keep the display box and hint visible above on-screen mobile keyboards
   useEffect(() => {
@@ -336,15 +381,80 @@ export function NaamJapScreen({
     };
   }, [mode, isTypeFocused]);
 
-  const handleModeSwitch = (nextMode: ChantSource) => {
+  const handleModeSwitch = (nextMode: NaamJapTabMode) => {
     if (nextMode === mode) return;
-    endSession();
-    startSession(nextMode);
+    if (mode !== 'timer') {
+      endSession();
+    }
+    if (nextMode !== 'timer') {
+      startSession(nextMode);
+    }
     resetTypingScreen(false);
     setMode(nextMode);
+    setIsMantraOpen(false);
     setSessionCount(0);
     setConfirmClear(false);
+    setConfirmTimerClear(false);
     setStatusMessage(null);
+    setTimerNotice(null);
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+  };
+
+  const handleStartStopwatch = () => {
+    const existing = loadTimerSession();
+    if (existing) return;
+    const created = startTimer('stopwatch');
+    setTimerSession(created);
+    setTimerNowMs(Date.now());
+    setConfirmTimerClear(false);
+    setTimerNotice(null);
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+  };
+
+  const handlePauseStopwatch = () => {
+    const updated = pauseTimer();
+    setTimerSession(updated);
+    setTimerNowMs(Date.now());
+    setTimerNotice(null);
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+  };
+
+  const handleResumeStopwatch = () => {
+    const updated = resumeTimer();
+    setTimerSession(updated);
+    setTimerNowMs(Date.now());
+    setConfirmTimerClear(false);
+    setTimerNotice(null);
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+  };
+
+  const handleFinishStopwatch = () => {
+    const now = Date.now();
+    const active = timerSession ?? loadTimerSession();
+    if (!active) return;
+
+    const result = finishTimer(active, now);
+    if (!result) {
+      setTimerNotice(STRINGS.naamJap.timer.underMinDuration);
+      return;
+    }
+
+    const paused = active.pausedAt === null ? pauseTimer(now) : active;
+    setTimerSession(paused);
+    setTimerNowMs(now);
+    setConfirmTimerClear(false);
+    setTimerNotice(
+      STRINGS.naamJap.timer.readyToLogStatus(formatDuration(result.minutes))
+    );
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+  };
+
+  const handleConfirmClearTimer = () => {
+    clearTimerSession();
+    setTimerSession(null);
+    setTimerNowMs(Date.now());
+    setConfirmTimerClear(false);
+    setTimerNotice(STRINGS.naamJap.timer.clearedStatus);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
 
@@ -550,6 +660,7 @@ export function NaamJapScreen({
   };
 
   const handleFinishSession = () => {
+    if (mode === 'timer') return;
     const finished = endSession();
     startSession(mode);
     resetTypingScreen(false);
@@ -574,6 +685,7 @@ export function NaamJapScreen({
   };
 
   const handleConfirmClear = () => {
+    if (mode === 'timer') return;
     clearSession();
     startSession(mode);
     resetTypingScreen(false);
@@ -592,6 +704,17 @@ export function NaamJapScreen({
       e.preventDefault();
     }
   };
+
+  const stopwatchElapsedMs =
+    timerSession && timerSession.mode === 'stopwatch'
+      ? elapsedMs(timerSession, timerNowMs)
+      : 0;
+  const stopwatchClockText = formatClockMs(stopwatchElapsedMs, true);
+  const stopwatchStateLabel = !timerSession || timerSession.mode !== 'stopwatch'
+    ? STRINGS.naamJap.timer.states.ready
+    : timerSession.pausedAt === null
+      ? STRINGS.naamJap.timer.states.running
+      : STRINGS.naamJap.timer.states.paused;
 
   const intoMala = sessionCount % MALA_SIZE;
   const completedSessionMaalas = Math.floor(sessionCount / MALA_SIZE);
@@ -685,13 +808,13 @@ export function NaamJapScreen({
         {headerSlot}
 
         <div className="px-6 flex-1 flex flex-col gap-3">
-          {/* 1. Mode Switcher: Tap | Type */}
+          {/* 1. Mode Switcher: Tap | Type | Timer */}
           <div
             role="tablist"
             aria-label={STRINGS.naamJap.modeSwitcherAria}
             className="flex p-1 rounded-2xl bg-surface-muted gap-1"
           >
-            {(['tap', 'type'] as ChantSource[]).map((item) => {
+            {(['tap', 'type', 'timer'] as NaamJapTabMode[]).map((item) => {
               const isActive = mode === item;
               return (
                 <button
@@ -725,8 +848,10 @@ export function NaamJapScreen({
             })}
           </div>
 
-          {/* 2. Mantra Selector (shared across Tap & Type modes) */}
-          <div className="relative">
+          {mode !== 'timer' ? (
+            <>
+              {/* 2. Mantra Selector (shared across Tap & Type modes) */}
+              <div className="relative">
             <button
               type="button"
               onClick={() => setIsMantraOpen((prev) => !prev)}
@@ -1235,6 +1360,217 @@ export function NaamJapScreen({
               ? STRINGS.naamJap.caption
               : STRINGS.naamJap.typing.caption}
           </p>
+            </>
+          ) : (
+            <div className="flex flex-col gap-3 pt-0.5">
+              {/* Sub-Switch: Stopwatch | Timer */}
+              <div
+                role="tablist"
+                aria-label={STRINGS.naamJap.timer.subModeAria}
+                className="flex p-1 rounded-2xl bg-surface-muted gap-1"
+              >
+                {(['stopwatch', 'countdown'] as TimerMode[]).map((sub) => {
+                  const isActive = timerSubMode === sub;
+                  return (
+                    <button
+                      key={sub}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        if (sub === timerSubMode) return;
+                        setTimerSubMode(sub);
+                        setConfirmTimerClear(false);
+                        setTimerNotice(null);
+                      }}
+                      className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold relative cursor-pointer transition-colors ${
+                        isActive
+                          ? 'text-primary'
+                          : 'text-text-muted hover:text-foreground'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId={`naam-jap-timer-submode-pill-${instanceId}`}
+                          transition={{
+                            type: 'spring',
+                            stiffness: 380,
+                            damping: 30,
+                          }}
+                          className="absolute inset-0 rounded-xl bg-surface shadow-sm"
+                        />
+                      )}
+                      <span className="relative z-10">
+                        {STRINGS.naamJap.timer.subModes[sub]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {timerSubMode === 'stopwatch' ? (
+                <div className="flex flex-col items-center gap-3">
+                  {timerSession && timerSession.mode !== 'stopwatch' ? (
+                    <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card p-6 text-center flex flex-col items-center gap-3">
+                      <p className="text-sm font-medium text-foreground">
+                        {STRINGS.naamJap.timer.otherSessionActive(
+                          STRINGS.naamJap.timer.subModes[timerSession.mode]
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setTimerSubMode(timerSession.mode)}
+                        className="min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action active:scale-95 transition-transform cursor-pointer"
+                      >
+                        {STRINGS.naamJap.timer.switchToActiveSession(
+                          STRINGS.naamJap.timer.subModes[timerSession.mode]
+                        )}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Calm Circular Stopwatch Display */}
+                      <div className="w-52 h-52 rounded-full border-2 border-primary/20 bg-surface shadow-card flex flex-col items-center justify-center px-5 text-center relative">
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-3 rounded-full border border-border-subtle"
+                        />
+                        <span
+                          className={`relative z-10 text-xs font-semibold uppercase tracking-wider mb-1.5 ${
+                            timerSession?.pausedAt === null && timerSession
+                              ? 'text-accent-text'
+                              : 'text-text-muted'
+                          }`}
+                        >
+                          {stopwatchStateLabel}
+                        </span>
+                        <div
+                          aria-live="off"
+                          className="relative z-10 text-[32px] leading-none font-semibold tracking-tight text-foreground tabular-nums"
+                        >
+                          {stopwatchClockText}
+                        </div>
+                      </div>
+
+                      {/* Stopwatch Controls */}
+                      {!timerSession ? (
+                        <div className="w-full flex items-center">
+                          <button
+                            type="button"
+                            onClick={handleStartStopwatch}
+                            className="w-full min-h-[48px] px-6 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action active:scale-95 transition-transform flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <Play size={16} />
+                            <span>{STRINGS.naamJap.timer.startButton}</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="w-full flex flex-col gap-2.5">
+                          <div className="flex items-center gap-2.5">
+                            {timerSession.pausedAt === null ? (
+                              <button
+                                type="button"
+                                onClick={handlePauseStopwatch}
+                                className="flex-1 min-h-[48px] px-5 rounded-full border border-border-subtle bg-surface text-foreground text-sm font-semibold shadow-card hover:border-primary/40 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                              >
+                                <Pause size={16} />
+                                <span>{STRINGS.naamJap.timer.pauseButton}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleResumeStopwatch}
+                                className="flex-1 min-h-[48px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action active:scale-95 transition-transform flex items-center justify-center gap-2 cursor-pointer"
+                              >
+                                <Play size={16} />
+                                <span>{STRINGS.naamJap.timer.resumeButton}</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={handleFinishStopwatch}
+                              className={`flex-1 min-h-[48px] px-5 rounded-full text-sm font-semibold active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
+                                timerSession.pausedAt === null
+                                  ? 'bg-action-bg text-action-fg shadow-action'
+                                  : 'border border-border-subtle bg-surface text-foreground shadow-card hover:border-primary/40'
+                              }`}
+                            >
+                              {STRINGS.naamJap.timer.finishButton}
+                            </button>
+                          </div>
+
+                          {!confirmTimerClear ? (
+                            <div className="flex justify-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmTimerClear(true);
+                                  setTimerNotice(null);
+                                }}
+                                className="min-h-[44px] px-5 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground hover:border-primary/40 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <RotateCcw size={14} />
+                                <span>{STRINGS.naamJap.timer.clearButton}</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <motion.div
+                              initial={{ opacity: 0, y: -4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className="w-full rounded-[24px] border border-border-subtle bg-surface p-3.5 flex flex-col gap-2 shadow-card"
+                            >
+                              <p className="text-xs font-semibold text-foreground text-center">
+                                {STRINGS.naamJap.timer.clearConfirmTitle}
+                              </p>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={handleConfirmClearTimer}
+                                  className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action cursor-pointer active:scale-95 transition-transform"
+                                >
+                                  {STRINGS.naamJap.timer.clearConfirmYes}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmTimerClear(false)}
+                                  className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer active:scale-95 transition-transform"
+                                >
+                                  {STRINGS.naamJap.timer.clearConfirmCancel}
+                                </button>
+                              </div>
+                            </motion.div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Quiet Timer Status */}
+                      {timerNotice && (
+                        <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card px-4 py-3 text-center">
+                          <p className="text-xs font-medium text-foreground">
+                            {timerNotice}
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card p-6 text-center flex flex-col items-center gap-2">
+                  <p className="text-base font-semibold text-foreground">
+                    {STRINGS.naamJap.timer.countdownPlaceholderTitle}
+                  </p>
+                  <p className="text-xs text-text-muted leading-relaxed">
+                    {STRINGS.naamJap.timer.countdownPlaceholderBody}
+                  </p>
+                </div>
+              )}
+
+              <p className="text-xs text-text-muted text-center leading-relaxed pt-1 pb-2">
+                {STRINGS.naamJap.timer.caption}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

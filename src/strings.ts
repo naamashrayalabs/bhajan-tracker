@@ -202,8 +202,43 @@ export const STRINGS = {
     modes: {
       tap: 'Tap',
       type: 'Type',
+      timer: 'Timer',
     },
     modeSwitcherAria: 'Choose Naam Jap mode',
+    timer: {
+      subModes: {
+        stopwatch: 'Stopwatch',
+        countdown: 'Timer',
+      },
+      subModeAria: 'Choose Stopwatch or Countdown Timer',
+      states: {
+        ready: 'Ready',
+        running: 'Running',
+        paused: 'Paused',
+      },
+      startButton: 'Start',
+      pauseButton: 'Pause',
+      resumeButton: 'Resume',
+      finishButton: 'Finish',
+      clearButton: 'Clear',
+      clearConfirmTitle: 'Clear this timed session without saving?',
+      clearConfirmYes: 'Yes, clear',
+      clearConfirmCancel: 'Keep',
+      clearedStatus: 'Timer session cleared.',
+      underMinDuration:
+        'Under 30 seconds is not logged yet. Keep going or clear.',
+      readyToLogStatus: (formattedMinutes: string) =>
+        `Recorded ${formattedMinutes} ready to save.`,
+      otherSessionActive: (activeLabel: string) =>
+        `A ${activeLabel} session is already in progress.`,
+      switchToActiveSession: (activeLabel: string) =>
+        `Return to ${activeLabel}`,
+      countdownPlaceholderTitle: 'Countdown timer',
+      countdownPlaceholderBody:
+        'Set a custom time session in the next stage.',
+      caption:
+        'Spend quiet time in remembrance. Every moment offered with devotion counts.',
+    },
     mantraLabel: 'Mantra',
     mantraSelectorAria: 'Select mantra',
     mantraListAria: 'Available mantras',
