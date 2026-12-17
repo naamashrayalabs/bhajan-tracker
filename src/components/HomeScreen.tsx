@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar } from 'lucide-react';
+import { Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar, ChevronRight } from 'lucide-react';
 import {
   BhaktiEntry,
   LogMethod,
@@ -9,6 +9,7 @@ import {
   TargetUnit,
   Theme,
   TimerMode,
+  TimerSession,
 } from '../types';
 import {
   endSession,
@@ -36,8 +37,12 @@ import {
 import { STRINGS } from '../strings';
 import {
   clearTimerSession,
+  elapsedMs,
   FinishTimerResult,
+  formatClockMs,
+  formatCountdownMs,
   loadTimerSession,
+  remainingMs,
 } from '../timer';
 import { YearlyGrid } from './YearGrid';
 import { InsightsScreen } from './InsightsScreen';
@@ -243,8 +248,10 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const [logApproxNaam, setLogApproxNaam] = useState<string>('');
   const [logDate, setLogDate] = useState<string>(() => getLocalDateString());
   const [isLoggingFromTimer, setIsLoggingFromTimer] = useState(false);
-  const [hasTimerInStorage, setHasTimerInStorage] = useState<boolean>(
-    () => loadTimerSession() !== null
+  const [activeTimerSession, setActiveTimerSession] =
+    useState<TimerSession | null>(() => loadTimerSession());
+  const [timerBannerNowMs, setTimerBannerNowMs] = useState<number>(() =>
+    Date.now()
   );
   const [timerLaunchIntent, setTimerLaunchIntent] = useState<{
     nonce: number;
@@ -268,16 +275,54 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     setTarget(loadTarget());
     setTargetHistory(loadTargetHistory());
     setEntries(loadEntries());
-    setHasTimerInStorage(loadTimerSession() !== null);
+    setActiveTimerSession(loadTimerSession());
+    setTimerBannerNowMs(Date.now());
   }, []);
 
   useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState !== 'hidden') {
+        setActiveTimerSession(loadTimerSession());
+        setTimerBannerNowMs(Date.now());
+      }
+    };
+
     window.addEventListener(BHAKTI_DATA_UPDATED_EVENT, syncFromStorage);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     return () => {
       window.removeEventListener(BHAKTI_DATA_UPDATED_EVENT, syncFromStorage);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, [syncFromStorage]);
+
+  // Update Home's quiet timer reminder clock once a second while active timer is running
+  const isBannerTimerRunning = Boolean(
+    activeMainTab === 'home' &&
+      activeTimerSession &&
+      activeTimerSession.pausedAt === null
+  );
+  useEffect(() => {
+    if (!isBannerTimerRunning) return;
+    setTimerBannerNowMs(Date.now());
+    const id = setInterval(() => {
+      setTimerBannerNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isBannerTimerRunning]);
+
+  const timerBannerText = useMemo(() => {
+    if (!activeTimerSession) return null;
+    const clock =
+      activeTimerSession.mode === 'countdown'
+        ? formatCountdownMs(remainingMs(activeTimerSession, timerBannerNowMs))
+        : formatClockMs(elapsedMs(activeTimerSession, timerBannerNowMs), false);
+    return activeTimerSession.pausedAt === null
+      ? STRINGS.home.timerRunningBanner(clock)
+      : STRINGS.home.timerPausedBanner(clock);
+  }, [activeTimerSession, timerBannerNowMs]);
 
   const progress = progressToday(target, entries);
   const breakdown = todayBreakdown(entries);
@@ -417,7 +462,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const openLogSheet = () => {
     const defaultMethod = getLastUsedMethod(entries, target);
     setIsLoggingFromTimer(false);
-    setHasTimerInStorage(loadTimerSession() !== null);
+    setActiveTimerSession(loadTimerSession());
     setLogMethod(defaultMethod);
     setLogValue('');
     setLogApproxNaam('');
@@ -427,7 +472,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
   const openLogSheetFromTimer = (result: FinishTimerResult) => {
     setIsLoggingFromTimer(true);
-    setHasTimerInStorage(true);
+    setActiveTimerSession(loadTimerSession());
     setLogMethod('time');
     setLogValue(String(result.minutes));
     setLogApproxNaam('');
@@ -447,6 +492,19 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     setTimerLaunchIntent({
       nonce: Date.now(),
       subMode: activeTimer ? activeTimer.mode : 'stopwatch',
+    });
+    setActiveMainTab('naam_jap');
+  };
+
+  const handleOpenActiveTimerFromBanner = () => {
+    const activeTimer = loadTimerSession();
+    if (!activeTimer) {
+      setActiveTimerSession(null);
+      return;
+    }
+    setTimerLaunchIntent({
+      nonce: Date.now(),
+      subMode: activeTimer.mode,
     });
     setActiveMainTab('naam_jap');
   };
@@ -504,7 +562,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     if (isLoggingFromTimer) {
       clearTimerSession();
       setIsLoggingFromTimer(false);
-      setHasTimerInStorage(false);
+      setActiveTimerSession(null);
     }
     setEntries(nextEntries);
     setShowLogSheet(false);
@@ -672,6 +730,21 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             </button>
           }
         />
+
+        {/* Quiet Running/Paused Timer Banner (when active on Home) */}
+        {timerBannerText && (
+          <button
+            type="button"
+            onClick={handleOpenActiveTimerFromBanner}
+            aria-label={STRINGS.home.timerBannerAria}
+            className="mx-5 mb-3 px-4 py-2.5 min-h-[44px] rounded-[20px] border border-border-subtle bg-surface shadow-card flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform cursor-pointer shrink-0"
+          >
+            <span className="text-xs font-medium text-foreground tabular-nums">
+              {timerBannerText}
+            </span>
+            <ChevronRight size={15} className="text-accent-text shrink-0" />
+          </button>
+        )}
 
         {/* 2. Progress Card */}
         <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
@@ -1148,7 +1221,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     onClick={handleGoToTimerFromSheet}
                     className="min-h-[44px] px-3 text-xs font-medium text-accent-text hover:opacity-80 active:scale-[0.98] transition-all cursor-pointer"
                   >
-                    {hasTimerInStorage
+                    {activeTimerSession !== null
                       ? STRINGS.logging.returnToTimerLink
                       : STRINGS.logging.startTimerLink}
                   </button>

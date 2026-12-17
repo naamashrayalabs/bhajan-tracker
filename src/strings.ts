@@ -69,6 +69,11 @@ export const STRINGS = {
     progressTitle: "Today's Progress",
     editTargetAria: 'Change daily target',
     editTargetAction: 'Edit target',
+    timerRunningBanner: (formattedClock: string) =>
+      `Timer running ${formattedClock}`,
+    timerPausedBanner: (formattedClock: string) =>
+      `Timer paused ${formattedClock}`,
+    timerBannerAria: 'Return to timer',
     noTargetTitle: 'No daily target set yet',
     noTargetAction: 'Set daily target',
     targetOf: (current: string, target: string) => `${current} of ${target}`,
