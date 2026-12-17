@@ -28,52 +28,52 @@ export function LanguageScreen({
   const getCardClass = (lang: 'en' | 'hi') => {
     const isSelected = selectedLang === lang;
     const base =
-      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-card-3d flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985]';
+      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-tactile flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985]';
     return isSelected
-      ? `${base} bg-surface-selected border-border-selected`
-      : `${base} bg-card border-border-3d active:border-accent`;
+      ? `${base} bg-action-bg border-border-action`
+      : `${base} bg-surface border-border-tactile active:border-primary`;
   };
 
   const getIconBoxClass = (lang: 'en' | 'hi') => {
     const isSelected = selectedLang === lang;
     const base =
-      'w-[52px] h-[52px] rounded-[18px] flex items-center justify-center shrink-0 shadow-icon-box transition-colors duration-[250ms]';
+      'w-[52px] h-[52px] rounded-[18px] flex items-center justify-center shrink-0 shadow-icon transition-colors duration-[250ms]';
     return isSelected
-      ? `${base} bg-surface-selected-foreground/10`
+      ? `${base} bg-action-fg/10`
       : `${base} bg-icon-tile`;
   };
 
   const getIconTextClass = (lang: 'en' | 'hi') => {
     const isSelected = selectedLang === lang;
     return `text-lg font-bold transition-colors duration-[250ms] ${
-      isSelected ? 'text-surface-selected-foreground' : 'text-foreground'
+      isSelected ? 'text-action-fg' : 'text-foreground'
     }`;
   };
 
   const getTitleClass = (lang: 'en' | 'hi') => {
     const isSelected = selectedLang === lang;
     return `text-base font-semibold transition-colors duration-[250ms] ${
-      isSelected ? 'text-surface-selected-foreground' : 'text-foreground'
+      isSelected ? 'text-action-fg' : 'text-foreground'
     }`;
   };
 
   const getSubtitleClass = (lang: 'en' | 'hi') => {
     const isSelected = selectedLang === lang;
     return `text-sm mt-0.5 transition-colors duration-[250ms] ${
-      isSelected ? 'text-surface-selected-foreground/80' : 'text-muted-foreground'
+      isSelected ? 'text-action-subtle' : 'text-text-muted'
     }`;
   };
 
   const getChevronClass = (lang: 'en' | 'hi') => {
     const isSelected = selectedLang === lang;
     return `ml-auto transition-colors duration-[250ms] ${
-      isSelected ? 'text-surface-selected-subtle' : 'text-chevron-muted'
+      isSelected ? 'text-action-subtle' : 'text-text-muted'
     }`;
   };
 
   return (
     <div className="h-full flex flex-col items-center justify-center bg-background p-8 gap-10 relative">
-      <div className="absolute top-4 right-4 flex items-center bg-card border border-border rounded-full p-1 gap-1 z-10">
+      <div className="absolute top-4 right-4 flex items-center bg-surface border border-border-subtle rounded-full p-1 gap-1 z-10">
         <button
           onClick={onThemeToggle}
           className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 ${
@@ -82,7 +82,7 @@ export function LanguageScreen({
         >
           <Sun
             size={14}
-            className={currentTheme === 'light' ? 'text-primary' : 'text-muted-foreground'}
+            className={currentTheme === 'light' ? 'text-primary' : 'text-text-muted'}
           />
         </button>
 
@@ -94,7 +94,7 @@ export function LanguageScreen({
         >
           <Moon
             size={14}
-            className={currentTheme === 'dark' ? 'text-primary' : 'text-muted-foreground'}
+            className={currentTheme === 'dark' ? 'text-primary' : 'text-text-muted'}
           />
         </button>
       </div>
@@ -111,7 +111,7 @@ export function LanguageScreen({
         <h2 className="text-2xl font-semibold text-foreground text-center mt-5">
           Choose Your Language
         </h2>
-        <p className="text-sm text-muted-foreground text-center mt-1">
+        <p className="text-sm text-text-muted text-center mt-1">
           You can change this anytime in Settings
         </p>
 
@@ -147,7 +147,7 @@ export function LanguageScreen({
       </div>
 
       <div className="absolute bottom-8 left-0 right-0 text-center">
-        <span className="text-xs text-muted-foreground/50 font-medium tracking-wide">
+        <span className="text-xs text-text-muted/50 font-medium tracking-wide">
           Bhajan Tracker
         </span>
       </div>

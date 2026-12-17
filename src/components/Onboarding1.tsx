@@ -44,50 +44,50 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
 
   const getCardClass = (isSelected: boolean) => {
     const base =
-      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-card-3d flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985]';
+      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-tactile flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985]';
     return isSelected
-      ? `${base} bg-surface-selected border-border-selected`
-      : `${base} bg-card border-border-3d active:border-accent`;
+      ? `${base} bg-action-bg border-border-action`
+      : `${base} bg-surface border-border-tactile active:border-primary`;
   };
 
   const getTitleClass = (isSelected: boolean) =>
     `text-sm font-semibold transition-colors duration-[250ms] ${
-      isSelected ? 'text-surface-selected-foreground' : 'text-foreground'
+      isSelected ? 'text-action-fg' : 'text-foreground'
     }`;
 
   const getSubtitleClass = (isSelected: boolean) =>
     `text-xs transition-colors duration-[250ms] mt-0.5 ${
-      isSelected ? 'text-surface-selected-foreground/80' : 'text-muted-foreground'
+      isSelected ? 'text-action-subtle' : 'text-text-muted'
     }`;
 
   const getAvatarClass = (isSelected: boolean) =>
     `w-11 h-11 rounded-full flex items-center justify-center shrink-0 overflow-hidden transition-colors duration-[250ms] ${
       isSelected
-        ? 'bg-surface-selected-chip text-surface-selected-foreground'
-        : 'bg-muted text-muted-foreground'
+        ? 'bg-action-chip text-action-fg'
+        : 'bg-surface-muted text-text-muted'
     }`;
 
   const getIconColorClass = (isSelected: boolean) =>
-    isSelected ? 'text-surface-selected-foreground' : 'text-muted-foreground';
+    isSelected ? 'text-action-fg' : 'text-text-muted';
 
   return (
     <div className="h-full flex flex-col bg-background">
       <div className="px-6 pt-4 pb-2 flex items-center justify-between">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+        <span className="text-xs font-semibold text-text-muted uppercase tracking-widest">
           STEP 1 OF 3
         </span>
         <div />
       </div>
 
       <div className="mx-6 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden bg-progress-track">
-        <div className="h-full rounded-full transition-all duration-500 bg-surface-selected" style={{ width: '33.33%' }} />
+        <div className="h-full rounded-full transition-all duration-500 bg-action-bg" style={{ width: '33.33%' }} />
       </div>
 
       <div className="px-6 mb-6">
         <h1 className="text-2xl font-semibold text-foreground font-serif leading-tight">
           Welcome to Bhajan Tracker
         </h1>
-        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+        <p className="text-sm text-text-muted mt-2 leading-relaxed">
           {"Let's personalize your daily sadhana and chanting journey"}
         </p>
       </div>
@@ -96,14 +96,14 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
         Are you initiated by a Guru?
       </h2>
 
-      <div className="mx-6 mb-4 flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-3">
-        <Search size={16} className="text-muted-foreground shrink-0" />
+      <div className="mx-6 mb-4 flex items-center gap-2 bg-surface border border-border-subtle rounded-xl px-4 py-3">
+        <Search size={16} className="text-text-muted shrink-0" />
         <input
           type="text"
           placeholder="Search Gurudev..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
+          className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-text-muted"
         />
       </div>
 
@@ -131,7 +131,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
               </div>
               <CheckCircle
                 size={16}
-                className={`transition-colors duration-[250ms] ${isSelected ? 'text-surface-selected-foreground' : 'invisible'}`}
+                className={`transition-colors duration-[250ms] ${isSelected ? 'text-action-fg' : 'invisible'}`}
               />
             </div>
           );
@@ -150,7 +150,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
           </div>
           <CheckCircle
             size={16}
-            className={`transition-colors duration-[250ms] ${selectedGuru === 'other' ? 'text-surface-selected-foreground' : 'invisible'}`}
+            className={`transition-colors duration-[250ms] ${selectedGuru === 'other' ? 'text-action-fg' : 'invisible'}`}
           />
         </div>
 
@@ -173,10 +173,10 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
                     setCustomGuruTouched(true);
                   }}
                   onBlur={() => setCustomGuruTouched(true)}
-                  className={`w-full px-5 py-4 rounded-[20px] bg-card border-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-all duration-200 ${
+                  className={`w-full px-5 py-4 rounded-[20px] bg-surface border-2 text-sm text-foreground placeholder:text-text-muted outline-none transition-all duration-200 ${
                     customGuruName.trim() === '' && customGuruTouched
                       ? 'border-destructive/80 focus:border-destructive'
-                      : 'border-border-3d focus:border-surface-selected'
+                      : 'border-border-tactile focus:border-primary'
                   }`}
                 />
                 {customGuruName.trim() === '' && customGuruTouched && (
@@ -191,7 +191,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
                 placeholder="Sampradaya (Optional)"
                 value={customSampradaya}
                 onChange={(e) => setCustomSampradaya(e.target.value)}
-                className="w-full px-5 py-4 rounded-[20px] bg-card border-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-all duration-200 border-border-3d focus:border-surface-selected"
+                className="w-full px-5 py-4 rounded-[20px] bg-surface border-2 text-sm text-foreground placeholder:text-text-muted outline-none transition-all duration-200 border-border-tactile focus:border-primary"
               />
             </motion.div>
           )}
@@ -210,7 +210,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
           </div>
           <CheckCircle
             size={16}
-            className={`transition-colors duration-[250ms] ${selectedGuru === 'not-initiated' ? 'text-surface-selected-foreground' : 'invisible'}`}
+            className={`transition-colors duration-[250ms] ${selectedGuru === 'not-initiated' ? 'text-action-fg' : 'invisible'}`}
           />
         </div>
       </div>
@@ -221,7 +221,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
           disabled={!selectedGuru || (selectedGuru === 'other' && !customGuruName.trim())}
           className={`w-full py-4 rounded-2xl font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
             (!selectedGuru || (selectedGuru === 'other' && !customGuruName.trim()))
-              ? 'bg-muted text-muted-foreground cursor-not-allowed pointer-events-none'
+              ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
               : 'bg-foreground text-background active:scale-[0.98] cursor-pointer'
           }`}
         >

@@ -23,21 +23,21 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
 
   const getCardClass = (isSelected: boolean) => {
     const base =
-      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-card-3d flex items-center justify-between cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] min-h-[56px]';
+      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-tactile flex items-center justify-between cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] min-h-[56px]';
     return isSelected
-      ? `${base} bg-surface-selected border-border-selected`
-      : `${base} bg-card border-border-3d active:border-accent`;
+      ? `${base} bg-action-bg border-border-action`
+      : `${base} bg-surface border-border-tactile active:border-primary`;
   };
 
   const getTitleClass = (isSelected: boolean) =>
     `text-sm font-semibold transition-colors duration-[250ms] ${
-      isSelected ? 'text-surface-selected-foreground' : 'text-foreground'
+      isSelected ? 'text-action-fg' : 'text-foreground'
     }`;
 
   return (
     <div className="h-full flex flex-col bg-background">
       <div className="px-6 pt-4 pb-2 flex items-center justify-between">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+        <span className="text-xs font-semibold text-text-muted uppercase tracking-widest">
           {STRINGS.onboarding2.stepLabel}
         </span>
         <div />
@@ -45,7 +45,7 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
 
       <div className="mx-6 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden bg-progress-track">
         <div
-          className="h-full rounded-full transition-all duration-500 bg-surface-selected"
+          className="h-full rounded-full transition-all duration-500 bg-action-bg"
           style={{ width: '66.66%' }}
         />
       </div>
@@ -73,7 +73,7 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
                 <CheckCircle
                   size={18}
                   className={`transition-colors duration-[250ms] ${
-                    isSelected ? 'text-surface-selected-foreground' : 'invisible'
+                    isSelected ? 'text-action-fg' : 'invisible'
                   }`}
                 />
               </div>
@@ -88,7 +88,7 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
           disabled={!isEnabled}
           className={`w-full py-4 rounded-2xl font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
             !isEnabled
-              ? 'bg-muted text-muted-foreground cursor-not-allowed pointer-events-none'
+              ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
               : 'bg-foreground text-background active:scale-[0.98] cursor-pointer'
           }`}
         >

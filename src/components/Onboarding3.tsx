@@ -212,7 +212,7 @@ export function Onboarding3({
   return (
     <div className="h-full flex flex-col bg-background overflow-y-auto">
       <div className="px-6 pt-4 pb-2 flex items-center justify-between shrink-0">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+        <span className="text-xs font-semibold text-text-muted uppercase tracking-widest">
           {STRINGS.onboarding3.stepLabel}
         </span>
         <div />
@@ -220,7 +220,7 @@ export function Onboarding3({
 
       <div className="mx-6 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden shrink-0 bg-progress-track">
         <div
-          className="h-full rounded-full transition-all duration-500 bg-surface-selected"
+          className="h-full rounded-full transition-all duration-500 bg-action-bg"
           style={{ width: '100%' }}
         />
       </div>
@@ -229,7 +229,7 @@ export function Onboarding3({
         <h1 className="text-2xl font-semibold text-foreground font-serif leading-tight">
           {STRINGS.onboarding3.title}
         </h1>
-        <p className="text-sm text-muted-foreground mt-1.5">
+        <p className="text-sm text-text-muted mt-1.5">
           {STRINGS.onboarding3.subtitle}
         </p>
       </div>
@@ -249,10 +249,10 @@ export function Onboarding3({
           return (
             <div
               key={optionId}
-              className={`rounded-[24px] border-b-[6px] shadow-card-3d transition-all duration-200 overflow-hidden ${
+              className={`rounded-[24px] border-b-[6px] shadow-tactile transition-all duration-200 overflow-hidden ${
                 isChecked && !isExpanded
-                  ? 'bg-surface-selected border-border-selected'
-                  : 'bg-card border-border-3d'
+                  ? 'bg-action-bg border-border-action'
+                  : 'bg-surface border-border-tactile'
               }`}
             >
               {/* Checkbox Row Header */}
@@ -280,9 +280,9 @@ export function Onboarding3({
                     className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
                       isChecked
                         ? isExpanded
-                          ? 'bg-primary border-primary text-white'
-                          : 'bg-surface-selected-foreground border-surface-selected-foreground text-surface-selected'
-                        : 'border-border bg-background text-transparent'
+                          ? 'bg-action-bg border-action-bg text-action-fg'
+                          : 'bg-action-fg border-action-fg text-action-bg'
+                        : 'border-border-subtle bg-surface-recessed text-transparent'
                     }`}
                   >
                     <Check size={13} strokeWidth={3} />
@@ -292,7 +292,7 @@ export function Onboarding3({
                 <span
                   className={`text-base font-semibold flex-1 ${
                     isChecked && !isExpanded
-                      ? 'text-surface-selected-foreground'
+                      ? 'text-action-fg'
                       : 'text-foreground'
                   }`}
                 >
@@ -304,7 +304,7 @@ export function Onboarding3({
                     className={`px-3 py-1 rounded-full text-xs font-semibold ${
                       isExpanded
                         ? 'bg-primary/15 text-primary'
-                        : 'bg-surface-selected-badge text-surface-selected-foreground'
+                        : 'bg-action-badge text-action-fg'
                     }`}
                   >
                     {formatSavedBadge(optionId, savedVal)}
@@ -317,8 +317,8 @@ export function Onboarding3({
                     isExpanded ? 'rotate-180' : ''
                   } ${
                     isChecked && !isExpanded
-                      ? 'text-surface-selected-subtle'
-                      : 'text-chevron-muted'
+                      ? 'text-action-subtle'
+                      : 'text-text-muted'
                   }`}
                 />
               </div>
@@ -333,13 +333,13 @@ export function Onboarding3({
                     transition={{ duration: 0.2, ease: 'easeInOut' }}
                     className="overflow-hidden"
                   >
-                    <div className="px-5 pb-5 pt-2 border-t border-border/50 flex flex-col gap-3">
+                    <div className="px-5 pb-5 pt-2 border-t border-divider flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-2 pt-1">
                         <button
                           type="button"
                           onClick={() => handleStep(optionId, -1)}
                           aria-label={`Decrease ${option.label}`}
-                          className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-muted text-foreground flex items-center justify-center active:scale-95 transition-transform duration-100 cursor-pointer shrink-0"
+                          className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform duration-100 cursor-pointer shrink-0"
                         >
                           <Minus size={20} />
                         </button>
@@ -356,7 +356,7 @@ export function Onboarding3({
                             className={`w-full text-center bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] transition-colors ${
                               draftStr
                                 ? 'text-3xl font-bold text-primary'
-                                : 'text-xs font-medium text-foreground placeholder:text-muted-foreground'
+                                : 'text-xs font-medium text-foreground placeholder:text-text-muted'
                             }`}
                           />
                         </div>
@@ -365,7 +365,7 @@ export function Onboarding3({
                           type="button"
                           onClick={() => handleStep(optionId, 1)}
                           aria-label={`Increase ${option.label}`}
-                          className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-muted text-foreground flex items-center justify-center active:scale-95 transition-transform duration-100 cursor-pointer shrink-0"
+                          className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform duration-100 cursor-pointer shrink-0"
                         >
                           <Plus size={20} />
                         </button>
@@ -376,7 +376,7 @@ export function Onboarding3({
                           {getUnitPerDayLabel(optionId, draftNum)}
                         </p>
                         {conversionText && (
-                          <p className="text-xs font-medium text-muted-foreground mt-0.5">
+                          <p className="text-xs font-medium text-text-muted mt-0.5">
                             {conversionText}
                           </p>
                         )}
@@ -384,7 +384,7 @@ export function Onboarding3({
 
                       {suggestion !== null && (
                         <div className="flex items-center justify-center gap-2 flex-wrap">
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs text-text-muted">
                             {STRINGS.onboarding3.suggestionPrefix}
                           </span>
                           <button
@@ -392,8 +392,8 @@ export function Onboarding3({
                             onClick={() => handleApplySuggestion(optionId)}
                             className={`min-h-[44px] px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                               draftNum === suggestion
-                                ? 'bg-surface-selected text-surface-selected-foreground border-border-selected'
-                                : 'bg-background text-foreground border-border-3d'
+                                ? 'bg-action-bg text-action-fg border-border-action'
+                                : 'bg-surface-recessed text-foreground border-border-subtle'
                             }`}
                           >
                             {formatSavedBadge(optionId, suggestion)}
@@ -407,8 +407,8 @@ export function Onboarding3({
                         disabled={draftNum <= 0}
                         className={`w-full min-h-[48px] py-3 rounded-2xl text-sm font-semibold transition-all duration-150 flex items-center justify-center ${
                           draftNum > 0
-                            ? 'bg-surface-selected text-surface-selected-foreground active:scale-[0.98] cursor-pointer'
-                            : 'bg-muted text-muted-foreground cursor-not-allowed pointer-events-none'
+                            ? 'bg-action-bg text-action-fg active:scale-[0.98] cursor-pointer'
+                            : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                         }`}
                       >
                         {STRINGS.onboarding3.enterButton}
@@ -422,7 +422,7 @@ export function Onboarding3({
         })}
       </div>
 
-      <p className="px-6 text-center text-xs text-muted-foreground mb-4 shrink-0">
+      <p className="px-6 text-center text-xs text-text-muted mb-4 shrink-0">
         {STRINGS.onboarding3.changeAnytime}
       </p>
 
@@ -433,8 +433,8 @@ export function Onboarding3({
           disabled={!canBegin}
           className={`w-full py-4 rounded-2xl font-semibold text-[15px] min-h-[56px] transition-all duration-200 flex items-center justify-center ${
             !canBegin
-              ? 'bg-muted text-muted-foreground cursor-not-allowed pointer-events-none'
-              : 'bg-primary text-white active:scale-[0.98] shadow-lg shadow-primary/20 cursor-pointer'
+              ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
+              : 'bg-action-bg text-action-fg active:scale-[0.98] shadow-action cursor-pointer'
           }`}
         >
           {STRINGS.onboarding3.cta}

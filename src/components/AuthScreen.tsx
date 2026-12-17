@@ -10,16 +10,16 @@ interface AuthScreenProps {
 
 export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
   const baseButtonClass =
-    'w-full py-4 rounded-[24px] border-b-[6px] shadow-card-3d font-semibold text-[15px] flex items-center justify-center gap-3 min-h-[56px] transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] cursor-pointer';
+    'w-full py-4 rounded-[24px] border-b-[6px] shadow-tactile font-semibold text-[15px] flex items-center justify-center gap-3 min-h-[56px] transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] cursor-pointer';
 
   const getGoogleButtonClass = () =>
-    `${baseButtonClass} bg-surface-elevated text-foreground border-border-3d`;
+    `${baseButtonClass} bg-surface text-foreground border-border-tactile`;
 
   const getAppleButtonClass = () =>
-    `${baseButtonClass} bg-foreground text-background border-border-selected`;
+    `${baseButtonClass} bg-foreground text-background border-border-action`;
 
   const getEmailButtonClass = () =>
-    `${baseButtonClass} bg-foreground/[0.06] text-foreground border-border-3d`;
+    `${baseButtonClass} bg-foreground/[0.06] text-foreground border-border-tactile`;
 
   return (
     <motion.div
@@ -41,7 +41,7 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
           <h1 className="text-[32px] font-semibold text-foreground text-center tracking-tight leading-none">
             Bhajan Tracker
           </h1>
-          <p className="text-[15px] text-muted-foreground text-center italic">
+          <p className="text-[15px] text-text-muted text-center italic">
             Your sadhana. Tracked with devotion.
           </p>
         </div>
@@ -79,7 +79,7 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
 
         <div className="flex items-center gap-4 my-2">
           <div className="flex-1 h-px bg-foreground/10" />
-          <span className="text-sm text-muted-foreground font-medium">or</span>
+          <span className="text-sm text-text-muted font-medium">or</span>
           <div className="flex-1 h-px bg-foreground/10" />
         </div>
 
@@ -91,12 +91,12 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
           >
             Continue as Guest
           </motion.button>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[13px] text-text-muted">
             Progress won't be saved across devices
           </p>
         </div>
 
-        <p className="text-center mt-6 text-[12px] text-muted-foreground max-w-[280px] mx-auto leading-relaxed">
+        <p className="text-center mt-6 text-[12px] text-text-muted max-w-[280px] mx-auto leading-relaxed">
           By continuing, you agree to our Terms and Privacy Policy
         </p>
       </div>
