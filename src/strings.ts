@@ -233,9 +233,19 @@ export const STRINGS = {
         `A ${activeLabel} session is already in progress.`,
       switchToActiveSession: (activeLabel: string) =>
         `Return to ${activeLabel}`,
-      countdownPlaceholderTitle: 'Countdown timer',
-      countdownPlaceholderBody:
-        'Set a custom time session in the next stage.',
+      minutesUnit: 'min',
+      presetChipLabel: (formattedMinutes: string) => `${formattedMinutes}m`,
+      presetTargetChipLabel: (formattedMinutes: string) =>
+        `${formattedMinutes}m · Target`,
+      durationFieldLabel: 'Minutes',
+      decreaseMinutesAria: 'Decrease duration by 5 minutes',
+      increaseMinutesAria: 'Increase duration by 5 minutes',
+      remainingLabel: 'Remaining',
+      extraTimeLabel: 'Extra time',
+      countdownCompleteTitle: 'Your time is complete.',
+      keepGoingButton: 'Keep going',
+      wakeLockLabel: 'Keep screen on while the timer is running',
+      wakeLockUnsupported: 'Keep screen on is not supported by this browser.',
       caption:
         'Spend quiet time in remembrance. Every moment offered with devotion counts.',
     },
