@@ -168,11 +168,11 @@ export function YearlyGrid({
       onMouseLeave={() => {
         setHoveredCell((prev) => (prev?.pinned ? prev : null));
       }}
-      className="mx-5 mb-3.5 p-4 rounded-[20px] border border-home-card-border bg-home-card shadow-home-card shrink-0 relative"
+      className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0 relative"
     >
       {/* Header Row with Year Switcher */}
       <div className="flex items-center justify-between gap-2 mb-3">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-home-muted">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
           {STRINGS.yearHeatmap.title}
         </h2>
 
@@ -181,7 +181,7 @@ export function YearlyGrid({
             type="button"
             onClick={() => setSelectedYear((y) => y - 1)}
             aria-label={STRINGS.yearHeatmap.prevYearAria}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-home-entry-border bg-home-entry-bg text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
           >
             <ChevronLeft size={16} />
           </button>
@@ -192,7 +192,7 @@ export function YearlyGrid({
             type="button"
             onClick={() => setSelectedYear((y) => y + 1)}
             aria-label={STRINGS.yearHeatmap.nextYearAria}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-home-entry-border bg-home-entry-bg text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
           >
             <ChevronRight size={16} />
           </button>
@@ -230,7 +230,7 @@ export function YearlyGrid({
             <span
               key={idx}
               style={{ height: `${CELL_SIZE}px`, lineHeight: `${CELL_SIZE}px` }}
-              className="text-[9px] font-semibold text-muted-foreground text-right w-3"
+              className="text-[9px] font-semibold text-text-muted text-right w-3"
             >
               {dayChar}
             </span>
@@ -250,7 +250,7 @@ export function YearlyGrid({
                 <span
                   key={month.monthIndex}
                   style={{ left: `${month.weekIndex * COLUMN_STEP}px` }}
-                  className="absolute top-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap"
+                  className="absolute top-0 text-[10px] font-semibold uppercase tracking-wider text-text-muted whitespace-nowrap"
                 >
                   {month.label}
                 </span>
@@ -329,13 +329,13 @@ export function YearlyGrid({
       </div>
 
       {/* Four-Level Legend */}
-      <div className="mt-3 pt-2.5 border-t border-border/60 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className="mt-3 pt-2.5 border-t border-border-subtle flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {([0, 1, 2, 3] as HeatmapLevel[]).map((lvl) => (
           <div key={lvl} className="flex items-center gap-1.5">
             <span
               className={`w-3 h-3 rounded-[3px] border inline-block shrink-0 ${LEVEL_CLASS_MAP[lvl]}`}
             />
-            <span className="text-[10px] font-medium text-muted-foreground">
+            <span className="text-[10px] font-medium text-text-muted">
               {STRINGS.yearHeatmap.levels[lvl]}
             </span>
           </div>

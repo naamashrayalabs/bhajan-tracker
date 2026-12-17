@@ -77,7 +77,7 @@ function AppHeader({
         </button>
 
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full border border-home-logo-border bg-home-logo-bg flex items-center justify-center overflow-hidden p-0.5 shrink-0">
+          <div className="w-8 h-8 rounded-full border border-logo-ring-border bg-logo-ring-bg flex items-center justify-center overflow-hidden p-0.5 shrink-0">
             <img
               src="/logos/logo-light.png"
               alt=""
@@ -105,7 +105,7 @@ function AppHeader({
 function SettingsScreenPlaceholder({ onClose }: { onClose: () => void }) {
   return (
     <div className="absolute inset-0 bg-background z-50 flex flex-col items-center justify-center gap-4">
-      <p className="text-muted-foreground text-sm">
+      <p className="text-text-muted text-sm">
         {STRINGS.home.settingsPlaceholder}
       </p>
       <button
@@ -512,7 +512,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   };
 
   return (
-    <div className="flex flex-col h-full bg-home-bg relative overflow-hidden pb-16">
+    <div className="flex flex-col h-full bg-background relative overflow-hidden pb-16">
       <AnimatePresence>
         {activeMainTab === 'naam_jap' && (
           <motion.div
@@ -574,23 +574,23 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               aria-label={STRINGS.insights.entryAria}
               className="min-w-[44px] min-h-[44px] -mr-2 px-1.5 rounded-xl text-xs font-medium text-foreground/85 hover:text-foreground flex items-center justify-end gap-1.5 transition-colors cursor-pointer shrink-0"
             >
-              <BarChart2 size={14} className="text-home-pink-text" />
+              <BarChart2 size={14} className="text-accent-text" />
               <span>{STRINGS.insights.entryButton}</span>
             </button>
           }
         />
 
         {/* 2. Progress Card */}
-        <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-home-card-border bg-home-card shadow-home-card shrink-0">
+        <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-home-muted">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               {STRINGS.home.progressTitle}
             </span>
             <button
               type="button"
               onClick={openTargetSheet}
               aria-label={STRINGS.home.editTargetAria}
-              className="min-h-[44px] -my-2.5 px-1.5 -mr-1.5 rounded-xl text-xs font-medium text-home-pink-text flex items-center gap-1 hover:opacity-80 transition-opacity cursor-pointer"
+              className="min-h-[44px] -my-2.5 px-1.5 -mr-1.5 rounded-xl text-xs font-medium text-accent-text flex items-center gap-1 hover:opacity-80 transition-opacity cursor-pointer"
             >
               <Edit3 size={12} />
               <span>
@@ -611,19 +611,19 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 <span className="text-[28px] leading-none font-bold text-foreground tracking-tight">
                   {summary.bigCurrent}
                 </span>
-                <span className="text-[13px] font-normal text-home-muted">
+                <span className="text-[13px] font-normal text-text-muted">
                   / {summary.targetLabel}
                 </span>
                 {summary.subLine && (
-                  <span className="text-xs text-home-muted ml-auto">
+                  <span className="text-xs text-text-muted ml-auto">
                     {summary.subLine}
                   </span>
                 )}
               </div>
 
-              <div className="mt-3 h-2 w-full rounded-full overflow-hidden bg-home-progress-track">
+              <div className="mt-3 h-2 w-full rounded-full overflow-hidden bg-progress-track">
                 <div
-                  className={`h-full rounded-full bg-home-progress-fill transition-all duration-500 ${
+                  className={`h-full rounded-full bg-progress-fill transition-all duration-500 ${
                     progress.completedNaam > 0 || progress.completedMinutes > 0
                       ? 'min-w-[10px]'
                       : ''
@@ -632,11 +632,11 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 />
               </div>
 
-              <p className="mt-2.5 text-xs font-normal text-home-muted leading-relaxed">
+              <p className="mt-2.5 text-xs font-normal text-text-muted leading-relaxed">
                 {summary.message}
               </p>
               {progress.hasApproxNaam && (
-                <p className="mt-1 text-[11px] text-home-muted">
+                <p className="mt-1 text-[11px] text-text-muted">
                   {STRINGS.home.approxSymbolNote}
                 </p>
               )}
@@ -650,7 +650,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               <p className="text-base font-semibold text-foreground">
                 {STRINGS.home.noTargetTitle}
               </p>
-              <p className="text-xs text-home-muted mt-1">
+              <p className="text-xs text-text-muted mt-1">
                 {STRINGS.home.breakdownEmpty}
               </p>
             </button>
@@ -662,7 +662,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           <button
             type="button"
             onClick={openLogSheet}
-            className="w-full min-h-[50px] py-3 px-6 rounded-full bg-home-cta-bg text-home-cta-fg font-semibold text-sm shadow-home-cta active:scale-[0.98] transition-transform flex items-center justify-center gap-2.5 cursor-pointer"
+            className="w-full min-h-[50px] py-3 px-6 rounded-full bg-action-bg text-action-fg font-semibold text-sm shadow-action active:scale-[0.98] transition-transform flex items-center justify-center gap-2.5 cursor-pointer"
           >
             <RosaryIcon size={18} />
             <span>{STRINGS.home.logButton}</span>
@@ -670,20 +670,20 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         </div>
 
         {/* 4. Today's Breakdown */}
-        <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-home-card-border bg-home-card shadow-home-card shrink-0">
+        <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
           <div className="flex items-start justify-between gap-3 mb-2.5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-home-muted leading-snug max-w-[115px]">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-snug max-w-[115px]">
               {STRINGS.home.breakdownTitle}
             </h2>
             {breakdown.groups.length > 0 && (
-              <span className="text-[11px] text-home-muted text-right leading-snug max-w-[165px]">
+              <span className="text-[11px] text-text-muted text-right leading-snug max-w-[165px]">
                 {STRINGS.logging.breakdownTapHint}
               </span>
             )}
           </div>
 
           {breakdown.groups.length === 0 ? (
-            <p className="text-sm text-home-muted">
+            <p className="text-sm text-text-muted">
               {STRINGS.home.breakdownEmpty}
             </p>
           ) : (
@@ -706,7 +706,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       <span className="font-semibold text-foreground">
                         {STRINGS.logging.methods[group.method]}
                       </span>
-                      <span className="text-xs text-home-muted font-normal">
+                      <span className="text-xs text-text-muted font-normal">
                         {STRINGS.logging.breakdownSubtotal}: {subtotalText}
                       </span>
                     </div>
@@ -717,12 +717,12 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                           key={entry.id}
                           type="button"
                           onClick={() => openEditEntry(entry)}
-                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-home-entry-bg border border-home-entry-border flex items-center justify-between gap-3 text-left hover:border-home-pink-text/50 transition-colors cursor-pointer"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-surface-recessed border border-border-subtle flex items-center justify-between gap-3 text-left hover:border-accent-text/50 transition-colors cursor-pointer"
                         >
                           <span className="text-[13px] font-semibold text-foreground">
                             {formatEntrySummary(entry)}
                           </span>
-                          <span className="flex items-center gap-2 text-xs text-home-muted">
+                          <span className="flex items-center gap-2 text-xs text-text-muted">
                             {entry.method === 'maala' && (
                               <span>
                                 {formatNumber(naamEquivalent(entry))}{' '}
@@ -738,8 +738,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 );
               })}
 
-              <div className="pt-3 border-t border-home-divider flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-home-muted">
+              <div className="pt-3 border-t border-divider flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                   {STRINGS.logging.breakdownTotal}
                 </span>
                 <span className="text-[13px] font-semibold text-foreground">
@@ -760,8 +760,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         </div>
 
         {/* 5. This Week (Seven Circular Mon-Sun Indicators) */}
-        <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-home-card-border bg-home-card shadow-home-card shrink-0">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-home-muted mb-3">
+        <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted mb-3">
             {STRINGS.home.weekTitle}
           </h2>
           <div className="grid grid-cols-7 gap-2 justify-items-center">
@@ -772,8 +772,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 aria-label={`${day.label}: ${day.showedUp ? 'active' : 'none'}`}
                 className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold transition-colors ${
                   day.showedUp
-                    ? 'bg-home-dot-active-bg text-home-dot-active-fg'
-                    : 'bg-home-dot-inactive-bg border border-home-dot-inactive-border text-home-muted'
+                    ? 'bg-indicator-active text-indicator-active-fg'
+                    : 'bg-surface-recessed border border-border-subtle text-text-muted'
                 }`}
               >
                 {day.shortLabel}
@@ -790,8 +790,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         />
 
         {/* 7. Lifetime Total */}
-        <div className="mx-5 mb-4 p-4 rounded-[20px] border border-home-card-border bg-home-card shadow-home-card shrink-0">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-home-muted mb-3">
+        <div className="mx-5 mb-4 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted mb-3">
             {STRINGS.home.lifetimeTitle}
           </h2>
           <div className="flex items-baseline gap-6 flex-wrap">
@@ -800,7 +800,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 {lifetime.hasApproximateCounts ? '~' : ''}
                 {formatNumber(lifetime.maalas)}
               </div>
-              <div className="text-xs text-home-muted">
+              <div className="text-xs text-text-muted">
                 {STRINGS.home.lifetimeMaalasLabel}
               </div>
             </div>
@@ -809,7 +809,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 {lifetime.hasApproximateCounts ? '~' : ''}
                 {formatNumber(lifetime.naam)}
               </div>
-              <div className="text-xs text-home-muted">
+              <div className="text-xs text-text-muted">
                 {STRINGS.home.lifetimeNaamLabel}
               </div>
             </div>
@@ -818,14 +818,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 <div className="text-xl font-bold text-foreground">
                   {formatDuration(lifetime.timeMinutes)}
                 </div>
-                <div className="text-xs text-home-muted">
+                <div className="text-xs text-text-muted">
                   {STRINGS.home.lifetimeTimeLabel}
                 </div>
               </div>
             )}
           </div>
           {lifetime.hasApproximateCounts && (
-            <p className="mt-2.5 text-[11px] text-home-muted">
+            <p className="mt-2.5 text-[11px] text-text-muted">
               {STRINGS.home.lifetimeApproxNote}
             </p>
           )}
@@ -863,14 +863,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       </AnimatePresence>
 
       {/* Bottom Navigation: Home | Naam Jap */}
-      <div className="absolute bottom-0 left-0 right-0 h-16 border-t border-home-divider bg-home-nav-bg flex z-40">
+      <div className="absolute bottom-0 left-0 right-0 h-16 border-t border-divider bg-nav-bg flex z-40">
         <button
           type="button"
           onClick={() => handleSwitchMainTab('home')}
           className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 h-full border-t-2 cursor-pointer transition-colors ${
             activeMainTab === 'home'
-              ? 'border-home-nav-active text-home-nav-active'
-              : 'border-transparent text-home-muted'
+              ? 'border-nav-active text-nav-active'
+              : 'border-transparent text-text-muted'
           }`}
         >
           <Home size={19} />
@@ -884,8 +884,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           onClick={() => handleSwitchMainTab('naam_jap')}
           className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 h-full border-t-2 cursor-pointer transition-colors ${
             activeMainTab === 'naam_jap'
-              ? 'border-home-nav-active text-home-nav-active'
-              : 'border-transparent text-home-muted'
+              ? 'border-nav-active text-nav-active'
+              : 'border-transparent text-text-muted'
           }`}
         >
           <RosaryIcon size={19} />
@@ -911,7 +911,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-card rounded-t-[28px] border-t border-border p-6 pb-8 flex flex-col gap-4 max-h-[90%] overflow-y-auto"
+              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 max-h-[90%] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-foreground font-serif">
@@ -921,14 +921,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => setShowLogSheet(false)}
                   aria-label={STRINGS.home.targetSheet.cancelButton}
-                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer"
                 >
                   <X size={20} />
                 </button>
               </div>
 
               {/* Method Selector: Maala | Counter | Time */}
-              <div className="flex p-1 rounded-2xl bg-background border border-border-3d gap-1">
+              <div className="flex p-1 rounded-2xl bg-surface-muted border border-border-subtle gap-1">
                 {(['maala', 'counter', 'time'] as LogMethod[]).map((method) => {
                   const isSelected = logMethod === method;
                   return (
@@ -938,8 +938,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       onClick={() => handleSelectLogMethod(method)}
                       className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-surface-selected text-surface-selected-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
+                          ? 'bg-action-bg text-action-fg shadow-sm'
+                          : 'text-text-muted hover:text-foreground'
                       }`}
                     >
                       {STRINGS.logging.methods[method]}
@@ -954,7 +954,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   <button
                     type="button"
                     onClick={handleApplyRepeatLast}
-                    className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-border-3d bg-background text-xs font-semibold text-foreground hover:border-primary/50 transition-colors cursor-pointer text-left flex items-center justify-between"
+                    className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground hover:border-primary/50 transition-colors cursor-pointer text-left flex items-center justify-between"
                   >
                     <span>
                       {STRINGS.logging.repeatLast(formatEntrySummary(lastEntry))}
@@ -964,7 +964,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 )}
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-medium text-muted-foreground">
+                  <span className="text-[11px] font-medium text-text-muted">
                     {recentForMethod.length > 0
                       ? STRINGS.logging.quickPicksLabel
                       : STRINGS.logging.startersLabel}
@@ -982,8 +982,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                         onClick={() => setLogValue(String(chipVal))}
                         className={`min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                           isActive
-                            ? 'bg-surface-selected text-surface-selected-foreground border-border-selected'
-                            : 'bg-background text-foreground border-border-3d'
+                            ? 'bg-action-bg text-action-fg border-border-action'
+                            : 'bg-surface-recessed text-foreground border-border-subtle'
                         }`}
                       >
                         {formatMethodValue(logMethod, chipVal)}
@@ -999,7 +999,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleLogStep(-1)}
                   aria-label="Decrease log value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
                 >
                   <Minus size={20} />
                 </button>
@@ -1015,7 +1015,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     }
                     placeholder={STRINGS.logging.valuePlaceholder}
                     aria-label={STRINGS.logging.sheetTitle}
-                    className="w-full text-center text-4xl font-bold text-primary bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] placeholder:text-muted-foreground/50"
+                    className="w-full text-center text-4xl font-bold text-primary bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] placeholder:text-text-muted"
                   />
                 </div>
 
@@ -1023,14 +1023,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleLogStep(1)}
                   aria-label="Increase log value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
                 >
                   <Plus size={20} />
                 </button>
               </div>
 
               {logNumeric > 0 && (
-                <p className="text-center text-xs font-medium text-muted-foreground -mt-1">
+                <p className="text-center text-xs font-medium text-text-muted -mt-1">
                   {logMethod === 'maala' &&
                     STRINGS.onboarding3.conversionMaala(
                       formatNumber(logNumeric),
@@ -1049,11 +1049,11 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
               {/* Optional Approximate Naam Count (Time entries only) */}
               {logMethod === 'time' && (
-                <div className="p-3.5 rounded-2xl bg-background border border-border flex flex-col gap-2">
+                <div className="p-3.5 rounded-2xl bg-surface-recessed border border-border-subtle flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label
                       htmlFor="approx-naam-input"
-                      className="text-xs font-medium text-muted-foreground"
+                      className="text-xs font-medium text-text-muted"
                     >
                       {STRINGS.logging.approxLabel}
                     </label>
@@ -1061,7 +1061,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       <button
                         type="button"
                         onClick={() => setLogApproxNaam(String(lastApproxNaam))}
-                        className="min-h-[44px] px-3 py-1.5 rounded-full bg-card border border-border-3d text-xs font-semibold text-primary cursor-pointer"
+                        className="min-h-[44px] px-3 py-1.5 rounded-full bg-surface border border-border-subtle text-xs font-semibold text-primary cursor-pointer"
                       >
                         {STRINGS.logging.useLastApprox(
                           formatNumber(lastApproxNaam)
@@ -1079,14 +1079,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       setLogApproxNaam(e.target.value.replace(/[^0-9]/g, ''))
                     }
                     placeholder={STRINGS.logging.approxPlaceholder}
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-card border border-border-3d text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-sm text-foreground placeholder:text-text-muted outline-none focus:border-primary"
                   />
                 </div>
               )}
 
               {/* Date Picker Row (Defaults to Today) */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                <span className="text-xs font-medium text-text-muted flex items-center gap-1.5">
                   <Calendar size={14} />
                   {STRINGS.logging.dateLabel}
                 </span>
@@ -1096,8 +1096,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     onClick={() => setLogDate(todayStr)}
                     className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                       logDate === todayStr
-                        ? 'bg-surface-selected text-surface-selected-foreground border-border-selected'
-                        : 'bg-background text-foreground border-border-3d'
+                        ? 'bg-action-bg text-action-fg border-border-action'
+                        : 'bg-surface-recessed text-foreground border-border-subtle'
                     }`}
                   >
                     {STRINGS.logging.today}
@@ -1107,8 +1107,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     onClick={() => setLogDate(yesterdayStr)}
                     className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                       logDate === yesterdayStr
-                        ? 'bg-surface-selected text-surface-selected-foreground border-border-selected'
-                        : 'bg-background text-foreground border-border-3d'
+                        ? 'bg-action-bg text-action-fg border-border-action'
+                        : 'bg-surface-recessed text-foreground border-border-subtle'
                     }`}
                   >
                     {STRINGS.logging.yesterday}
@@ -1121,7 +1121,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     onChange={(e) => {
                       if (e.target.value) setLogDate(e.target.value);
                     }}
-                    className="min-h-[44px] px-2.5 py-1.5 rounded-full text-xs font-medium bg-background text-foreground border border-border-3d outline-none focus:border-primary"
+                    className="min-h-[44px] px-2.5 py-1.5 rounded-full text-xs font-medium bg-surface-recessed text-foreground border border-border-subtle outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -1132,8 +1132,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 disabled={logNumeric <= 0}
                 className={`w-full min-h-[52px] py-3.5 rounded-2xl text-sm font-semibold transition-all flex items-center justify-center ${
                   logNumeric > 0
-                    ? 'bg-primary text-white active:scale-[0.98] cursor-pointer'
-                    : 'bg-muted text-muted-foreground cursor-not-allowed pointer-events-none'
+                    ? 'bg-action-bg text-action-fg active:scale-[0.98] cursor-pointer'
+                    : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}
               >
                 {STRINGS.logging.saveButton}
@@ -1159,14 +1159,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-card rounded-t-[28px] border-t border-border p-6 pb-8 flex flex-col gap-4"
+              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4"
             >
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-semibold text-foreground font-serif">
                     {STRINGS.logging.editTitle}
                   </h2>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-muted">
                     {STRINGS.logging.methods[editingEntry.method]} · {editingEntry.date}
                   </p>
                 </div>
@@ -1174,7 +1174,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => setEditingEntry(null)}
                   aria-label={STRINGS.home.targetSheet.cancelButton}
-                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer"
                 >
                   <X size={20} />
                 </button>
@@ -1185,7 +1185,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleEditEntryStep(-1)}
                   aria-label="Decrease entry value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
                 >
                   <Minus size={20} />
                 </button>
@@ -1208,17 +1208,17 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleEditEntryStep(1)}
                   aria-label="Increase entry value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
                 >
                   <Plus size={20} />
                 </button>
               </div>
 
               {editingEntry.method === 'time' && (
-                <div className="p-3.5 rounded-2xl bg-background border border-border flex flex-col gap-2">
+                <div className="p-3.5 rounded-2xl bg-surface-recessed border border-border-subtle flex flex-col gap-2">
                   <label
                     htmlFor="edit-approx-naam-input"
-                    className="text-xs font-medium text-muted-foreground"
+                    className="text-xs font-medium text-text-muted"
                   >
                     {STRINGS.logging.approxLabel}
                   </label>
@@ -1232,7 +1232,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       setEditEntryApprox(e.target.value.replace(/[^0-9]/g, ''))
                     }
                     placeholder={STRINGS.logging.approxPlaceholder}
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-card border border-border-3d text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-sm text-foreground placeholder:text-text-muted outline-none focus:border-primary"
                   />
                 </div>
               )}
@@ -1244,8 +1244,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   disabled={editNumeric <= 0}
                   className={`w-full min-h-[52px] py-3.5 rounded-2xl text-sm font-semibold transition-all flex items-center justify-center ${
                     editNumeric > 0
-                      ? 'bg-primary text-white active:scale-[0.98] cursor-pointer'
-                      : 'bg-muted text-muted-foreground cursor-not-allowed pointer-events-none'
+                      ? 'bg-action-bg text-action-fg active:scale-[0.98] cursor-pointer'
+                      : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                   }`}
                 >
                   {STRINGS.logging.saveChangesButton}
@@ -1253,7 +1253,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 <button
                   type="button"
                   onClick={handleDeleteEditedEntry}
-                  className="w-full min-h-[48px] py-3 rounded-2xl text-sm font-semibold bg-background border border-border text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  className="w-full min-h-[48px] py-3 rounded-2xl text-sm font-semibold bg-surface-recessed border border-border-subtle text-text-muted hover:text-foreground transition-colors cursor-pointer"
                 >
                   {STRINGS.logging.deleteButton}
                 </button>
@@ -1279,7 +1279,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-card rounded-t-[28px] border-t border-border p-6 pb-8 flex flex-col gap-4"
+              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-foreground font-serif">
@@ -1289,13 +1289,13 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => setShowTargetSheet(false)}
                   aria-label={STRINGS.home.targetSheet.cancelButton}
-                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer"
                 >
                   <X size={20} />
                 </button>
               </div>
 
-              <div className="flex p-1 rounded-2xl bg-background border border-border-3d gap-1">
+              <div className="flex p-1 rounded-2xl bg-surface-muted border border-border-subtle gap-1">
                 {(['naam', 'maala', 'time'] as TargetUnit[]).map((u) => {
                   const isSelected = draftUnit === u;
                   return (
@@ -1305,8 +1305,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       onClick={() => setDraftUnit(u)}
                       className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-surface-selected text-surface-selected-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
+                          ? 'bg-action-bg text-action-fg shadow-sm'
+                          : 'text-text-muted hover:text-foreground'
                       }`}
                     >
                       {STRINGS.onboarding3.units[u]}
@@ -1320,7 +1320,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleSheetStep(-1)}
                   aria-label="Decrease target"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
                 >
                   <Minus size={20} />
                 </button>
@@ -1339,7 +1339,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     className={`w-full text-center bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] transition-colors ${
                       draftValue
                         ? 'text-3xl font-bold text-primary'
-                        : 'text-xs font-medium text-foreground placeholder:text-muted-foreground'
+                        : 'text-xs font-medium text-foreground placeholder:text-text-muted'
                     }`}
                   />
                 </div>
@@ -1348,19 +1348,19 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleSheetStep(1)}
                   aria-label="Increase target"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
                 >
                   <Plus size={20} />
                 </button>
               </div>
 
               {sheetConversionText && (
-                <p className="text-center text-xs font-medium text-muted-foreground">
+                <p className="text-center text-xs font-medium text-text-muted">
                   {sheetConversionText}
                 </p>
               )}
 
-              <p className="text-center text-xs text-muted-foreground">
+              <p className="text-center text-xs text-text-muted">
                 {STRINGS.onboarding3.changeAnytime}
               </p>
 
@@ -1370,8 +1370,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 disabled={draftNumeric <= 0}
                 className={`w-full min-h-[52px] py-3.5 rounded-2xl text-sm font-semibold transition-all flex items-center justify-center ${
                   draftNumeric > 0
-                    ? 'bg-primary text-white active:scale-[0.98] cursor-pointer'
-                    : 'bg-muted text-muted-foreground cursor-not-allowed pointer-events-none'
+                    ? 'bg-action-bg text-action-fg active:scale-[0.98] cursor-pointer'
+                    : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}
               >
                 {STRINGS.home.targetSheet.saveButton}
