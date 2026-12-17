@@ -100,14 +100,14 @@ export function CustomMantraDialog({
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
               onSubmit={handleSubmit}
-              className="w-full max-w-[375px] max-h-[90dvh] overflow-y-auto bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 shadow-2xl"
+              className="w-full max-w-[375px] max-h-[90dvh] overflow-y-auto bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 shadow-card"
             >
               {/* Header */}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2
                     id="custom-mantra-dialog-title"
-                    className="font-serif font-semibold text-lg tracking-tight text-foreground"
+                    className="font-semibold text-lg tracking-tight text-foreground"
                   >
                     {STRINGS.naamJap.customDialog.title}
                   </h2>
@@ -171,7 +171,7 @@ export function CustomMantraDialog({
                     {STRINGS.naamJap.customDialog.previewHeading}
                   </span>
                   {!preview.isEmptyCustom && (
-                    <span className="text-[11px] font-semibold text-primary">
+                    <span className="text-[11px] font-semibold text-accent-text">
                       {STRINGS.naamJap.customDialog.previewWorth(
                         formatNumber(preview.screenRepeat)
                       )}
@@ -184,7 +184,7 @@ export function CustomMantraDialog({
                     {STRINGS.naamJap.customDialog.previewEmpty}
                   </p>
                 ) : (
-                  <p className="font-mono text-sm text-foreground text-center leading-relaxed break-words">
+                  <p className="font-medium text-sm text-foreground text-center leading-relaxed break-words">
                     {preview.targetText}
                   </p>
                 )}
@@ -195,13 +195,13 @@ export function CustomMantraDialog({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex-1 min-h-[44px] px-4 rounded-2xl border border-border-subtle bg-surface-recessed text-sm font-semibold text-foreground cursor-pointer active:scale-95 transition-transform"
+                  className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-sm font-semibold text-foreground cursor-pointer active:scale-95 transition-transform"
                 >
                   {STRINGS.naamJap.customDialog.cancelButton}
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[44px] px-4 rounded-2xl bg-action-bg text-action-fg text-sm font-semibold shadow-sm cursor-pointer active:scale-95 transition-transform"
+                  className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action cursor-pointer active:scale-95 transition-transform"
                 >
                   {STRINGS.naamJap.customDialog.setButton}
                 </button>

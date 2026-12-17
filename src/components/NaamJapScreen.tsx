@@ -654,11 +654,11 @@ export function NaamJapScreen({
             transition={{ duration: 0.25 }}
             className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-6"
           >
-            <div className="rounded-[28px] border border-primary/30 bg-surface/95 backdrop-blur-md px-6 py-5 shadow-tactile flex flex-col items-center text-center gap-2.5 max-w-[280px]">
-              <div className="w-12 h-12 rounded-2xl bg-primary/15 border border-secondary/30 text-primary flex items-center justify-center">
+            <div className="rounded-[28px] border border-border-subtle bg-surface/95 backdrop-blur-md px-6 py-5 shadow-card flex flex-col items-center text-center gap-2.5 max-w-[280px]">
+              <div className="w-12 h-12 rounded-2xl bg-secondary/20 border border-border-subtle text-accent-text flex items-center justify-center">
                 <Award size={24} />
               </div>
-              <p className="font-serif font-semibold text-lg tracking-tight text-foreground">
+              <p className="font-semibold text-lg tracking-tight text-foreground">
                 {STRINGS.naamJap.malaCompleteTitle}
               </p>
               <p className="text-xs text-text-muted">
@@ -703,7 +703,7 @@ export function NaamJapScreen({
                   className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold relative cursor-pointer transition-colors ${
                     isActive
                       ? 'text-primary'
-                      : 'text-foreground/75 hover:text-foreground'
+                      : 'text-text-muted hover:text-foreground'
                   }`}
                 >
                   {isActive && (
@@ -761,7 +761,7 @@ export function NaamJapScreen({
                   transition={{ duration: 0.16 }}
                   role="listbox"
                   aria-label={STRINGS.naamJap.mantraListAria}
-                  className="mt-2 max-h-[300px] overflow-y-auto rounded-2xl border border-border-subtle bg-surface shadow-tactile p-1.5 flex flex-col gap-1 z-20"
+                  className="mt-2 max-h-[300px] overflow-y-auto rounded-2xl border border-border-subtle bg-surface shadow-card p-1.5 flex flex-col gap-1 z-20"
                 >
                   {mantras.map((mantra) => {
                     const isSelected = mantra.id === selectedMantraId;
@@ -802,14 +802,14 @@ export function NaamJapScreen({
                 type="button"
                 onClick={handleTapCircle}
                 aria-label={STRINGS.naamJap.tapCircleAria(circleDisplayText)}
-                className="w-56 h-56 rounded-full border-2 border-primary/30 bg-surface shadow-tactile active:scale-95 transition-transform flex flex-col items-center justify-center px-5 text-center select-none cursor-pointer relative overflow-hidden hover:border-primary/50"
+                className="w-56 h-56 rounded-full border-2 border-primary/25 bg-surface shadow-card active:scale-95 transition-transform flex flex-col items-center justify-center px-5 text-center select-none cursor-pointer relative overflow-hidden hover:border-primary/45"
               >
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-3 rounded-full border border-border-subtle"
                 />
                 <span
-                  className={`relative z-10 font-serif font-semibold tracking-tight text-foreground break-words ${getCircleTextSizeClass(
+                  className={`relative z-10 font-semibold tracking-tight text-foreground break-words ${getCircleTextSizeClass(
                     circleDisplayText
                   )}`}
                 >
@@ -822,12 +822,12 @@ export function NaamJapScreen({
               </p>
 
               {/* Next Mala Progress Card */}
-              <div className="w-full rounded-[24px] border border-border-subtle border-b-[6px] border-b-border-tactile bg-surface shadow-card p-3.5 flex flex-col gap-2">
+              <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col gap-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                     {STRINGS.naamJap.nextMalaHeading}
                   </span>
-                  <span className="font-serif font-semibold text-lg tracking-tight text-foreground">
+                  <span className="font-semibold text-lg tracking-tight text-foreground">
                     {STRINGS.naamJap.malaProgress(
                       formatNumber(intoMala),
                       formatNumber(MALA_SIZE)
@@ -835,7 +835,7 @@ export function NaamJapScreen({
                   </span>
                 </div>
 
-                <div className="h-2.5 w-full rounded-full bg-progress-track ring-1 ring-inset ring-border-subtle overflow-hidden">
+                <div className="h-2.5 w-full rounded-full bg-progress-track overflow-hidden">
                   <div
                     className="h-full rounded-full bg-progress-fill transition-all duration-200"
                     style={{ width: `${malaPercent}%` }}
@@ -849,7 +849,7 @@ export function NaamJapScreen({
                     )}
                   </span>
                   {completedSessionMaalas > 0 && (
-                    <span className="font-semibold text-primary">
+                    <span className="font-semibold text-accent-text">
                       {STRINGS.naamJap.malaCompleteCount(
                         formatNumber(completedSessionMaalas),
                         completedSessionMaalas === 1
@@ -863,7 +863,7 @@ export function NaamJapScreen({
             <div className="flex flex-col gap-3 pt-0.5">
               {/* Type Hint Row */}
               <div className="flex items-start gap-2 text-xs text-text-muted px-1">
-                <Keyboard size={15} className="text-primary shrink-0 mt-0.5" />
+                <Keyboard size={15} className="text-accent-text shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
                   {STRINGS.naamJap.typing.hint}
                   {selectedMantra.screenLines.length > 1
@@ -876,7 +876,7 @@ export function NaamJapScreen({
               <div
                 ref={displayBoxRef}
                 onClick={focusTypeInput}
-                className={`relative w-full min-h-[140px] rounded-[24px] border border-b-[6px] border-b-border-tactile bg-surface shadow-card p-5 flex flex-col items-center justify-center transition-colors cursor-text ${
+                className={`relative w-full min-h-[140px] rounded-[24px] border bg-surface shadow-card p-5 flex flex-col items-center justify-center transition-colors cursor-text ${
                   isTypeFocused
                     ? 'border-primary/50'
                     : 'border-border-subtle hover:border-primary/35'
@@ -905,7 +905,7 @@ export function NaamJapScreen({
                 {/* Visual Character Layer */}
                 <div
                   aria-hidden="true"
-                  className={`pointer-events-none w-full font-mono text-center flex flex-col items-center justify-center gap-2 transition-opacity duration-500 ${
+                  className={`pointer-events-none w-full font-medium text-center flex flex-col items-center justify-center gap-2 transition-opacity duration-500 ${
                     isScreenFading ? 'opacity-0' : 'opacity-100'
                   } ${getTypeTextSizeClass(selectedMantra.targetText.length)}`}
                 >
@@ -1041,7 +1041,7 @@ export function NaamJapScreen({
               <button
                 type="button"
                 onClick={handleFinishSession}
-                className="flex-1 min-h-[44px] px-4 rounded-2xl bg-action-bg text-action-fg text-sm font-semibold shadow-action active:scale-95 transition-transform cursor-pointer"
+                className="flex-1 min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action active:scale-95 transition-transform cursor-pointer"
               >
                 {STRINGS.naamJap.finishButton}
               </button>
@@ -1051,7 +1051,7 @@ export function NaamJapScreen({
                 onPointerDown={keepFocusOnPress}
                 onClick={handleRequestClear}
                 disabled={sessionCount <= 0}
-                className={`min-h-[44px] px-3.5 rounded-2xl border border-border-subtle bg-surface text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                   sessionCount > 0
                     ? 'text-foreground hover:border-primary/40 cursor-pointer active:scale-95'
                     : 'text-text-muted opacity-45 cursor-not-allowed'
@@ -1069,7 +1069,7 @@ export function NaamJapScreen({
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
-                  className="rounded-2xl border border-border-subtle bg-surface p-3.5 flex flex-col gap-2.5 shadow-card"
+                  className="rounded-[24px] border border-border-subtle bg-surface p-4 flex flex-col gap-2.5 shadow-card"
                 >
                   <p className="text-xs font-semibold text-foreground">
                     {STRINGS.naamJap.clearConfirmTitle(
@@ -1081,7 +1081,7 @@ export function NaamJapScreen({
                       type="button"
                       onPointerDown={keepFocusOnPress}
                       onClick={handleConfirmClear}
-                      className="flex-1 min-h-[44px] px-3 rounded-xl bg-action-bg text-action-fg text-xs font-semibold cursor-pointer active:scale-95 transition-transform"
+                      className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action cursor-pointer active:scale-95 transition-transform"
                     >
                       {STRINGS.naamJap.clearConfirmYes}
                     </button>
@@ -1089,7 +1089,7 @@ export function NaamJapScreen({
                       type="button"
                       onPointerDown={keepFocusOnPress}
                       onClick={() => setConfirmClear(false)}
-                      className="flex-1 min-h-[44px] px-3 rounded-xl border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer active:scale-95 transition-transform"
+                      className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer active:scale-95 transition-transform"
                     >
                       {STRINGS.naamJap.clearConfirmCancel}
                     </button>
@@ -1100,7 +1100,7 @@ export function NaamJapScreen({
 
             {/* Quiet Status / Warm Partial Progress Message after Finish or Clear */}
             {statusMessage && (
-              <div className="rounded-2xl border border-border-subtle bg-surface px-4 py-3 text-center">
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card px-4 py-3 text-center">
                 <p className="text-xs font-semibold text-foreground">
                   {statusMessage.headline}
                 </p>
@@ -1124,7 +1124,7 @@ export function NaamJapScreen({
               type="button"
               onClick={onOpenTargetSheet}
               aria-label={STRINGS.home.editTargetAria}
-              className="aspect-square min-h-[44px] rounded-2xl border border-border-subtle bg-surface shadow-card p-3.5 flex flex-col justify-between text-left hover:border-primary/40 active:scale-[0.98] transition-all cursor-pointer"
+              className="aspect-square min-h-[44px] rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between text-left hover:border-primary/40 active:scale-[0.98] transition-all cursor-pointer"
             >
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
                 {STRINGS.naamJap.stats.todayProgressTitle}
@@ -1133,14 +1133,14 @@ export function NaamJapScreen({
               {progressCardDisplay ? (
                 <div className="flex flex-col gap-2 w-full">
                   <div>
-                    <div className="font-serif font-semibold text-2xl tracking-tight text-foreground leading-none truncate">
+                    <div className="font-semibold text-2xl tracking-tight text-foreground leading-none truncate">
                       {progressCardDisplay.current}
                     </div>
                     <div className="text-[11px] text-text-muted mt-1 truncate">
                       / {progressCardDisplay.targetLabel}
                     </div>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-progress-track ring-1 ring-inset ring-border-subtle overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-progress-track overflow-hidden">
                     <div
                       className="h-full rounded-full bg-progress-fill transition-all duration-300"
                       style={{ width: `${progressCardDisplay.percent}%` }}
@@ -1149,10 +1149,10 @@ export function NaamJapScreen({
                 </div>
               ) : (
                 <div className="flex flex-col gap-1">
-                  <span className="font-serif font-semibold text-base tracking-tight text-foreground">
+                  <span className="font-semibold text-base tracking-tight text-foreground">
                     {STRINGS.home.noTargetTitle}
                   </span>
-                  <span className="text-xs font-semibold text-primary">
+                  <span className="text-xs font-semibold text-accent-text">
                     {STRINGS.home.noTargetAction}
                   </span>
                 </div>
@@ -1160,14 +1160,14 @@ export function NaamJapScreen({
             </button>
 
             {/* Card 2: Today's total (maalas and naam combined) */}
-            <div className="aspect-square rounded-2xl border border-border-subtle bg-surface shadow-card p-3.5 flex flex-col justify-between">
+            <div className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
                 {STRINGS.naamJap.stats.todayTotalTitle}
               </span>
 
               <div>
                 <div className="flex items-baseline gap-1 flex-wrap">
-                  <span className="font-serif font-semibold text-2xl tracking-tight text-foreground leading-none">
+                  <span className="font-semibold text-2xl tracking-tight text-foreground leading-none">
                     {todayTotalApproxPrefix}
                     {formatNumber(breakdown.totalMaalas)}
                   </span>
@@ -1184,13 +1184,13 @@ export function NaamJapScreen({
             </div>
 
             {/* Card 3: This session */}
-            <div className="aspect-square rounded-2xl border border-border-subtle bg-surface shadow-card p-3.5 flex flex-col justify-between">
+            <div className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
                 {STRINGS.naamJap.stats.thisSessionTitle}
               </span>
 
               <div>
-                <div className="font-serif font-semibold text-2xl tracking-tight text-foreground leading-none">
+                <div className="font-semibold text-2xl tracking-tight text-foreground leading-none">
                   {formatNumber(sessionCount)}
                 </div>
                 <div className="text-xs text-text-muted mt-1.5">
@@ -1204,7 +1204,7 @@ export function NaamJapScreen({
               aria-label={`${STRINGS.naamJap.stats.toNextMalaTitle}: ${STRINGS.naamJap.stats.toGoLabel(
                 formatNumber(toNextMala)
               )}`}
-              className="aspect-square rounded-2xl border border-border-subtle bg-surface shadow-card p-3.5 flex flex-col justify-between"
+              className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between"
             >
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
                 {STRINGS.naamJap.stats.toNextMalaTitle}
@@ -1212,7 +1212,7 @@ export function NaamJapScreen({
 
               <div>
                 <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="font-serif font-semibold text-2xl tracking-tight text-foreground leading-none">
+                  <span className="font-semibold text-2xl tracking-tight text-foreground leading-none">
                     {formatNumber(toNextMala)}
                   </span>
                   <span className="text-xs text-text-muted">
