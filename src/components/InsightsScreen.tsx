@@ -176,7 +176,7 @@ function CategoryFilterDropdown({
         className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
           isOpen
             ? 'bg-primary/10 border-primary text-primary'
-            : 'bg-card border-border text-foreground hover:border-primary/40'
+            : 'bg-surface border-border-subtle text-foreground hover:border-primary/40'
         }`}
       >
         <span className="max-w-[130px] truncate">{summaryLabel}</span>
@@ -197,7 +197,7 @@ function CategoryFilterDropdown({
             transition={{ duration: 0.14 }}
             role="group"
             aria-label={ariaLabel}
-            className="absolute right-0 top-full mt-1.5 z-40 w-48 rounded-2xl border border-border bg-card shadow-xl p-1.5 flex flex-col gap-0.5"
+            className="absolute right-0 top-full mt-1.5 z-40 w-48 rounded-2xl border border-border-subtle bg-surface shadow-xl p-1.5 flex flex-col gap-0.5"
           >
             {FILTER_OPTIONS.map((opt) => {
               const isChecked =
@@ -213,15 +213,15 @@ function CategoryFilterDropdown({
                   className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                     isChecked
                       ? 'bg-primary/10 text-primary'
-                      : 'text-foreground hover:bg-background'
+                      : 'text-foreground hover:bg-surface-muted/60'
                   }`}
                 >
                   <span>{opt.label}</span>
                   <span
                     className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
                       isChecked
-                        ? 'bg-primary border-primary text-white'
-                        : 'border-border bg-background text-transparent'
+                        ? 'bg-action-bg border-action-bg text-action-fg'
+                        : 'border-border-subtle bg-surface-recessed text-transparent'
                     }`}
                   >
                     <Check size={11} strokeWidth={3} />
@@ -357,12 +357,12 @@ export function InsightsScreen({
   return (
     <div className="absolute inset-0 z-50 bg-background text-foreground flex flex-col h-full">
       {/* Top Bar */}
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between border-b border-border/60 shrink-0">
+      <div className="px-6 pt-4 pb-3 flex items-center justify-between border-b border-divider shrink-0">
         <button
           type="button"
           onClick={onBack}
           aria-label={STRINGS.insights.backAria}
-          className="min-w-[44px] min-h-[44px] -ml-2 rounded-xl text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
+          className="min-w-[44px] min-h-[44px] -ml-2 rounded-xl text-text-muted hover:text-foreground flex items-center justify-center cursor-pointer"
         >
           <ChevronLeft size={22} />
         </button>
@@ -378,7 +378,7 @@ export function InsightsScreen({
       <div className="flex-1 overflow-y-auto px-6 pt-6 pb-20 space-y-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {entries.length === 0 ? (
           <div className="min-h-[60%] flex items-center justify-center text-center px-4">
-            <p className="text-sm text-muted-foreground font-serif italic">
+            <p className="text-sm text-text-muted font-serif italic">
               {STRINGS.insights.emptyMessage}
             </p>
           </div>
@@ -388,14 +388,14 @@ export function InsightsScreen({
             <section aria-labelledby="insights-showing-up-heading">
               <h2
                 id="insights-showing-up-heading"
-                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3"
+                className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-3"
               >
                 {STRINGS.insights.showingUpHeading}
               </h2>
 
               <div className="grid grid-cols-2 gap-4">
                 {/* Days Showed Up */}
-                <div className="rounded-[28px] border border-border bg-card shadow-elevated-card p-5 relative overflow-hidden">
+                <div className="rounded-[28px] border border-border-subtle bg-surface shadow-card p-5 relative overflow-hidden">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-primary/5 blur-xl"
@@ -409,13 +409,13 @@ export function InsightsScreen({
                         <span className="font-serif font-semibold text-3xl tracking-tight text-foreground">
                           {formatNumber(showedUpCount)}
                         </span>
-                        <span className="text-sm text-muted-foreground">
+                        <span className="text-sm text-text-muted">
                           {showedUpCount === 1
                             ? STRINGS.insights.daySingular
                             : STRINGS.insights.dayPlural}
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-muted-foreground mt-1">
+                      <p className="text-xs font-medium text-text-muted mt-1">
                         {STRINGS.insights.daysShowedUpLabel}
                       </p>
                     </div>
@@ -423,7 +423,7 @@ export function InsightsScreen({
                 </div>
 
                 {/* Longest Run (Personal Best) */}
-                <div className="rounded-[28px] border border-border bg-card shadow-elevated-card p-5 relative overflow-hidden">
+                <div className="rounded-[28px] border border-border-subtle bg-surface shadow-card p-5 relative overflow-hidden">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-secondary/5 blur-xl"
@@ -437,16 +437,16 @@ export function InsightsScreen({
                         <span className="font-serif font-semibold text-3xl tracking-tight text-foreground">
                           {formatNumber(bestRun)}
                         </span>
-                        <span className="text-sm text-muted-foreground">
+                        <span className="text-sm text-text-muted">
                           {bestRun === 1
                             ? STRINGS.insights.daySingular
                             : STRINGS.insights.dayPlural}
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-muted-foreground mt-1">
+                      <p className="text-xs font-medium text-text-muted mt-1">
                         {STRINGS.insights.longestRunLabel}
                       </p>
-                      <p className="text-[11px] text-muted-foreground/80 mt-0.5">
+                      <p className="text-[11px] text-text-muted/80 mt-0.5">
                         {STRINGS.insights.personalBestHint}
                       </p>
                     </div>
@@ -461,11 +461,11 @@ export function InsightsScreen({
                 <div className="flex items-baseline gap-2 min-w-0">
                   <h2
                     id="insights-progress-heading"
-                    className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                    className="text-xs font-semibold uppercase tracking-wide text-text-muted"
                   >
                     {STRINGS.insights.progressHeading}
                   </h2>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-text-muted">
                     {unitSubtitle}
                   </span>
                 </div>
@@ -481,9 +481,9 @@ export function InsightsScreen({
                 />
               </div>
 
-              <div className="rounded-[28px] border border-border bg-card shadow-elevated-card p-5 flex flex-col gap-4">
+              <div className="rounded-[28px] border border-border-subtle bg-surface shadow-card p-5 flex flex-col gap-4">
                 {/* Segmented Control: Week | Month | Year */}
-                <div className="flex p-1 rounded-2xl bg-muted gap-1">
+                <div className="flex p-1 rounded-2xl bg-surface-muted gap-1">
                   {(['week', 'month', 'year'] as InsightsRange[]).map((r) => {
                     const isActive = range === r;
                     return (
@@ -505,7 +505,7 @@ export function InsightsScreen({
                               stiffness: 380,
                               damping: 30,
                             }}
-                            className="absolute inset-0 rounded-xl bg-background shadow-sm"
+                            className="absolute inset-0 rounded-xl bg-surface shadow-sm"
                           />
                         )}
                         <span className="relative z-10">
@@ -522,7 +522,7 @@ export function InsightsScreen({
                     type="button"
                     onClick={() => handleStepPeriod(-1)}
                     aria-label={STRINGS.insights.prevPeriodAria}
-                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border bg-background text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                   >
                     <ChevronLeft size={16} />
                   </button>
@@ -536,10 +536,10 @@ export function InsightsScreen({
                     onClick={() => handleStepPeriod(1)}
                     disabled={!canGoNext}
                     aria-label={STRINGS.insights.nextPeriodAria}
-                    className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border flex items-center justify-center transition-transform ${
+                    className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle flex items-center justify-center transition-transform ${
                       canGoNext
-                        ? 'bg-background text-foreground active:scale-95 cursor-pointer'
-                        : 'bg-background/40 text-muted-foreground/40 cursor-not-allowed pointer-events-none'
+                        ? 'bg-surface-recessed text-foreground active:scale-95 cursor-pointer'
+                        : 'bg-surface-recessed/50 text-text-muted/40 cursor-not-allowed pointer-events-none'
                     }`}
                   >
                     <ChevronRight size={16} />
@@ -605,7 +605,7 @@ export function InsightsScreen({
                                 } ${
                                   bar.value > 0
                                     ? 'font-medium text-foreground'
-                                    : 'text-muted-foreground'
+                                    : 'text-text-muted'
                                 }`}
                               >
                                 {valueText}
@@ -639,9 +639,9 @@ export function InsightsScreen({
                             </div>
 
                             {/* Muted Baseline + Axis Label */}
-                            <div className="w-full border-t border-border pt-1.5 text-center">
+                            <div className="w-full border-t border-divider pt-1.5 text-center">
                               <span
-                                className={`block leading-none text-muted-foreground font-medium ${
+                                className={`block leading-none text-text-muted font-medium ${
                                   range === 'year'
                                     ? 'text-[9px]'
                                     : 'text-[10px]'
@@ -664,7 +664,7 @@ export function InsightsScreen({
               <div className="flex items-center justify-between gap-3 mb-3">
                 <h2
                   id="insights-totals-heading"
-                  className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  className="text-xs font-semibold uppercase tracking-wide text-text-muted"
                 >
                   {STRINGS.insights.totalsHeading}
                 </h2>
@@ -680,7 +680,7 @@ export function InsightsScreen({
                 />
               </div>
 
-              <div className="rounded-[28px] border border-border bg-card shadow-elevated-card px-5 divide-y divide-border">
+              <div className="rounded-[28px] border border-border-subtle bg-surface shadow-card px-5 divide-y divide-divider">
                 {(
                   [
                     {
@@ -705,7 +705,7 @@ export function InsightsScreen({
                     key={row.label}
                     className="py-4 flex items-center justify-between gap-4"
                   >
-                    <span className="text-sm text-muted-foreground">
+                    <span className="text-sm text-text-muted">
                       {row.label}
                     </span>
                     <span className="font-serif font-semibold text-base tracking-tight text-foreground tabular-nums">
@@ -720,11 +720,11 @@ export function InsightsScreen({
             <section aria-labelledby="insights-milestones-heading">
               <h2
                 id="insights-milestones-heading"
-                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                className="text-xs font-semibold uppercase tracking-wide text-text-muted"
               >
                 {STRINGS.insights.milestonesHeading}
               </h2>
-              <p className="text-sm font-serif italic text-muted-foreground mt-1 mb-4">
+              <p className="text-sm font-serif italic text-text-muted mt-1 mb-4">
                 {STRINGS.insights.milestonesSubtitle}
               </p>
 
@@ -753,7 +753,7 @@ export function InsightsScreen({
                     return (
                       <div
                         key={m.days}
-                        className="rounded-2xl border border-primary bg-card shadow-sm shadow-primary/15 p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1 relative overflow-hidden"
+                        className="rounded-2xl border border-primary bg-surface shadow-sm shadow-primary/15 p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1 relative overflow-hidden"
                       >
                         <div
                           aria-hidden="true"
@@ -778,13 +778,13 @@ export function InsightsScreen({
                   return (
                     <div
                       key={m.days}
-                      className="rounded-2xl border border-border bg-card p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
+                      className="rounded-2xl border border-border-subtle bg-surface p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
                     >
                       <Circle
                         size={20}
-                        className="text-muted-foreground/60 shrink-0"
+                        className="text-text-muted/60 shrink-0"
                       />
-                      <span className="font-serif font-semibold text-xs tracking-tight text-muted-foreground">
+                      <span className="font-serif font-semibold text-xs tracking-tight text-text-muted">
                         {dayLabel}
                       </span>
                     </div>
