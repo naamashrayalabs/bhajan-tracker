@@ -466,7 +466,8 @@ export function loadEntries(): BhaktiEntry[] {
         Number.isFinite(item.value) &&
         (item.source === undefined ||
           item.source === 'tap' ||
-          item.source === 'type')
+          item.source === 'type' ||
+          item.source === 'timer')
     );
   } catch {
     return [];

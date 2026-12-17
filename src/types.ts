@@ -45,6 +45,8 @@ export type LogMethod = 'maala' | 'counter' | 'time';
 
 export type ChantSource = 'tap' | 'type';
 
+export type EntrySource = ChantSource | 'timer';
+
 export type InsightsCategory = 'maala' | 'counter' | 'inapp' | 'time' | 'typing';
 
 export interface BhaktiEntry {
@@ -54,13 +56,29 @@ export interface BhaktiEntry {
   method: LogMethod;
   /** Optional specific practice category (e.g. 'inapp' or 'typing') without changing storage format. */
   category?: InsightsCategory;
-  /** Optional source when logged from the Naam Jap screen ('tap' or 'type'). */
-  source?: ChantSource;
+  /** Optional source when logged from Naam Jap ('tap', 'type', or 'timer'). */
+  source?: EntrySource;
   /** Maalas, counter clicks, or minutes depending on method. */
   value: number;
   /** Optional approximate naam count for time entries only. */
   approxNaam?: number;
   createdAt: string;
+}
+
+export type TimerMode = 'stopwatch' | 'countdown';
+
+export interface TimerSession {
+  mode: TimerMode;
+  /** Timestamp (epoch ms) when the current running stretch began. */
+  startedAt: number;
+  /** Milliseconds accumulated prior to the latest start/resume. */
+  accumulatedMs: number;
+  /** Timestamp (epoch ms) when paused, or null while running. */
+  pausedAt: number | null;
+  /** Target countdown length in milliseconds (countdown mode only). */
+  targetMs?: number;
+  /** Local YYYY-MM-DD date on which the timer first started. */
+  startDate: string;
 }
 
 export interface MantraDefinition {
