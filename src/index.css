@@ -2,18 +2,49 @@
 
 @theme {
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Poppins", ui-serif, Georgia, serif;
+  --font-serif: "Poppins", ui-sans-serif, system-ui, sans-serif;
 
-  --color-primary: #3D3580;
-  --color-secondary: #F7B6C2;
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-saffron: var(--saffron);
   --color-destructive: #ef4444;
 
   --color-background: var(--bg-base);
+  --color-surface: var(--surface);
+  --color-surface-recessed: var(--surface-recessed);
+  --color-surface-muted: var(--surface-muted);
   --color-card: var(--bg-card);
   --color-foreground: var(--text-base);
+  --color-text-muted: var(--text-muted);
   --color-muted: var(--bg-muted);
   --color-muted-foreground: var(--text-muted);
+  --color-accent-text: var(--accent-text);
+  --color-border-subtle: var(--border-subtle);
+  --color-divider: var(--divider);
+  --color-border-tactile: var(--border-tactile);
+  --color-border-action: var(--border-action);
   --color-border: var(--border-base);
+  --color-frame-border: var(--frame-border);
+
+  --color-action-bg: var(--action-bg);
+  --color-action-fg: var(--action-fg);
+  --color-action-chip: var(--action-chip);
+  --color-action-badge: var(--action-badge);
+  --color-action-subtle: var(--action-subtle);
+
+  --color-progress-track: var(--progress-track);
+  --color-progress-fill: var(--progress-fill);
+  --color-indicator-active: var(--indicator-active);
+  --color-indicator-active-fg: var(--indicator-active-fg);
+  --color-nav-bg: var(--nav-bg);
+  --color-nav-active: var(--nav-active);
+  --color-logo-ring-bg: var(--logo-ring-bg);
+  --color-logo-ring-border: var(--logo-ring-border);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-action: var(--action-shadow);
+  --shadow-tactile: var(--tactile-shadow);
+  --shadow-icon: var(--icon-shadow);
 
   --color-brand-surface: var(--brand-surface);
   --color-brand-foreground: var(--brand-foreground);
@@ -88,12 +119,45 @@
 
 @layer base {
   :root {
+    --primary: #1E1B3A;
+    --secondary: #F7B6C2;
+    --saffron: #F39C34;
+
     --bg-base: #FFF5ED;
+    --surface: #FFFFFF;
+    --surface-recessed: rgba(255, 245, 237, 0.78);
+    --surface-muted: rgba(30, 27, 58, 0.06);
     --bg-card: #FFF5ED;
     --text-base: #1E1B3A;
     --text-muted: #6B6A80;
     --bg-muted: #F7B6C2;
+    --accent-text: #A84E68;
+    --border-subtle: rgba(30, 27, 58, 0.09);
+    --divider: rgba(30, 27, 58, 0.08);
+    --border-tactile: #D8CEC5;
+    --border-action: #110E24;
     --border-base: #E2D3DF;
+    --frame-border: #F7B6C2;
+
+    --action-bg: var(--primary);
+    --action-fg: #FFF5ED;
+    --action-chip: rgba(255, 245, 237, 0.16);
+    --action-badge: rgba(255, 245, 237, 0.22);
+    --action-subtle: rgba(255, 245, 237, 0.72);
+
+    --progress-track: rgba(247, 182, 194, 0.26);
+    --progress-fill: #F7B6C2;
+    --indicator-active: var(--primary);
+    --indicator-active-fg: #FFF5ED;
+    --nav-bg: #FFF5ED;
+    --nav-active: var(--primary);
+    --logo-ring-bg: rgba(247, 182, 194, 0.35);
+    --logo-ring-border: rgba(247, 182, 194, 0.65);
+
+    --card-shadow: 0 6px 20px rgba(30, 27, 58, 0.05);
+    --action-shadow: 0 6px 18px rgba(30, 27, 58, 0.16);
+    --tactile-shadow: 0 8px 20px rgba(30, 27, 58, 0.07), inset 0 1px 1px rgba(255, 255, 255, 0.8);
+    --icon-shadow: 0 2px 8px rgba(30, 27, 58, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.5);
 
     --brand-surface: #FFF5ED;
     --brand-foreground: #261F53;
@@ -106,9 +170,8 @@
     --surface-selected-chip: rgba(255, 255, 255, 0.15);
     --surface-selected-badge: rgba(255, 255, 255, 0.20);
     --surface-selected-subtle: rgba(255, 255, 255, 0.70);
-    --icon-tile: #F7D7DD;
+    --icon-tile: rgba(247, 182, 194, 0.28);
     --chevron-muted: #6B6A80;
-    --progress-track: #E4D4C8;
     --device-frame-border: #F7B6C2;
     --badge-ring-bg: rgba(247, 182, 194, 0.20);
     --badge-ring-border: #F7B6C2;
@@ -124,19 +187,19 @@
     --icon-tint-routine: rgba(191, 219, 254, 0.40);
     --icon-tint-default: rgba(247, 182, 194, 0.20);
 
-    --heatmap-faint: rgba(228, 212, 200, 0.25);
-    --heatmap-faint-border: rgba(226, 211, 223, 0.45);
-    --heatmap-0: #FFFFFF;
-    --heatmap-0-border: #D8C7D4;
-    --heatmap-1: #C5BFEA;
-    --heatmap-1-border: #ADA5E0;
-    --heatmap-2: #5E54B8;
-    --heatmap-2-border: #4B41A0;
-    --heatmap-3: #1B1638;
-    --heatmap-3-border: #120E28;
+    --heatmap-faint: rgba(30, 27, 58, 0.04);
+    --heatmap-faint-border: rgba(30, 27, 58, 0.08);
+    --heatmap-0: #FFF5ED;
+    --heatmap-0-border: rgba(30, 27, 58, 0.16);
+    --heatmap-1: #B9B5CE;
+    --heatmap-1-border: #9C97B8;
+    --heatmap-2: #645E86;
+    --heatmap-2-border: #4E4870;
+    --heatmap-3: #1E1B3A;
+    --heatmap-3-border: #141229;
 
-    --typing-mismatch: #7A5C75;
-    --typing-mismatch-bg: rgba(122, 92, 117, 0.14);
+    --typing-mismatch: #8C4A60;
+    --typing-mismatch-bg: rgba(247, 182, 194, 0.24);
 
     --home-bg: #FFF5ED;
     --home-card: #FFFFFF;
@@ -167,20 +230,82 @@
   }
 
   .dark {
+    --primary: #F7B6C2;
+    --secondary: #F7B6C2;
+    --saffron: #F39C34;
+
     --bg-base: #1E1B3A;
+    --surface: #2A2650;
+    --surface-recessed: #1E1B3A;
+    --surface-muted: #363164;
     --bg-card: #2D2B55;
     --text-base: #FFF5ED;
-    --text-muted: #6B6A80;
+    --text-muted: rgba(255, 245, 237, 0.64);
     --bg-muted: #2E2A50;
+    --accent-text: #F7B6C2;
+    --border-subtle: rgba(255, 245, 237, 0.09);
+    --divider: rgba(255, 245, 237, 0.09);
+    --border-tactile: #3B356C;
+    --border-action: #D4919F;
     --border-base: #4A4880;
+    --frame-border: #3A3566;
 
-    --color-primary: #F472B6;
+    --action-bg: var(--primary);
+    --action-fg: #1E1B3A;
+    --action-chip: rgba(30, 27, 58, 0.12);
+    --action-badge: rgba(30, 27, 58, 0.16);
+    --action-subtle: rgba(30, 27, 58, 0.75);
+
+    --progress-track: rgba(107, 106, 128, 0.28);
+    --progress-fill: #F7B6C2;
+    --indicator-active: var(--primary);
+    --indicator-active-fg: #1E1B3A;
+    --nav-bg: #1E1B3A;
+    --nav-active: var(--primary);
+    --logo-ring-bg: rgba(255, 245, 237, 0.08);
+    --logo-ring-border: rgba(247, 182, 194, 0.50);
+
+    --card-shadow: 0 8px 24px rgba(14, 11, 32, 0.28);
+    --action-shadow: 0 6px 16px rgba(247, 182, 194, 0.16);
+    --tactile-shadow: 0 8px 20px rgba(10, 8, 24, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.10);
+    --icon-shadow: 0 2px 8px rgba(10, 8, 24, 0.20), inset 0 1px 1px rgba(255, 255, 255, 0.10);
+
+    --color-primary: var(--primary);
+    --color-secondary: var(--secondary);
+    --color-saffron: var(--saffron);
     --color-background: var(--bg-base);
+    --color-surface: var(--surface);
+    --color-surface-recessed: var(--surface-recessed);
+    --color-surface-muted: var(--surface-muted);
     --color-card: var(--bg-card);
     --color-foreground: var(--text-base);
+    --color-text-muted: var(--text-muted);
     --color-muted: var(--bg-muted);
     --color-muted-foreground: var(--text-muted);
+    --color-accent-text: var(--accent-text);
+    --color-border-subtle: var(--border-subtle);
+    --color-divider: var(--divider);
+    --color-border-tactile: var(--border-tactile);
+    --color-border-action: var(--border-action);
     --color-border: var(--border-base);
+    --color-frame-border: var(--frame-border);
+    --color-action-bg: var(--action-bg);
+    --color-action-fg: var(--action-fg);
+    --color-action-chip: var(--action-chip);
+    --color-action-badge: var(--action-badge);
+    --color-action-subtle: var(--action-subtle);
+    --color-progress-track: var(--progress-track);
+    --color-progress-fill: var(--progress-fill);
+    --color-indicator-active: var(--indicator-active);
+    --color-indicator-active-fg: var(--indicator-active-fg);
+    --color-nav-bg: var(--nav-bg);
+    --color-nav-active: var(--nav-active);
+    --color-logo-ring-bg: var(--logo-ring-bg);
+    --color-logo-ring-border: var(--logo-ring-border);
+    --shadow-card: var(--card-shadow);
+    --shadow-action: var(--action-shadow);
+    --shadow-tactile: var(--tactile-shadow);
+    --shadow-icon: var(--icon-shadow);
 
     --brand-surface: #261F53;
     --brand-foreground: #FFFFFF;
@@ -193,9 +318,8 @@
     --surface-selected-chip: rgba(38, 31, 83, 0.10);
     --surface-selected-badge: rgba(38, 31, 83, 0.15);
     --surface-selected-subtle: rgba(38, 31, 83, 0.60);
-    --icon-tile: rgba(247, 215, 221, 0.15);
+    --icon-tile: rgba(247, 182, 194, 0.14);
     --chevron-muted: rgba(255, 255, 255, 0.50);
-    --progress-track: #2E2A50;
     --device-frame-border: #3A3660;
     --badge-ring-bg: transparent;
     --badge-ring-border: rgba(247, 182, 194, 0.80);
@@ -211,19 +335,19 @@
     --icon-tint-routine: var(--bg-base);
     --icon-tint-default: var(--bg-base);
 
-    --heatmap-faint: rgba(30, 27, 58, 0.35);
-    --heatmap-faint-border: rgba(74, 72, 128, 0.30);
+    --heatmap-faint: rgba(255, 245, 237, 0.04);
+    --heatmap-faint-border: rgba(255, 245, 237, 0.08);
     --heatmap-0: #1E1B3A;
-    --heatmap-0-border: #524E8A;
-    --heatmap-1: #7E3B6E;
-    --heatmap-1-border: #994D87;
-    --heatmap-2: #F472B6;
-    --heatmap-2-border: #F78EC4;
-    --heatmap-3: #FFE6F3;
+    --heatmap-0-border: rgba(255, 245, 237, 0.22);
+    --heatmap-1: #6D5670;
+    --heatmap-1-border: #876D88;
+    --heatmap-2: #F7B6C2;
+    --heatmap-2-border: #FAD0D8;
+    --heatmap-3: #FFF5ED;
     --heatmap-3-border: #FFFFFF;
 
-    --typing-mismatch: #E2B8D8;
-    --typing-mismatch-bg: rgba(226, 184, 216, 0.18);
+    --typing-mismatch: #F7B6C2;
+    --typing-mismatch-bg: rgba(247, 182, 194, 0.16);
 
     --home-bg: #1E1B3A;
     --home-card: #2A2650;
