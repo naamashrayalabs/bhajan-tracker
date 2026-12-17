@@ -87,7 +87,7 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
           <motion.button
             whileTap={{ scale: 0.98 }}
             onClick={onAuthComplete}
-            className="text-foreground font-semibold text-base transition-opacity duration-100"
+            className="min-h-[44px] px-4 inline-flex items-center justify-center cursor-pointer text-foreground font-semibold text-base transition-opacity duration-100"
           >
             Continue as Guest
           </motion.button>

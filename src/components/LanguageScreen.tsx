@@ -76,24 +76,24 @@ export function LanguageScreen({
       <div className="absolute top-4 right-4 flex items-center bg-surface border border-border-subtle rounded-full p-1 gap-1 z-10">
         <button
           onClick={onThemeToggle}
-          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 ${
+          className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${
             currentTheme === 'light' ? 'bg-background shadow-sm' : 'bg-transparent'
           }`}
         >
           <Sun
-            size={14}
+            size={16}
             className={currentTheme === 'light' ? 'text-primary' : 'text-text-muted'}
           />
         </button>
 
         <button
           onClick={onThemeToggle}
-          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 ${
+          className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${
             currentTheme === 'dark' ? 'bg-background shadow-sm' : 'bg-transparent'
           }`}
         >
           <Moon
-            size={14}
+            size={16}
             className={currentTheme === 'dark' ? 'text-primary' : 'text-text-muted'}
           />
         </button>

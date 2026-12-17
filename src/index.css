@@ -2,7 +2,6 @@
 
 @theme {
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Poppins", ui-sans-serif, system-ui, sans-serif;
 
   --color-primary: var(--primary);
   --color-secondary: var(--secondary);

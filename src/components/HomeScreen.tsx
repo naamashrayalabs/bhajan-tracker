@@ -644,7 +644,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             <button
               type="button"
               onClick={openTargetSheet}
-              className="w-full text-left cursor-pointer group"
+              className="w-full min-h-[44px] text-left cursor-pointer group"
             >
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-[28px] leading-none font-bold text-foreground tracking-tight">
