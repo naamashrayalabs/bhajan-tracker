@@ -226,7 +226,7 @@ export function Onboarding3({
       </div>
 
       <div className="px-6 mb-5 shrink-0">
-        <h1 className="text-2xl font-semibold text-foreground font-serif leading-tight">
+        <h1 className="text-2xl font-semibold text-foreground tracking-tight leading-tight">
           {STRINGS.onboarding3.title}
         </h1>
         <p className="text-sm text-text-muted mt-1.5">
@@ -405,9 +405,9 @@ export function Onboarding3({
                         type="button"
                         onClick={() => handleSaveOption(optionId)}
                         disabled={draftNum <= 0}
-                        className={`w-full min-h-[48px] py-3 rounded-2xl text-sm font-semibold transition-all duration-150 flex items-center justify-center ${
+                        className={`w-full min-h-[48px] py-3 rounded-full text-sm font-semibold transition-all duration-150 flex items-center justify-center ${
                           draftNum > 0
-                            ? 'bg-action-bg text-action-fg active:scale-[0.98] cursor-pointer'
+                            ? 'bg-action-bg text-action-fg shadow-action active:scale-[0.98] cursor-pointer'
                             : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                         }`}
                       >
@@ -431,7 +431,7 @@ export function Onboarding3({
           type="button"
           onClick={handleContinue}
           disabled={!canBegin}
-          className={`w-full py-4 rounded-2xl font-semibold text-[15px] min-h-[56px] transition-all duration-200 flex items-center justify-center ${
+          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] transition-all duration-200 flex items-center justify-center ${
             !canBegin
               ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
               : 'bg-action-bg text-action-fg active:scale-[0.98] shadow-action cursor-pointer'

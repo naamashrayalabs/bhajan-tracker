@@ -84,7 +84,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
       </div>
 
       <div className="px-6 mb-6">
-        <h1 className="text-2xl font-semibold text-foreground font-serif leading-tight">
+        <h1 className="text-2xl font-semibold text-foreground tracking-tight leading-tight">
           Welcome to Bhajan Tracker
         </h1>
         <p className="text-sm text-text-muted mt-2 leading-relaxed">
@@ -219,10 +219,10 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
         <button
           onClick={handleContinue}
           disabled={!selectedGuru || (selectedGuru === 'other' && !customGuruName.trim())}
-          className={`w-full py-4 rounded-2xl font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
+          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
             (!selectedGuru || (selectedGuru === 'other' && !customGuruName.trim()))
               ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
-              : 'bg-foreground text-background active:scale-[0.98] cursor-pointer'
+              : 'bg-action-bg text-action-fg active:scale-[0.98] shadow-action cursor-pointer'
           }`}
         >
           CONTINUE

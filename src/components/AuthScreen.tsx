@@ -41,7 +41,7 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
           <h1 className="text-[32px] font-semibold text-foreground text-center tracking-tight leading-none">
             Bhajan Tracker
           </h1>
-          <p className="text-[15px] text-text-muted text-center italic">
+          <p className="text-[15px] text-text-muted text-center">
             Your sadhana. Tracked with devotion.
           </p>
         </div>

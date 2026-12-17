@@ -51,7 +51,7 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
       </div>
 
       <div className="px-6 mb-8">
-        <h1 className="text-2xl font-semibold text-foreground font-serif leading-tight">
+        <h1 className="text-2xl font-semibold text-foreground tracking-tight leading-tight">
           {STRINGS.onboarding2.title}
         </h1>
       </div>
@@ -86,10 +86,10 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
         <button
           onClick={handleContinue}
           disabled={!isEnabled}
-          className={`w-full py-4 rounded-2xl font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
+          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
             !isEnabled
               ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
-              : 'bg-foreground text-background active:scale-[0.98] cursor-pointer'
+              : 'bg-action-bg text-action-fg active:scale-[0.98] shadow-action cursor-pointer'
           }`}
         >
           {STRINGS.onboarding2.continueButton}
