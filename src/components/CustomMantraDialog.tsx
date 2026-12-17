@@ -100,7 +100,7 @@ export function CustomMantraDialog({
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
               onSubmit={handleSubmit}
-              className="w-full max-w-[375px] max-h-[90dvh] overflow-y-auto bg-card rounded-t-[28px] border-t border-border p-6 pb-8 flex flex-col gap-4 shadow-2xl"
+              className="w-full max-w-[375px] max-h-[90dvh] overflow-y-auto bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 shadow-2xl"
             >
               {/* Header */}
               <div className="flex items-start justify-between gap-3">
@@ -111,7 +111,7 @@ export function CustomMantraDialog({
                   >
                     {STRINGS.naamJap.customDialog.title}
                   </h2>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-1">
+                  <p className="text-xs text-text-muted leading-relaxed mt-1">
                     {STRINGS.naamJap.customDialog.subtitle}
                   </p>
                 </div>
@@ -120,7 +120,7 @@ export function CustomMantraDialog({
                   type="button"
                   onClick={onClose}
                   aria-label={STRINGS.naamJap.customDialog.closeAria}
-                  className="min-w-[44px] min-h-[44px] -mr-2 -mt-2 rounded-full text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] -mr-2 -mt-2 rounded-full text-text-muted hover:text-foreground flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <X size={20} />
                 </button>
@@ -143,11 +143,11 @@ export function CustomMantraDialog({
                   maxLength={200}
                   autoFocus
                   placeholder={STRINGS.naamJap.customDialog.inputPlaceholder}
-                  className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-background border border-border-3d text-base text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
+                  className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-surface-recessed border border-border-subtle text-base text-foreground placeholder:text-text-muted outline-none focus:border-primary"
                 />
 
                 <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-[11px] text-text-muted">
                     {STRINGS.naamJap.customDialog.counter(
                       formatNumber(draft.length)
                     )}
@@ -157,7 +157,7 @@ export function CustomMantraDialog({
                 {errorMessage && (
                   <p
                     role="alert"
-                    className="text-xs text-typing-mismatch bg-typing-mismatch-bg px-3 py-2 rounded-xl border border-border"
+                    className="text-xs text-typing-mismatch bg-typing-mismatch-bg px-3 py-2 rounded-xl border border-border-subtle"
                   >
                     {errorMessage}
                   </p>
@@ -165,9 +165,9 @@ export function CustomMantraDialog({
               </div>
 
               {/* Live Screen Preview */}
-              <div className="rounded-2xl border border-border bg-background p-3.5 flex flex-col gap-2">
+              <div className="rounded-2xl border border-border-subtle bg-surface-recessed p-3.5 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                     {STRINGS.naamJap.customDialog.previewHeading}
                   </span>
                   {!preview.isEmptyCustom && (
@@ -180,7 +180,7 @@ export function CustomMantraDialog({
                 </div>
 
                 {preview.isEmptyCustom ? (
-                  <p className="text-xs text-muted-foreground text-center py-2">
+                  <p className="text-xs text-text-muted text-center py-2">
                     {STRINGS.naamJap.customDialog.previewEmpty}
                   </p>
                 ) : (
@@ -195,13 +195,13 @@ export function CustomMantraDialog({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex-1 min-h-[44px] px-4 rounded-2xl border border-border bg-background text-sm font-semibold text-foreground cursor-pointer active:scale-95 transition-transform"
+                  className="flex-1 min-h-[44px] px-4 rounded-2xl border border-border-subtle bg-surface-recessed text-sm font-semibold text-foreground cursor-pointer active:scale-95 transition-transform"
                 >
                   {STRINGS.naamJap.customDialog.cancelButton}
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[44px] px-4 rounded-2xl bg-primary text-white text-sm font-semibold shadow-sm cursor-pointer active:scale-95 transition-transform"
+                  className="flex-1 min-h-[44px] px-4 rounded-2xl bg-action-bg text-action-fg text-sm font-semibold shadow-sm cursor-pointer active:scale-95 transition-transform"
                 >
                   {STRINGS.naamJap.customDialog.setButton}
                 </button>
