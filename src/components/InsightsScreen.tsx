@@ -197,7 +197,7 @@ function CategoryFilterDropdown({
             transition={{ duration: 0.14 }}
             role="group"
             aria-label={ariaLabel}
-            className="absolute right-0 top-full mt-1.5 z-40 w-48 rounded-2xl border border-border-subtle bg-surface shadow-xl p-1.5 flex flex-col gap-0.5"
+            className="absolute right-0 top-full mt-1.5 z-40 w-48 rounded-2xl border border-border-subtle bg-surface shadow-card p-1.5 flex flex-col gap-0.5"
           >
             {FILTER_OPTIONS.map((opt) => {
               const isChecked =
@@ -367,7 +367,7 @@ export function InsightsScreen({
           <ChevronLeft size={22} />
         </button>
 
-        <h1 className="text-xl font-semibold text-foreground font-serif">
+        <h1 className="text-xl font-semibold text-foreground tracking-tight">
           {STRINGS.insights.title}
         </h1>
 
@@ -378,7 +378,7 @@ export function InsightsScreen({
       <div className="flex-1 overflow-y-auto px-6 pt-6 pb-20 space-y-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {entries.length === 0 ? (
           <div className="min-h-[60%] flex items-center justify-center text-center px-4">
-            <p className="text-sm text-text-muted font-serif italic">
+            <p className="text-sm text-text-muted">
               {STRINGS.insights.emptyMessage}
             </p>
           </div>
@@ -395,7 +395,7 @@ export function InsightsScreen({
 
               <div className="grid grid-cols-2 gap-4">
                 {/* Days Showed Up */}
-                <div className="rounded-[28px] border border-border-subtle bg-surface shadow-card p-5 relative overflow-hidden">
+                <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-5 relative overflow-hidden">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-primary/5 blur-xl"
@@ -406,7 +406,7 @@ export function InsightsScreen({
                     </div>
                     <div>
                       <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-serif font-semibold text-3xl tracking-tight text-foreground">
+                        <span className="font-semibold text-3xl tracking-tight text-foreground">
                           {formatNumber(showedUpCount)}
                         </span>
                         <span className="text-sm text-text-muted">
@@ -423,7 +423,7 @@ export function InsightsScreen({
                 </div>
 
                 {/* Longest Run (Personal Best) */}
-                <div className="rounded-[28px] border border-border-subtle bg-surface shadow-card p-5 relative overflow-hidden">
+                <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-5 relative overflow-hidden">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-secondary/5 blur-xl"
@@ -434,7 +434,7 @@ export function InsightsScreen({
                     </div>
                     <div>
                       <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-serif font-semibold text-3xl tracking-tight text-foreground">
+                        <span className="font-semibold text-3xl tracking-tight text-foreground">
                           {formatNumber(bestRun)}
                         </span>
                         <span className="text-sm text-text-muted">
@@ -481,7 +481,7 @@ export function InsightsScreen({
                 />
               </div>
 
-              <div className="rounded-[28px] border border-border-subtle bg-surface shadow-card p-5 flex flex-col gap-4">
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-5 flex flex-col gap-4">
                 {/* Segmented Control: Week | Month | Year */}
                 <div className="flex p-1 rounded-2xl bg-surface-muted gap-1">
                   {(['week', 'month', 'year'] as InsightsRange[]).map((r) => {
@@ -680,7 +680,7 @@ export function InsightsScreen({
                 />
               </div>
 
-              <div className="rounded-[28px] border border-border-subtle bg-surface shadow-card px-5 divide-y divide-divider">
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card px-5 divide-y divide-divider">
                 {(
                   [
                     {
@@ -708,7 +708,7 @@ export function InsightsScreen({
                     <span className="text-sm text-text-muted">
                       {row.label}
                     </span>
-                    <span className="font-serif font-semibold text-base tracking-tight text-foreground tabular-nums">
+                    <span className="font-semibold text-base tracking-tight text-foreground tabular-nums">
                       {formatTotalValue(row.val, totals.unit)}
                     </span>
                   </div>
@@ -724,7 +724,7 @@ export function InsightsScreen({
               >
                 {STRINGS.insights.milestonesHeading}
               </h2>
-              <p className="text-sm font-serif italic text-text-muted mt-1 mb-4">
+              <p className="text-sm text-text-muted mt-1 mb-4">
                 {STRINGS.insights.milestonesSubtitle}
               </p>
 
@@ -742,7 +742,7 @@ export function InsightsScreen({
                         className="rounded-2xl border border-primary/30 bg-primary/10 p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
                       >
                         <CheckCircle2 size={20} className="text-primary shrink-0" />
-                        <span className="font-serif font-semibold text-xs tracking-tight text-foreground">
+                        <span className="font-semibold text-xs tracking-tight text-foreground">
                           {dayLabel}
                         </span>
                       </div>
@@ -753,7 +753,7 @@ export function InsightsScreen({
                     return (
                       <div
                         key={m.days}
-                        className="rounded-2xl border border-primary bg-surface shadow-sm shadow-primary/15 p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1 relative overflow-hidden"
+                        className="rounded-2xl border border-primary bg-surface shadow-card p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1 relative overflow-hidden"
                       >
                         <div
                           aria-hidden="true"
@@ -763,10 +763,10 @@ export function InsightsScreen({
                           size={20}
                           className="text-primary shrink-0 relative z-10"
                         />
-                        <span className="font-serif font-semibold text-xs tracking-tight text-foreground relative z-10">
+                        <span className="font-semibold text-xs tracking-tight text-foreground relative z-10">
                           {dayLabel}
                         </span>
-                        <span className="text-[11px] font-medium text-primary relative z-10">
+                        <span className="text-[11px] font-medium text-accent-text relative z-10">
                           {STRINGS.insights.milestoneToGo(
                             formatNumber(m.remainingDays)
                           )}
@@ -784,7 +784,7 @@ export function InsightsScreen({
                         size={20}
                         className="text-text-muted/60 shrink-0"
                       />
-                      <span className="font-serif font-semibold text-xs tracking-tight text-text-muted">
+                      <span className="font-semibold text-xs tracking-tight text-text-muted">
                         {dayLabel}
                       </span>
                     </div>
