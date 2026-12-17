@@ -31,6 +31,7 @@ import {
   clearTimerSession,
   elapsedMs,
   finishTimer,
+  FinishTimerResult,
   formatClockMs,
   formatCountdownMs,
   loadTimerSession,
@@ -179,17 +180,22 @@ export function NaamJapScreen({
   target,
   entries,
   onOpenTargetSheet,
+  onFinishTimer,
+  externalTimerIntent,
 }: {
   headerSlot: React.ReactNode;
   target: SadhanaTarget | null;
   entries: BhaktiEntry[];
   onOpenTargetSheet: () => void;
+  onFinishTimer?: (result: FinishTimerResult) => void;
+  externalTimerIntent?: { nonce: number; subMode?: TimerMode } | null;
 }) {
   const instanceId = useId();
   // Keep reference so TypeScript and Stage 4 share the single typing sensitivity toggle
   void CASE_INSENSITIVE_TYPING;
 
   const [mode, setMode] = useState<NaamJapTabMode>(() => {
+    if (externalTimerIntent) return 'timer';
     const active = getActiveSession();
     if (active && active.count > 0) return active.source;
     if (loadTimerSession()) return 'timer';
@@ -210,9 +216,11 @@ export function NaamJapScreen({
   const [timerSession, setTimerSession] = useState<TimerSession | null>(() =>
     loadTimerSession()
   );
-  const [timerSubMode, setTimerSubMode] = useState<TimerMode>(
-    () => loadTimerSession()?.mode ?? 'stopwatch'
-  );
+  const [timerSubMode, setTimerSubMode] = useState<TimerMode>(() => {
+    const existing = loadTimerSession();
+    if (existing) return existing.mode;
+    return externalTimerIntent?.subMode ?? 'stopwatch';
+  });
   const [timerNowMs, setTimerNowMs] = useState<number>(() => Date.now());
   const [confirmTimerClear, setConfirmTimerClear] = useState(false);
   const [timerNotice, setTimerNotice] = useState<string | null>(null);
@@ -286,9 +294,34 @@ export function NaamJapScreen({
     setCustomText(loadCustomMantra());
     const active = getActiveSession();
     setSessionCount(active?.count ?? 0);
-    setTimerSession(loadTimerSession());
+    const loadedTimer = loadTimerSession();
+    setTimerSession(loadedTimer);
+    if (!loadedTimer) {
+      vibratedSessionKeyRef.current = null;
+      setCountdownPromptDismissed(false);
+      setConfirmTimerClear(false);
+      setTimerNotice(null);
+    }
     setTimerNowMs(Date.now());
   }, []);
+
+  // Apply external navigation requests into Timer mode (e.g. from Log sheet link)
+  useEffect(() => {
+    if (!externalTimerIntent) return;
+    if (mode !== 'timer') {
+      endSession();
+      setSessionCount(0);
+    }
+    const existingTimer = loadTimerSession();
+    setMode('timer');
+    setTimerSession(existingTimer);
+    setTimerSubMode(
+      existingTimer ? existingTimer.mode : (externalTimerIntent.subMode ?? 'stopwatch')
+    );
+    setConfirmTimerClear(false);
+    setTimerNotice(null);
+    setTimerNowMs(Date.now());
+  }, [externalTimerIntent]);
 
   const resetTypingScreen = useCallback((keepFocus: boolean) => {
     if (screenFadeTimerRef.current) {
@@ -576,10 +609,16 @@ export function NaamJapScreen({
     setTimerSession(paused);
     setTimerNowMs(now);
     setConfirmTimerClear(false);
-    setTimerNotice(
-      STRINGS.naamJap.timer.readyToLogStatus(formatDuration(result.minutes))
-    );
+    setTimerNotice(null);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+
+    if (onFinishTimer) {
+      onFinishTimer(result);
+    } else {
+      setTimerNotice(
+        STRINGS.naamJap.timer.readyToLogStatus(formatDuration(result.minutes))
+      );
+    }
   };
 
   const handleConfirmClearTimer = () => {

@@ -125,6 +125,8 @@ export const STRINGS = {
     saveChangesButton: 'Save Changes',
     deleteButton: 'Delete Entry',
     undoButton: 'Undo',
+    startTimerLink: 'Want to time it? Start a timer',
+    returnToTimerLink: 'Return to your timer',
     loggedToast: (summary: string, dateLabel?: string) =>
       dateLabel ? `Logged ${summary} (${dateLabel}).` : `Logged ${summary}.`,
     breakdownSubtotal: 'Subtotal',

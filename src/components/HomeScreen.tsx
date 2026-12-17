@@ -8,6 +8,7 @@ import {
   TargetHistoryItem,
   TargetUnit,
   Theme,
+  TimerMode,
 } from '../types';
 import {
   endSession,
@@ -33,6 +34,11 @@ import {
   weekDots,
 } from '../sadhana';
 import { STRINGS } from '../strings';
+import {
+  clearTimerSession,
+  FinishTimerResult,
+  loadTimerSession,
+} from '../timer';
 import { YearlyGrid } from './YearGrid';
 import { InsightsScreen } from './InsightsScreen';
 import { NaamJapScreen } from './NaamJapScreen';
@@ -236,6 +242,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const [logValue, setLogValue] = useState<string>('');
   const [logApproxNaam, setLogApproxNaam] = useState<string>('');
   const [logDate, setLogDate] = useState<string>(() => getLocalDateString());
+  const [isLoggingFromTimer, setIsLoggingFromTimer] = useState(false);
+  const [hasTimerInStorage, setHasTimerInStorage] = useState<boolean>(
+    () => loadTimerSession() !== null
+  );
+  const [timerLaunchIntent, setTimerLaunchIntent] = useState<{
+    nonce: number;
+    subMode?: TimerMode;
+  } | null>(null);
 
   // Edit/Delete Entry Sheet
   const [editingEntry, setEditingEntry] = useState<BhaktiEntry | null>(null);
@@ -254,6 +268,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     setTarget(loadTarget());
     setTargetHistory(loadTargetHistory());
     setEntries(loadEntries());
+    setHasTimerInStorage(loadTimerSession() !== null);
   }, []);
 
   useEffect(() => {
@@ -401,11 +416,39 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
   const openLogSheet = () => {
     const defaultMethod = getLastUsedMethod(entries, target);
+    setIsLoggingFromTimer(false);
+    setHasTimerInStorage(loadTimerSession() !== null);
     setLogMethod(defaultMethod);
     setLogValue('');
     setLogApproxNaam('');
     setLogDate(getLocalDateString());
     setShowLogSheet(true);
+  };
+
+  const openLogSheetFromTimer = (result: FinishTimerResult) => {
+    setIsLoggingFromTimer(true);
+    setHasTimerInStorage(true);
+    setLogMethod('time');
+    setLogValue(String(result.minutes));
+    setLogApproxNaam('');
+    setLogDate(result.startDate);
+    setShowLogSheet(true);
+  };
+
+  const closeLogSheet = () => {
+    setShowLogSheet(false);
+    setIsLoggingFromTimer(false);
+  };
+
+  const handleGoToTimerFromSheet = () => {
+    const activeTimer = loadTimerSession();
+    setShowLogSheet(false);
+    setIsLoggingFromTimer(false);
+    setTimerLaunchIntent({
+      nonce: Date.now(),
+      subMode: activeTimer ? activeTimer.mode : 'stopwatch',
+    });
+    setActiveMainTab('naam_jap');
   };
 
   const handleSelectLogMethod = (nextMethod: LogMethod) => {
@@ -445,6 +488,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       id: createEntryId(),
       date: logDate,
       method: logMethod,
+      ...(isLoggingFromTimer && logMethod === 'time'
+        ? { source: 'timer' as const }
+        : {}),
       value: logNumeric,
       ...(logMethod === 'time' && approxNumeric > 0
         ? { approxNaam: approxNumeric }
@@ -455,6 +501,11 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     const previousEntries = entries;
     const nextEntries = [...entries, newEntry];
     saveEntries(nextEntries);
+    if (isLoggingFromTimer) {
+      clearTimerSession();
+      setIsLoggingFromTimer(false);
+      setHasTimerInStorage(false);
+    }
     setEntries(nextEntries);
     setShowLogSheet(false);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
@@ -545,6 +596,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const handleSwitchMainTab = (nextTab: 'home' | 'naam_jap') => {
     if (activeMainTab === 'naam_jap' && nextTab !== 'naam_jap') {
       endSession();
+      setTimerLaunchIntent(null);
       window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
     }
     setActiveMainTab(nextTab);
@@ -567,6 +619,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               target={target}
               entries={entries}
               onOpenTargetSheet={openTargetSheet}
+              onFinishTimer={openLogSheetFromTimer}
+              externalTimerIntent={timerLaunchIntent}
             />
           </motion.div>
         )}
@@ -941,7 +995,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setShowLogSheet(false)}
+            onClick={closeLogSheet}
             className="absolute inset-0 z-50 bg-black/50 backdrop-blur-xs flex flex-col justify-end"
           >
             <motion.div
@@ -958,7 +1012,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setShowLogSheet(false)}
+                  onClick={closeLogSheet}
                   aria-label={STRINGS.home.targetSheet.cancelButton}
                   className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer"
                 >
@@ -1084,6 +1138,21 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     )}
                   {logMethod === 'time' && formatDuration(logNumeric)}
                 </p>
+              )}
+
+              {/* Quiet Text Link to In-App Timer (Time method, Today only) */}
+              {logMethod === 'time' && logDate === todayStr && (
+                <div className="flex justify-center -my-1">
+                  <button
+                    type="button"
+                    onClick={handleGoToTimerFromSheet}
+                    className="min-h-[44px] px-3 text-xs font-medium text-accent-text hover:opacity-80 active:scale-[0.98] transition-all cursor-pointer"
+                  >
+                    {hasTimerInStorage
+                      ? STRINGS.logging.returnToTimerLink
+                      : STRINGS.logging.startTimerLink}
+                  </button>
+                </div>
               )}
 
               {/* Optional Approximate Naam Count (Time entries only) */}
