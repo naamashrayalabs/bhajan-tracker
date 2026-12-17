@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar, BarChart2 } from 'lucide-react';
+import { Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar } from 'lucide-react';
 import {
   BhaktiEntry,
   LogMethod,
@@ -118,6 +118,45 @@ function SettingsScreenPlaceholder({ onClose }: { onClose: () => void }) {
     </div>
   );
 }
+
+const InsightsBarsIcon = ({ size = 14 }: { size?: number }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <rect
+      x="1.5"
+      y="9"
+      width="2.5"
+      height="5.5"
+      rx="1.25"
+      fill="currentColor"
+      className="text-text-muted/70"
+    />
+    <rect
+      x="6.5"
+      y="3.5"
+      width="2.5"
+      height="11"
+      rx="1.25"
+      fill="currentColor"
+      className="text-accent-text"
+    />
+    <rect
+      x="11.5"
+      y="6.5"
+      width="2.5"
+      height="8"
+      rx="1.25"
+      fill="currentColor"
+      className="text-accent-text/75"
+    />
+  </svg>
+);
 
 const RosaryIcon = ({
   size = 20,
@@ -574,7 +613,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               aria-label={STRINGS.insights.entryAria}
               className="min-w-[44px] min-h-[44px] -mr-2 px-1.5 rounded-xl text-xs font-medium text-foreground/85 hover:text-foreground flex items-center justify-end gap-1.5 transition-colors cursor-pointer shrink-0"
             >
-              <BarChart2 size={14} className="text-accent-text" />
+              <InsightsBarsIcon size={14} />
               <span>{STRINGS.insights.entryButton}</span>
             </button>
           }
@@ -796,29 +835,29 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           </h2>
           <div className="flex items-baseline gap-6 flex-wrap">
             <div>
-              <div className="text-xl font-bold text-foreground">
+              <div className="text-2xl font-semibold tracking-tight text-foreground leading-none">
                 {lifetime.hasApproximateCounts ? '~' : ''}
                 {formatNumber(lifetime.maalas)}
               </div>
-              <div className="text-xs text-text-muted">
+              <div className="text-xs font-normal text-text-muted mt-1.5">
                 {STRINGS.home.lifetimeMaalasLabel}
               </div>
             </div>
             <div>
-              <div className="text-xl font-bold text-foreground">
+              <div className="text-2xl font-semibold tracking-tight text-foreground leading-none">
                 {lifetime.hasApproximateCounts ? '~' : ''}
                 {formatNumber(lifetime.naam)}
               </div>
-              <div className="text-xs text-text-muted">
+              <div className="text-xs font-normal text-text-muted mt-1.5">
                 {STRINGS.home.lifetimeNaamLabel}
               </div>
             </div>
             {lifetime.timeMinutes > 0 && (
               <div>
-                <div className="text-xl font-bold text-foreground">
+                <div className="text-2xl font-semibold tracking-tight text-foreground leading-none">
                   {formatDuration(lifetime.timeMinutes)}
                 </div>
-                <div className="text-xs text-text-muted">
+                <div className="text-xs font-normal text-text-muted mt-1.5">
                   {STRINGS.home.lifetimeTimeLabel}
                 </div>
               </div>
@@ -911,10 +950,10 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 max-h-[90%] overflow-y-auto"
+              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 max-h-[90%] overflow-y-auto shadow-card"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-foreground font-serif">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
                   {STRINGS.logging.sheetTitle}
                 </h2>
                 <button
@@ -1130,9 +1169,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 type="button"
                 onClick={handleSaveEntry}
                 disabled={logNumeric <= 0}
-                className={`w-full min-h-[52px] py-3.5 rounded-2xl text-sm font-semibold transition-all flex items-center justify-center ${
+                className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold transition-all flex items-center justify-center ${
                   logNumeric > 0
-                    ? 'bg-action-bg text-action-fg active:scale-[0.98] cursor-pointer'
+                    ? 'bg-action-bg text-action-fg shadow-action active:scale-[0.98] cursor-pointer'
                     : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}
               >
@@ -1159,14 +1198,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4"
+              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 shadow-card"
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-lg font-semibold text-foreground font-serif">
+                  <h2 className="text-lg font-semibold tracking-tight text-foreground">
                     {STRINGS.logging.editTitle}
                   </h2>
-                  <p className="text-xs text-text-muted">
+                  <p className="text-xs font-normal text-text-muted mt-0.5">
                     {STRINGS.logging.methods[editingEntry.method]} · {editingEntry.date}
                   </p>
                 </div>
@@ -1242,9 +1281,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={handleSaveEditedEntry}
                   disabled={editNumeric <= 0}
-                  className={`w-full min-h-[52px] py-3.5 rounded-2xl text-sm font-semibold transition-all flex items-center justify-center ${
+                  className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold transition-all flex items-center justify-center ${
                     editNumeric > 0
-                      ? 'bg-action-bg text-action-fg active:scale-[0.98] cursor-pointer'
+                      ? 'bg-action-bg text-action-fg shadow-action active:scale-[0.98] cursor-pointer'
                       : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                   }`}
                 >
@@ -1253,7 +1292,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 <button
                   type="button"
                   onClick={handleDeleteEditedEntry}
-                  className="w-full min-h-[48px] py-3 rounded-2xl text-sm font-semibold bg-surface-recessed border border-border-subtle text-text-muted hover:text-foreground transition-colors cursor-pointer"
+                  className="w-full min-h-[48px] py-3 px-6 rounded-full text-sm font-medium bg-surface-recessed border border-border-subtle text-text-muted hover:text-foreground transition-colors cursor-pointer"
                 >
                   {STRINGS.logging.deleteButton}
                 </button>
@@ -1279,10 +1318,10 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4"
+              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 shadow-card"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-foreground font-serif">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
                   {STRINGS.home.targetSheet.title}
                 </h2>
                 <button
@@ -1368,9 +1407,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 type="button"
                 onClick={handleSaveTarget}
                 disabled={draftNumeric <= 0}
-                className={`w-full min-h-[52px] py-3.5 rounded-2xl text-sm font-semibold transition-all flex items-center justify-center ${
+                className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold transition-all flex items-center justify-center ${
                   draftNumeric > 0
-                    ? 'bg-action-bg text-action-fg active:scale-[0.98] cursor-pointer'
+                    ? 'bg-action-bg text-action-fg shadow-action active:scale-[0.98] cursor-pointer'
                     : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}
               >

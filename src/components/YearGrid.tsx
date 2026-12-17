@@ -230,7 +230,7 @@ export function YearlyGrid({
             <span
               key={idx}
               style={{ height: `${CELL_SIZE}px`, lineHeight: `${CELL_SIZE}px` }}
-              className="text-[9px] font-semibold text-text-muted text-right w-3"
+              className="text-[9px] font-medium text-text-muted text-right w-3"
             >
               {dayChar}
             </span>
@@ -250,7 +250,7 @@ export function YearlyGrid({
                 <span
                   key={month.monthIndex}
                   style={{ left: `${month.weekIndex * COLUMN_STEP}px` }}
-                  className="absolute top-0 text-[10px] font-semibold uppercase tracking-wider text-text-muted whitespace-nowrap"
+                  className="absolute top-0 text-[10px] font-medium uppercase tracking-wider text-text-muted whitespace-nowrap"
                 >
                   {month.label}
                 </span>

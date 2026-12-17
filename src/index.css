@@ -125,8 +125,8 @@
     --text-base: #FFF5ED;
     --text-muted: rgba(255, 245, 237, 0.64);
     --accent-text: #F7B6C2;
-    --border-subtle: rgba(255, 245, 237, 0.09);
-    --divider: rgba(255, 245, 237, 0.09);
+    --border-subtle: rgba(164, 158, 224, 0.16);
+    --divider: rgba(164, 158, 224, 0.14);
     --border-tactile: #3B356C;
     --border-action: #D4919F;
     --frame-border: #3A3566;
@@ -148,7 +148,7 @@
     --logo-ring-border: rgba(247, 182, 194, 0.50);
 
     --card-shadow: 0 8px 24px rgba(14, 11, 32, 0.28);
-    --action-shadow: 0 6px 16px rgba(247, 182, 194, 0.16);
+    --action-shadow: 0 6px 14px rgba(247, 182, 194, 0.14);
     --tactile-shadow: 0 8px 20px rgba(10, 8, 24, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.10);
     --icon-shadow: 0 2px 8px rgba(10, 8, 24, 0.20), inset 0 1px 1px rgba(255, 255, 255, 0.10);
 
