@@ -39,8 +39,13 @@
 
   --shadow-card: var(--card-shadow);
   --shadow-action: var(--action-shadow);
+  --shadow-action-pressed: var(--action-shadow-pressed);
   --shadow-tactile: var(--tactile-shadow);
   --shadow-icon: var(--icon-shadow);
+
+  --color-tap-circle-border: var(--tap-circle-border);
+  --color-tap-circle-press: var(--tap-circle-press);
+  --color-tap-ring-flash: var(--tap-ring-flash);
 
   --color-heatmap-faint: var(--heatmap-faint);
   --color-heatmap-faint-border: var(--heatmap-faint-border);
@@ -94,8 +99,13 @@
 
     --card-shadow: 0 6px 20px rgba(30, 27, 58, 0.05);
     --action-shadow: 0 6px 18px rgba(30, 27, 58, 0.16);
+    --action-shadow-pressed: 0 3px 10px rgba(30, 27, 58, 0.14);
     --tactile-shadow: 0 8px 20px rgba(30, 27, 58, 0.07), inset 0 1px 1px rgba(255, 255, 255, 0.8);
     --icon-shadow: 0 2px 8px rgba(30, 27, 58, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+
+    --tap-circle-border: rgba(30, 27, 58, 0.20);
+    --tap-circle-press: #FDF1E7;
+    --tap-ring-flash: rgba(247, 182, 194, 0.45);
 
     --heatmap-faint: rgba(30, 27, 58, 0.04);
     --heatmap-faint-border: rgba(30, 27, 58, 0.08);
@@ -148,8 +158,13 @@
 
     --card-shadow: 0 8px 24px rgba(14, 11, 32, 0.28);
     --action-shadow: 0 6px 14px rgba(247, 182, 194, 0.14);
+    --action-shadow-pressed: 0 3px 8px rgba(247, 182, 194, 0.10);
     --tactile-shadow: 0 8px 20px rgba(10, 8, 24, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.10);
     --icon-shadow: 0 2px 8px rgba(10, 8, 24, 0.20), inset 0 1px 1px rgba(255, 255, 255, 0.10);
+
+    --tap-circle-border: rgba(247, 182, 194, 0.28);
+    --tap-circle-press: #322D5E;
+    --tap-ring-flash: rgba(247, 182, 194, 0.22);
 
     --heatmap-faint: rgba(255, 245, 237, 0.04);
     --heatmap-faint-border: rgba(255, 245, 237, 0.08);
@@ -196,8 +211,13 @@
     --color-logo-ring-border: var(--logo-ring-border);
     --shadow-card: var(--card-shadow);
     --shadow-action: var(--action-shadow);
+    --shadow-action-pressed: var(--action-shadow-pressed);
     --shadow-tactile: var(--tactile-shadow);
     --shadow-icon: var(--icon-shadow);
+
+    --color-tap-circle-border: var(--tap-circle-border);
+    --color-tap-circle-press: var(--tap-circle-press);
+    --color-tap-ring-flash: var(--tap-ring-flash);
 
     --color-heatmap-faint: var(--heatmap-faint);
     --color-heatmap-faint-border: var(--heatmap-faint-border);
@@ -237,5 +257,224 @@
 
   .dark .brand-logo-dark {
     display: block;
+  }
+}
+
+@layer components {
+  /* Tier 1 Primary CTA (Option A): constant layout footprint via solid bottom shadow + 2px face travel */
+  .tactile-primary {
+    border: 1px solid var(--border-action);
+    box-shadow: 0 3px 0 0 var(--border-action), var(--action-shadow);
+    transform: translateY(0);
+    transition:
+      transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .tactile-primary:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 0 var(--border-action), var(--action-shadow-pressed);
+  }
+
+  .tactile-primary:disabled,
+  .tactile-primary[aria-disabled="true"] {
+    border-color: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+
+  /* Selection Cards: visual weight below Option A primary CTAs; selected != pressed */
+  .tactile-selection-card {
+    border: 1px solid var(--border-tactile);
+    box-shadow: var(--card-shadow);
+    transition:
+      transform 140ms ease-out,
+      background-color 180ms ease,
+      border-color 180ms ease,
+      box-shadow 140ms ease-out;
+  }
+
+  .tactile-selection-card[aria-pressed="true"] {
+    background-color: var(--action-bg);
+    border-color: var(--border-action);
+    color: var(--action-fg);
+  }
+
+  .tactile-selection-card:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  /* Accordion option shell (Onboarding 3): calm container below Primary CTAs */
+  .tactile-accordion-card {
+    border: 1px solid var(--border-tactile);
+    box-shadow: var(--card-shadow);
+    transition: background-color 180ms ease, border-color 180ms ease;
+  }
+
+  .tactile-accordion-card[data-selected="true"] {
+    border-color: var(--border-action);
+  }
+
+  /* Tier 2 Neutral Secondary */
+  .tactile-secondary {
+    transition:
+      transform 140ms ease-out,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .tactile-secondary:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(0.975);
+  }
+
+  /* Destructive Secondary (Delete Entry / Clear Session): calm rose semantics, restrained press */
+  .tactile-destructive {
+    color: var(--typing-mismatch);
+    border-color: var(--border-subtle);
+    transition:
+      transform 140ms ease-out,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .tactile-destructive:hover:not(:disabled) {
+    background-color: var(--typing-mismatch-bg);
+  }
+
+  .tactile-destructive:active:not(:disabled) {
+    transform: scale(0.975);
+    background-color: var(--typing-mismatch-bg);
+  }
+
+  /* Destructive Confirmation (Yes, clear): distinct from both Primary CTA and safe cancellation */
+  .tactile-destructive-confirm {
+    background-color: var(--typing-mismatch-bg);
+    color: var(--typing-mismatch);
+    border: 1px solid color-mix(in srgb, var(--typing-mismatch) 45%, transparent);
+    transition: transform 140ms ease-out, opacity 150ms ease;
+  }
+
+  .tactile-destructive-confirm:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
+  /* Steppers (+/-) and navigation chevrons */
+  .tactile-stepper {
+    transition: transform 120ms ease-out, background-color 140ms ease, opacity 140ms ease;
+  }
+
+  .tactile-stepper:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  /* Interactive list rows, banners, dropdown triggers, switches */
+  .tactile-row {
+    transition:
+      transform 130ms ease-out,
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .tactile-row:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  /* Tier 3 Utility & Bottom Nav */
+  .tactile-utility {
+    transition:
+      transform 120ms ease-out,
+      opacity 120ms ease-out,
+      color 150ms ease;
+  }
+
+  .tactile-utility:active:not(:disabled) {
+    transform: scale(0.96);
+    opacity: 0.72;
+  }
+
+  /* Dedicated Naam Jap Tap Circle: 0.978 scale, 60ms press / 125ms recovery, single onClick counting */
+  .tactile-tap-circle {
+    touch-action: manipulation;
+    border: 2px solid var(--tap-circle-border);
+    background-color: var(--surface);
+    box-shadow: var(--card-shadow);
+    transform: scale(1);
+    transition:
+      transform 125ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 125ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 125ms ease;
+  }
+
+  .tactile-tap-circle:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+
+  .tactile-tap-circle:active:not(:disabled) {
+    transform: scale(0.978);
+    background-color: var(--tap-circle-press);
+    border-color: var(--primary);
+    transition-duration: 60ms;
+    transition-timing-function: ease-out;
+  }
+
+  .tactile-tap-circle-ring {
+    border: 1px solid var(--border-subtle);
+    transition: border-color 125ms ease, box-shadow 125ms ease;
+  }
+
+  .tactile-tap-circle:active:not(:disabled) .tactile-tap-circle-ring {
+    border-color: var(--tap-ring-flash);
+    box-shadow: inset 0 0 0 1px var(--tap-ring-flash);
+    transition-duration: 60ms;
+    transition-timing-function: ease-out;
+  }
+
+  /* Opt-in keyboard focus indicator (preserves custom focus styles on excluded elements/inputs) */
+  .tactile-focus:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tactile-primary,
+    .tactile-selection-card,
+    .tactile-accordion-card,
+    .tactile-secondary,
+    .tactile-destructive,
+    .tactile-destructive-confirm,
+    .tactile-stepper,
+    .tactile-row,
+    .tactile-utility,
+    .tactile-tap-circle,
+    .tactile-tap-circle-ring {
+      transition-duration: 0.01ms;
+    }
+
+    .tactile-primary:active:not(:disabled):not([aria-disabled="true"]) {
+      transform: none;
+      box-shadow: 0 3px 0 0 var(--border-action), var(--action-shadow);
+      opacity: 0.85;
+    }
+
+    .tactile-selection-card:active:not(:disabled),
+    .tactile-secondary:active:not(:disabled):not([aria-disabled="true"]),
+    .tactile-destructive:active:not(:disabled),
+    .tactile-destructive-confirm:active:not(:disabled),
+    .tactile-stepper:active:not(:disabled),
+    .tactile-row:active:not(:disabled),
+    .tactile-utility:active:not(:disabled) {
+      transform: none;
+      opacity: 0.85;
+    }
+
+    .tactile-tap-circle:active:not(:disabled) {
+      transform: none;
+      background-color: var(--tap-circle-press);
+      border-color: var(--primary);
+    }
   }
 }

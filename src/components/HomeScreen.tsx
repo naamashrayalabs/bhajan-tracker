@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar, ChevronRight } from 'lucide-react';
 import {
   BhaktiEntry,
@@ -82,7 +82,7 @@ function AppHeader({
           type="button"
           onClick={onSettingsClick}
           aria-label={STRINGS.home.settingsLabel}
-          className="min-w-[44px] min-h-[44px] -ml-2.5 rounded-xl text-foreground/75 hover:text-foreground flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+          className="min-w-[44px] min-h-[44px] -ml-2.5 rounded-xl text-foreground/75 hover:text-foreground flex items-center justify-center cursor-pointer shrink-0 tactile-utility tactile-focus"
         >
           <SlidersHorizontal size={19} />
         </button>
@@ -122,7 +122,7 @@ function SettingsScreenPlaceholder({ onClose }: { onClose: () => void }) {
       <button
         type="button"
         onClick={onClose}
-        className="min-h-[44px] px-4 text-primary text-sm font-semibold cursor-pointer"
+        className="min-h-[44px] px-4 text-primary text-sm font-semibold cursor-pointer tactile-utility tactile-focus"
       >
         {STRINGS.home.closeButton}
       </button>
@@ -661,6 +661,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex flex-col h-full bg-background relative overflow-hidden pb-16">
       <AnimatePresence>
         {activeMainTab === 'naam_jap' && (
@@ -723,7 +724,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               type="button"
               onClick={() => setShowInsights(true)}
               aria-label={STRINGS.insights.entryAria}
-              className="min-w-[44px] min-h-[44px] -mr-2 px-1.5 rounded-xl text-xs font-medium text-foreground/85 hover:text-foreground flex items-center justify-end gap-1.5 transition-colors cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] -mr-2 px-1.5 rounded-xl text-xs font-medium text-foreground/85 hover:text-foreground flex items-center justify-end gap-1.5 cursor-pointer shrink-0 tactile-utility tactile-focus"
             >
               <InsightsBarsIcon size={14} />
               <span>{STRINGS.insights.entryButton}</span>
@@ -737,7 +738,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             type="button"
             onClick={handleOpenActiveTimerFromBanner}
             aria-label={STRINGS.home.timerBannerAria}
-            className="mx-5 mb-3 px-4 py-2.5 min-h-[44px] rounded-[20px] border border-border-subtle bg-surface shadow-card flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform cursor-pointer shrink-0"
+            className="mx-5 mb-3 px-4 py-2.5 min-h-[44px] rounded-[20px] border border-border-subtle bg-surface shadow-card flex items-center justify-between gap-3 text-left tactile-row tactile-focus cursor-pointer shrink-0"
           >
             <span className="text-xs font-medium text-foreground tabular-nums">
               {timerBannerText}
@@ -756,7 +757,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               type="button"
               onClick={openTargetSheet}
               aria-label={STRINGS.home.editTargetAria}
-              className="min-h-[44px] -my-2.5 px-1.5 -mr-1.5 rounded-xl text-xs font-medium text-accent-text flex items-center gap-1 hover:opacity-80 transition-opacity cursor-pointer"
+              className="min-h-[44px] -my-2.5 px-1.5 -mr-1.5 rounded-xl text-xs font-medium text-accent-text flex items-center gap-1 hover:opacity-80 tactile-utility tactile-focus cursor-pointer"
             >
               <Edit3 size={12} />
               <span>
@@ -771,7 +772,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             <button
               type="button"
               onClick={openTargetSheet}
-              className="w-full min-h-[44px] text-left cursor-pointer group"
+              className="w-full min-h-[44px] rounded-xl text-left cursor-pointer group transition-opacity active:opacity-85 tactile-focus"
             >
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-[28px] leading-none font-bold text-foreground tracking-tight">
@@ -811,7 +812,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             <button
               type="button"
               onClick={openTargetSheet}
-              className="w-full min-h-[48px] text-left cursor-pointer py-1"
+              className="w-full min-h-[48px] rounded-xl text-left cursor-pointer py-1 transition-opacity active:opacity-85 tactile-focus"
             >
               <p className="text-base font-semibold text-foreground">
                 {STRINGS.home.noTargetTitle}
@@ -828,7 +829,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           <button
             type="button"
             onClick={openLogSheet}
-            className="w-full min-h-[50px] py-3 px-6 rounded-full bg-action-bg text-action-fg font-semibold text-sm shadow-action active:scale-[0.98] transition-transform flex items-center justify-center gap-2.5 cursor-pointer"
+            className="w-full min-h-[50px] py-3 px-6 rounded-full bg-action-bg text-action-fg font-semibold text-sm tactile-primary tactile-focus flex items-center justify-center gap-2.5 cursor-pointer"
           >
             <RosaryIcon size={18} />
             <span>{STRINGS.home.logButton}</span>
@@ -883,7 +884,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                           key={entry.id}
                           type="button"
                           onClick={() => openEditEntry(entry)}
-                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-surface-recessed border border-border-subtle flex items-center justify-between gap-3 text-left hover:border-accent-text/50 transition-colors cursor-pointer"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-surface-recessed border border-border-subtle flex items-center justify-between gap-3 text-left hover:border-accent-text/50 tactile-row tactile-focus cursor-pointer"
                         >
                           <span className="text-[13px] font-semibold text-foreground">
                             {formatEntrySummary(entry)}
@@ -1020,7 +1021,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             <button
               type="button"
               onClick={handleUndoLog}
-              className="min-h-[44px] px-3 rounded-xl bg-background/15 text-background text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
+              className="min-h-[44px] px-3 rounded-xl bg-background/15 text-background text-xs font-bold shrink-0 cursor-pointer tactile-utility tactile-focus"
             >
               {STRINGS.logging.undoButton}
             </button>
@@ -1033,7 +1034,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         <button
           type="button"
           onClick={() => handleSwitchMainTab('home')}
-          className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 h-full border-t-2 cursor-pointer transition-colors ${
+          className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 h-full border-t-2 cursor-pointer transition-[color,opacity] active:opacity-75 tactile-focus ${
             activeMainTab === 'home'
               ? 'border-nav-active text-nav-active'
               : 'border-transparent text-text-muted'
@@ -1048,7 +1049,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         <button
           type="button"
           onClick={() => handleSwitchMainTab('naam_jap')}
-          className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 h-full border-t-2 cursor-pointer transition-colors ${
+          className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 h-full border-t-2 cursor-pointer transition-[color,opacity] active:opacity-75 tactile-focus ${
             activeMainTab === 'naam_jap'
               ? 'border-nav-active text-nav-active'
               : 'border-transparent text-text-muted'
@@ -1087,7 +1088,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={closeLogSheet}
                   aria-label={STRINGS.home.targetSheet.cancelButton}
-                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus"
                 >
                   <X size={20} />
                 </button>
@@ -1102,7 +1103,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       key={method}
                       type="button"
                       onClick={() => handleSelectLogMethod(method)}
-                      className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                      className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all active:opacity-80 tactile-focus cursor-pointer ${
                         isSelected
                           ? 'bg-action-bg text-action-fg shadow-sm'
                           : 'text-text-muted hover:text-foreground'
@@ -1120,7 +1121,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   <button
                     type="button"
                     onClick={handleApplyRepeatLast}
-                    className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground hover:border-primary/50 transition-colors cursor-pointer text-left flex items-center justify-between"
+                    className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground hover:border-primary/50 tactile-row tactile-focus cursor-pointer text-left flex items-center justify-between"
                   >
                     <span>
                       {STRINGS.logging.repeatLast(formatEntrySummary(lastEntry))}
@@ -1146,7 +1147,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                         key={chipVal}
                         type="button"
                         onClick={() => setLogValue(String(chipVal))}
-                        className={`min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border tactile-secondary tactile-focus cursor-pointer ${
                           isActive
                             ? 'bg-action-bg text-action-fg border-border-action'
                             : 'bg-surface-recessed text-foreground border-border-subtle'
@@ -1165,7 +1166,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleLogStep(-1)}
                   aria-label="Decrease log value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                 >
                   <Minus size={20} />
                 </button>
@@ -1189,7 +1190,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleLogStep(1)}
                   aria-label="Increase log value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                 >
                   <Plus size={20} />
                 </button>
@@ -1219,7 +1220,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   <button
                     type="button"
                     onClick={handleGoToTimerFromSheet}
-                    className="min-h-[44px] px-3 text-xs font-medium text-accent-text hover:opacity-80 active:scale-[0.98] transition-all cursor-pointer"
+                    className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-accent-text hover:opacity-80 tactile-utility tactile-focus cursor-pointer"
                   >
                     {activeTimerSession !== null
                       ? STRINGS.logging.returnToTimerLink
@@ -1242,7 +1243,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       <button
                         type="button"
                         onClick={() => setLogApproxNaam(String(lastApproxNaam))}
-                        className="min-h-[44px] px-3 py-1.5 rounded-full bg-surface border border-border-subtle text-xs font-semibold text-primary cursor-pointer"
+                        className="min-h-[44px] px-3 py-1.5 rounded-full bg-surface border border-border-subtle text-xs font-semibold text-primary tactile-secondary tactile-focus cursor-pointer"
                       >
                         {STRINGS.logging.useLastApprox(
                           formatNumber(lastApproxNaam)
@@ -1275,7 +1276,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   <button
                     type="button"
                     onClick={() => setLogDate(todayStr)}
-                    className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border tactile-secondary tactile-focus cursor-pointer ${
                       logDate === todayStr
                         ? 'bg-action-bg text-action-fg border-border-action'
                         : 'bg-surface-recessed text-foreground border-border-subtle'
@@ -1286,7 +1287,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   <button
                     type="button"
                     onClick={() => setLogDate(yesterdayStr)}
-                    className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border tactile-secondary tactile-focus cursor-pointer ${
                       logDate === yesterdayStr
                         ? 'bg-action-bg text-action-fg border-border-action'
                         : 'bg-surface-recessed text-foreground border-border-subtle'
@@ -1311,9 +1312,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 type="button"
                 onClick={handleSaveEntry}
                 disabled={logNumeric <= 0}
-                className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold transition-all flex items-center justify-center ${
+                className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center ${
                   logNumeric > 0
-                    ? 'bg-action-bg text-action-fg shadow-action active:scale-[0.98] cursor-pointer'
+                    ? 'bg-action-bg text-action-fg cursor-pointer'
                     : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}
               >
@@ -1355,7 +1356,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => setEditingEntry(null)}
                   aria-label={STRINGS.home.targetSheet.cancelButton}
-                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus"
                 >
                   <X size={20} />
                 </button>
@@ -1366,7 +1367,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleEditEntryStep(-1)}
                   aria-label="Decrease entry value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                 >
                   <Minus size={20} />
                 </button>
@@ -1389,7 +1390,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleEditEntryStep(1)}
                   aria-label="Increase entry value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                 >
                   <Plus size={20} />
                 </button>
@@ -1423,9 +1424,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={handleSaveEditedEntry}
                   disabled={editNumeric <= 0}
-                  className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold transition-all flex items-center justify-center ${
+                  className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center ${
                     editNumeric > 0
-                      ? 'bg-action-bg text-action-fg shadow-action active:scale-[0.98] cursor-pointer'
+                      ? 'bg-action-bg text-action-fg cursor-pointer'
                       : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                   }`}
                 >
@@ -1434,7 +1435,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 <button
                   type="button"
                   onClick={handleDeleteEditedEntry}
-                  className="w-full min-h-[48px] py-3 px-6 rounded-full text-sm font-medium bg-surface-recessed border border-border-subtle text-text-muted hover:text-foreground transition-colors cursor-pointer"
+                  className="w-full min-h-[48px] py-3 px-6 rounded-full text-sm font-semibold bg-surface border tactile-destructive tactile-focus cursor-pointer"
                 >
                   {STRINGS.logging.deleteButton}
                 </button>
@@ -1470,7 +1471,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => setShowTargetSheet(false)}
                   aria-label={STRINGS.home.targetSheet.cancelButton}
-                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus"
                 >
                   <X size={20} />
                 </button>
@@ -1484,7 +1485,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       key={u}
                       type="button"
                       onClick={() => setDraftUnit(u)}
-                      className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                      className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all active:opacity-80 tactile-focus cursor-pointer ${
                         isSelected
                           ? 'bg-action-bg text-action-fg shadow-sm'
                           : 'text-text-muted hover:text-foreground'
@@ -1501,7 +1502,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleSheetStep(-1)}
                   aria-label="Decrease target"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                 >
                   <Minus size={20} />
                 </button>
@@ -1529,7 +1530,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   type="button"
                   onClick={() => handleSheetStep(1)}
                   aria-label="Increase target"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                 >
                   <Plus size={20} />
                 </button>
@@ -1549,9 +1550,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 type="button"
                 onClick={handleSaveTarget}
                 disabled={draftNumeric <= 0}
-                className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold transition-all flex items-center justify-center ${
+                className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center ${
                   draftNumeric > 0
-                    ? 'bg-action-bg text-action-fg shadow-action active:scale-[0.98] cursor-pointer'
+                    ? 'bg-action-bg text-action-fg cursor-pointer'
                     : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}
               >
@@ -1562,5 +1563,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         )}
       </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

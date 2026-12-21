@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Search, CheckCircle, Sparkles, HelpCircle } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Theme } from '../types';
 
 interface Onboarding1Props {
@@ -44,10 +44,10 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
 
   const getCardClass = (isSelected: boolean) => {
     const base =
-      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-tactile flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985]';
+      'w-full p-[22px] rounded-[24px] flex items-center gap-4 text-left cursor-pointer tactile-selection-card tactile-focus';
     return isSelected
       ? `${base} bg-action-bg border-border-action`
-      : `${base} bg-surface border-border-tactile active:border-primary`;
+      : `${base} bg-surface hover:border-primary/40`;
   };
 
   const getTitleClass = (isSelected: boolean) =>
@@ -71,6 +71,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
     isSelected ? 'text-action-fg' : 'text-text-muted';
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="h-full flex flex-col bg-background">
       <div className="px-6 pt-4 pb-2 flex items-center justify-between">
         <span className="text-xs font-semibold text-text-muted uppercase tracking-widest">
@@ -111,8 +112,10 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
         {filteredGurus.map((guru) => {
           const isSelected = selectedGuru === guru.id;
           return (
-            <div
+            <button
+              type="button"
               key={guru.id}
+              aria-pressed={isSelected}
               onClick={() => setSelectedGuru(guru.id)}
               className={getCardClass(isSelected)}
             >
@@ -133,11 +136,13 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
                 size={16}
                 className={`transition-colors duration-[250ms] ${isSelected ? 'text-action-fg' : 'invisible'}`}
               />
-            </div>
+            </button>
           );
         })}
 
-        <div
+        <button
+          type="button"
+          aria-pressed={selectedGuru === 'other'}
           onClick={() => setSelectedGuru('other')}
           className={getCardClass(selectedGuru === 'other')}
         >
@@ -152,7 +157,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
             size={16}
             className={`transition-colors duration-[250ms] ${selectedGuru === 'other' ? 'text-action-fg' : 'invisible'}`}
           />
-        </div>
+        </button>
 
         <AnimatePresence initial={false}>
           {selectedGuru === 'other' && (
@@ -197,7 +202,9 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
           )}
         </AnimatePresence>
 
-        <div
+        <button
+          type="button"
+          aria-pressed={selectedGuru === 'not-initiated'}
           onClick={() => setSelectedGuru('not-initiated')}
           className={getCardClass(selectedGuru === 'not-initiated')}
         >
@@ -212,22 +219,24 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
             size={16}
             className={`transition-colors duration-[250ms] ${selectedGuru === 'not-initiated' ? 'text-action-fg' : 'invisible'}`}
           />
-        </div>
+        </button>
       </div>
 
       <div className="mx-6 mb-8 shrink-0 mt-auto">
         <button
+          type="button"
           onClick={handleContinue}
           disabled={!selectedGuru || (selectedGuru === 'other' && !customGuruName.trim())}
-          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
+          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] uppercase tracking-wide flex items-center justify-center tactile-primary tactile-focus ${
             (!selectedGuru || (selectedGuru === 'other' && !customGuruName.trim()))
               ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
-              : 'bg-action-bg text-action-fg active:scale-[0.98] shadow-action cursor-pointer'
+              : 'bg-action-bg text-action-fg cursor-pointer'
           }`}
         >
           CONTINUE
         </button>
       </div>
     </div>
+    </MotionConfig>
   );
 }

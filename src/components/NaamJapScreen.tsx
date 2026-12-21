@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Award, Check, ChevronDown, Keyboard, Minus, Pause, Play, Plus, RotateCcw } from 'lucide-react';
 import { BhaktiEntry, ChantSource, SadhanaTarget, TimerMode, TimerSession } from '../types';
 import {
@@ -971,6 +971,7 @@ export function NaamJapScreen({
   const todayTotalApproxPrefix = breakdown.hasApproxNaam ? '~' : '';
 
   return (
+    <MotionConfig reducedMotion="user">
     <div
       ref={rootRef}
       className="h-full bg-background flex flex-col relative overflow-hidden"
@@ -1031,7 +1032,7 @@ export function NaamJapScreen({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => handleModeSwitch(item)}
-                  className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold relative cursor-pointer transition-colors ${
+                  className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold relative cursor-pointer transition-[color,opacity] active:opacity-80 tactile-focus ${
                     isActive
                       ? 'text-primary'
                       : 'text-text-muted hover:text-foreground'
@@ -1065,7 +1066,7 @@ export function NaamJapScreen({
               onClick={() => setIsMantraOpen((prev) => !prev)}
               aria-expanded={isMantraOpen}
               aria-label={STRINGS.naamJap.mantraSelectorAria}
-              className="w-full min-h-[52px] rounded-2xl border border-border-subtle bg-surface px-4 py-3 shadow-card flex items-center justify-between gap-3 text-left cursor-pointer hover:border-primary/40 transition-colors"
+              className="w-full min-h-[52px] rounded-2xl border border-border-subtle bg-surface px-4 py-3 shadow-card flex items-center justify-between gap-3 text-left cursor-pointer hover:border-primary/40 tactile-row tactile-focus"
             >
               <div className="min-w-0 flex flex-col">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -1109,7 +1110,7 @@ export function NaamJapScreen({
                         role="option"
                         aria-selected={isSelected}
                         onClick={() => handleSelectMantra(mantra.id)}
-                        className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-sm transition-colors cursor-pointer ${
+                        className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-sm transition-colors cursor-pointer active:opacity-80 tactile-focus ${
                           isSelected
                             ? 'bg-primary/12 text-primary font-semibold'
                             : 'text-foreground hover:bg-surface-muted/60'
@@ -1135,11 +1136,11 @@ export function NaamJapScreen({
                 type="button"
                 onClick={handleTapCircle}
                 aria-label={STRINGS.naamJap.tapCircleAria(circleDisplayText)}
-                className="w-56 h-56 rounded-full border-2 border-primary/25 bg-surface shadow-card active:scale-95 transition-transform flex flex-col items-center justify-center px-5 text-center select-none cursor-pointer relative overflow-hidden hover:border-primary/45"
+                className="tactile-tap-circle tactile-focus w-56 h-56 rounded-full flex flex-col items-center justify-center px-5 text-center select-none cursor-pointer relative overflow-hidden"
               >
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-3 rounded-full border border-border-subtle"
+                  className="tactile-tap-circle-ring pointer-events-none absolute inset-3 rounded-full"
                 />
                 <span
                   className={`relative z-10 font-semibold tracking-tight text-foreground break-words ${getCircleTextSizeClass(
@@ -1374,7 +1375,7 @@ export function NaamJapScreen({
               <button
                 type="button"
                 onClick={handleFinishSession}
-                className="flex-1 min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action active:scale-95 transition-transform cursor-pointer"
+                className="flex-1 min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus cursor-pointer"
               >
                 {STRINGS.naamJap.finishButton}
               </button>
@@ -1384,10 +1385,10 @@ export function NaamJapScreen({
                 onPointerDown={keepFocusOnPress}
                 onClick={handleRequestClear}
                 disabled={sessionCount <= 0}
-                className={`min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`min-h-[44px] px-4 rounded-full border bg-surface text-xs font-semibold flex items-center justify-center gap-1.5 ${
                   sessionCount > 0
-                    ? 'text-foreground hover:border-primary/40 cursor-pointer active:scale-95'
-                    : 'text-text-muted opacity-45 cursor-not-allowed'
+                    ? 'tactile-destructive tactile-focus cursor-pointer'
+                    : 'border-border-subtle text-text-muted opacity-45 cursor-not-allowed'
                 }`}
               >
                 <RotateCcw size={14} />
@@ -1414,7 +1415,7 @@ export function NaamJapScreen({
                       type="button"
                       onPointerDown={keepFocusOnPress}
                       onClick={handleConfirmClear}
-                      className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action cursor-pointer active:scale-95 transition-transform"
+                      className="flex-1 min-h-[44px] px-4 rounded-full text-xs font-semibold cursor-pointer tactile-destructive-confirm tactile-focus"
                     >
                       {STRINGS.naamJap.clearConfirmYes}
                     </button>
@@ -1422,7 +1423,7 @@ export function NaamJapScreen({
                       type="button"
                       onPointerDown={keepFocusOnPress}
                       onClick={() => setConfirmClear(false)}
-                      className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer active:scale-95 transition-transform"
+                      className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer tactile-secondary tactile-focus"
                     >
                       {STRINGS.naamJap.clearConfirmCancel}
                     </button>
@@ -1457,7 +1458,7 @@ export function NaamJapScreen({
               type="button"
               onClick={onOpenTargetSheet}
               aria-label={STRINGS.home.editTargetAria}
-              className="aspect-square min-h-[44px] rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between text-left hover:border-primary/40 active:scale-[0.98] transition-all cursor-pointer"
+              className="aspect-square min-h-[44px] rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between text-left hover:border-primary/40 tactile-row tactile-focus cursor-pointer"
             >
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
                 {STRINGS.naamJap.stats.todayProgressTitle}
@@ -1591,7 +1592,7 @@ export function NaamJapScreen({
                         setConfirmTimerClear(false);
                         setTimerNotice(null);
                       }}
-                      className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold relative cursor-pointer transition-colors ${
+                      className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold relative cursor-pointer transition-[color,opacity] active:opacity-80 tactile-focus ${
                         isActive
                           ? 'text-primary'
                           : 'text-text-muted hover:text-foreground'
@@ -1628,7 +1629,7 @@ export function NaamJapScreen({
                       <button
                         type="button"
                         onClick={() => setTimerSubMode(timerSession.mode)}
-                        className="min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action active:scale-95 transition-transform cursor-pointer"
+                        className="min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
                       >
                         {STRINGS.naamJap.timer.switchToActiveSession(
                           STRINGS.naamJap.timer.subModes[timerSession.mode]
@@ -1666,7 +1667,7 @@ export function NaamJapScreen({
                           <button
                             type="button"
                             onClick={handleStartStopwatch}
-                            className="w-full min-h-[48px] px-6 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action active:scale-95 transition-transform flex items-center justify-center gap-2 cursor-pointer"
+                            className="w-full min-h-[48px] px-6 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                           >
                             <Play size={16} />
                             <span>{STRINGS.naamJap.timer.startButton}</span>
@@ -1677,18 +1678,20 @@ export function NaamJapScreen({
                           <div className="flex items-center gap-2.5">
                             {timerSession.pausedAt === null ? (
                               <button
+                                key="stopwatch-pause"
                                 type="button"
                                 onClick={handlePauseTimer}
-                                className="flex-1 min-h-[48px] px-5 rounded-full border border-border-subtle bg-surface text-foreground text-sm font-semibold shadow-card hover:border-primary/40 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                className="flex-1 min-h-[48px] px-5 rounded-full border border-border-subtle bg-surface text-foreground text-sm font-semibold shadow-card hover:border-primary/40 tactile-secondary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                               >
                                 <Pause size={16} />
                                 <span>{STRINGS.naamJap.timer.pauseButton}</span>
                               </button>
                             ) : (
                               <button
+                                key="stopwatch-resume"
                                 type="button"
                                 onClick={handleResumeTimer}
-                                className="flex-1 min-h-[48px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action active:scale-95 transition-transform flex items-center justify-center gap-2 cursor-pointer"
+                                className="flex-1 min-h-[48px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                               >
                                 <Play size={16} />
                                 <span>{STRINGS.naamJap.timer.resumeButton}</span>
@@ -1696,12 +1699,17 @@ export function NaamJapScreen({
                             )}
 
                             <button
+                              key={
+                                timerSession.pausedAt === null
+                                  ? 'stopwatch-finish-primary'
+                                  : 'stopwatch-finish-secondary'
+                              }
                               type="button"
                               onClick={handleFinishTimer}
-                              className={`flex-1 min-h-[48px] px-5 rounded-full text-sm font-semibold active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
+                              className={`flex-1 min-h-[48px] px-5 rounded-full text-sm font-semibold tactile-focus flex items-center justify-center cursor-pointer ${
                                 timerSession.pausedAt === null
-                                  ? 'bg-action-bg text-action-fg shadow-action'
-                                  : 'border border-border-subtle bg-surface text-foreground shadow-card hover:border-primary/40'
+                                  ? 'bg-action-bg text-action-fg tactile-primary'
+                                  : 'border border-border-subtle bg-surface text-foreground shadow-card hover:border-primary/40 tactile-secondary'
                               }`}
                             >
                               {STRINGS.naamJap.timer.finishButton}
@@ -1716,7 +1724,7 @@ export function NaamJapScreen({
                                   setConfirmTimerClear(true);
                                   setTimerNotice(null);
                                 }}
-                                className="min-h-[44px] px-5 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground hover:border-primary/40 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                className="min-h-[44px] px-5 rounded-full border bg-surface text-xs font-semibold tactile-destructive tactile-focus flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <RotateCcw size={14} />
                                 <span>{STRINGS.naamJap.timer.clearButton}</span>
@@ -1735,14 +1743,14 @@ export function NaamJapScreen({
                                 <button
                                   type="button"
                                   onClick={handleConfirmClearTimer}
-                                  className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action cursor-pointer active:scale-95 transition-transform"
+                                  className="flex-1 min-h-[44px] px-4 rounded-full text-xs font-semibold cursor-pointer tactile-destructive-confirm tactile-focus"
                                 >
                                   {STRINGS.naamJap.timer.clearConfirmYes}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmTimerClear(false)}
-                                  className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer active:scale-95 transition-transform"
+                                  className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer tactile-secondary tactile-focus"
                                 >
                                   {STRINGS.naamJap.timer.clearConfirmCancel}
                                 </button>
@@ -1775,7 +1783,7 @@ export function NaamJapScreen({
                       <button
                         type="button"
                         onClick={() => setTimerSubMode(timerSession.mode)}
-                        className="min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action active:scale-95 transition-transform cursor-pointer"
+                        className="min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
                       >
                         {STRINGS.naamJap.timer.switchToActiveSession(
                           STRINGS.naamJap.timer.subModes[timerSession.mode]
@@ -1801,11 +1809,12 @@ export function NaamJapScreen({
                               <button
                                 key={`${minutes}-${isTarget ? 't' : 'p'}`}
                                 type="button"
+                                aria-pressed={isSelected}
                                 onClick={() => {
                                   setCountdownInputStr(String(minutes));
                                   setTimerNotice(null);
                                 }}
-                                className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold border active:scale-95 transition-all cursor-pointer ${
+                                className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold border tactile-secondary tactile-focus cursor-pointer ${
                                   isSelected
                                     ? 'bg-action-bg text-action-fg border-border-action shadow-sm'
                                     : 'bg-surface-recessed text-foreground border-border-subtle hover:border-primary/40'
@@ -1823,7 +1832,7 @@ export function NaamJapScreen({
                             type="button"
                             onClick={() => handleAdjustCountdownMinutes(-5)}
                             aria-label={STRINGS.naamJap.timer.decreaseMinutesAria}
-                            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                           >
                             <Minus size={18} />
                           </button>
@@ -1858,7 +1867,7 @@ export function NaamJapScreen({
                             type="button"
                             onClick={() => handleAdjustCountdownMinutes(5)}
                             aria-label={STRINGS.naamJap.timer.increaseMinutesAria}
-                            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                           >
                             <Plus size={18} />
                           </button>
@@ -1869,10 +1878,10 @@ export function NaamJapScreen({
                         type="button"
                         onClick={handleStartCountdown}
                         disabled={parsedCountdownMinutes < 1}
-                        className={`w-full min-h-[48px] px-6 rounded-full text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+                        className={`w-full min-h-[48px] px-6 rounded-full text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center gap-2 ${
                           parsedCountdownMinutes >= 1
-                            ? 'bg-action-bg text-action-fg shadow-action active:scale-95 cursor-pointer'
-                            : 'bg-surface-muted text-text-muted cursor-not-allowed'
+                            ? 'bg-action-bg text-action-fg cursor-pointer'
+                            : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                         }`}
                       >
                         <Play size={16} />
@@ -1920,14 +1929,14 @@ export function NaamJapScreen({
                             <button
                               type="button"
                               onClick={handleFinishTimer}
-                              className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action active:scale-95 transition-transform cursor-pointer"
+                              className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
                             >
                               {STRINGS.naamJap.timer.finishButton}
                             </button>
                             <button
                               type="button"
                               onClick={() => setCountdownPromptDismissed(true)}
-                              className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold active:scale-95 transition-transform cursor-pointer"
+                              className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold tactile-secondary tactile-focus cursor-pointer"
                             >
                               {STRINGS.naamJap.timer.keepGoingButton}
                             </button>
@@ -1940,18 +1949,20 @@ export function NaamJapScreen({
                         <div className="w-full flex items-center gap-2.5">
                           {timerSession.pausedAt === null ? (
                             <button
+                              key="countdown-pause"
                               type="button"
                               onClick={handlePauseTimer}
-                              className="flex-1 min-h-[48px] px-5 rounded-full border border-border-subtle bg-surface text-foreground text-sm font-semibold shadow-card hover:border-primary/40 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                              className="flex-1 min-h-[48px] px-5 rounded-full border border-border-subtle bg-surface text-foreground text-sm font-semibold shadow-card hover:border-primary/40 tactile-secondary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <Pause size={16} />
                               <span>{STRINGS.naamJap.timer.pauseButton}</span>
                             </button>
                           ) : (
                             <button
+                              key="countdown-resume"
                               type="button"
                               onClick={handleResumeTimer}
-                              className="flex-1 min-h-[48px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action active:scale-95 transition-transform flex items-center justify-center gap-2 cursor-pointer"
+                              className="flex-1 min-h-[48px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <Play size={16} />
                               <span>{STRINGS.naamJap.timer.resumeButton}</span>
@@ -1959,12 +1970,17 @@ export function NaamJapScreen({
                           )}
 
                           <button
+                            key={
+                              timerSession.pausedAt === null
+                                ? 'countdown-finish-primary'
+                                : 'countdown-finish-secondary'
+                            }
                             type="button"
                             onClick={handleFinishTimer}
-                            className={`flex-1 min-h-[48px] px-5 rounded-full text-sm font-semibold active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
+                            className={`flex-1 min-h-[48px] px-5 rounded-full text-sm font-semibold tactile-focus flex items-center justify-center cursor-pointer ${
                               timerSession.pausedAt === null
-                                ? 'bg-action-bg text-action-fg shadow-action'
-                                : 'border border-border-subtle bg-surface text-foreground shadow-card hover:border-primary/40'
+                                ? 'bg-action-bg text-action-fg tactile-primary'
+                                : 'border border-border-subtle bg-surface text-foreground shadow-card hover:border-primary/40 tactile-secondary'
                             }`}
                           >
                             {STRINGS.naamJap.timer.finishButton}
@@ -1981,7 +1997,7 @@ export function NaamJapScreen({
                               setConfirmTimerClear(true);
                               setTimerNotice(null);
                             }}
-                            className="min-h-[44px] px-5 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground hover:border-primary/40 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="min-h-[44px] px-5 rounded-full border bg-surface text-xs font-semibold tactile-destructive tactile-focus flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <RotateCcw size={14} />
                             <span>{STRINGS.naamJap.timer.clearButton}</span>
@@ -2000,14 +2016,14 @@ export function NaamJapScreen({
                             <button
                               type="button"
                               onClick={handleConfirmClearTimer}
-                              className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold shadow-action cursor-pointer active:scale-95 transition-transform"
+                              className="flex-1 min-h-[44px] px-4 rounded-full text-xs font-semibold cursor-pointer tactile-destructive-confirm tactile-focus"
                             >
                               {STRINGS.naamJap.timer.clearConfirmYes}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmTimerClear(false)}
-                              className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer active:scale-95 transition-transform"
+                              className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer tactile-secondary tactile-focus"
                             >
                               {STRINGS.naamJap.timer.clearConfirmCancel}
                             </button>
@@ -2035,10 +2051,12 @@ export function NaamJapScreen({
                   aria-checked={keepScreenOn}
                   disabled={!wakeLockSupported}
                   onClick={() => setKeepScreenOn((prev) => !prev)}
-                  className={`w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-border-subtle bg-surface flex items-center justify-between gap-3 text-left transition-colors ${
+                  className={`w-full min-h-[44px] px-4 py-2.5 rounded-2xl border bg-surface flex items-center justify-between gap-3 text-left transition-colors tactile-focus ${
                     wakeLockSupported
-                      ? 'cursor-pointer hover:border-primary/35 active:scale-[0.99]'
-                      : 'opacity-60 cursor-not-allowed'
+                      ? keepScreenOn
+                        ? 'border-primary/40 cursor-pointer tactile-row'
+                        : 'border-border-subtle cursor-pointer hover:border-primary/35 tactile-row'
+                      : 'border-border-subtle opacity-60 cursor-not-allowed'
                   }`}
                 >
                   <span className="text-xs font-medium text-foreground">
@@ -2079,5 +2097,6 @@ export function NaamJapScreen({
         onSave={handleSaveCustomMantra}
       />
     </div>
+    </MotionConfig>
   );
 }

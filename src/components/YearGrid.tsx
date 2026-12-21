@@ -181,7 +181,7 @@ export function YearlyGrid({
             type="button"
             onClick={() => setSelectedYear((y) => y - 1)}
             aria-label={STRINGS.yearHeatmap.prevYearAria}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
           >
             <ChevronLeft size={16} />
           </button>
@@ -192,7 +192,7 @@ export function YearlyGrid({
             type="button"
             onClick={() => setSelectedYear((y) => y + 1)}
             aria-label={STRINGS.yearHeatmap.nextYearAria}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
           >
             <ChevronRight size={16} />
           </button>
@@ -317,7 +317,7 @@ export function YearlyGrid({
                           width: `${CELL_SIZE}px`,
                           height: `${CELL_SIZE}px`,
                         }}
-                        className={`rounded-[3px] border transition-colors duration-300 cursor-pointer shrink-0 ${colorClass} ${todayRing}`}
+                        className={`rounded-[3px] border transition-colors duration-300 cursor-pointer shrink-0 tactile-focus ${colorClass} ${todayRing}`}
                       />
                     );
                   })}

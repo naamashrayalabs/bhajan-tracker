@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { X } from 'lucide-react';
 import { z } from 'zod';
 import { resolveMantra } from '../mantras';
@@ -80,6 +80,7 @@ export function CustomMantraDialog({
   }
 
   return createPortal(
+    <MotionConfig reducedMotion="user">
     <AnimatePresence>
       {isOpen && (
         <div className={isDarkTheme ? 'dark' : ''}>
@@ -120,7 +121,7 @@ export function CustomMantraDialog({
                   type="button"
                   onClick={onClose}
                   aria-label={STRINGS.naamJap.customDialog.closeAria}
-                  className="min-w-[44px] min-h-[44px] -mr-2 -mt-2 rounded-full text-text-muted hover:text-foreground flex items-center justify-center cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] -mr-2 -mt-2 rounded-full text-text-muted hover:text-foreground flex items-center justify-center cursor-pointer shrink-0 tactile-utility tactile-focus"
                 >
                   <X size={20} />
                 </button>
@@ -195,13 +196,13 @@ export function CustomMantraDialog({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-sm font-semibold text-foreground cursor-pointer active:scale-95 transition-transform"
+                  className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-sm font-semibold text-foreground cursor-pointer tactile-secondary tactile-focus"
                 >
                   {STRINGS.naamJap.customDialog.cancelButton}
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-sm font-semibold shadow-action cursor-pointer active:scale-95 transition-transform"
+                  className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-sm font-semibold cursor-pointer tactile-primary tactile-focus"
                 >
                   {STRINGS.naamJap.customDialog.setButton}
                 </button>
@@ -210,7 +211,8 @@ export function CustomMantraDialog({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>,
+    </AnimatePresence>
+    </MotionConfig>,
     document.body
   );
 }

@@ -23,10 +23,10 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
 
   const getCardClass = (isSelected: boolean) => {
     const base =
-      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-tactile flex items-center justify-between cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] min-h-[56px]';
+      'w-full p-[22px] rounded-[24px] flex items-center justify-between text-left cursor-pointer min-h-[56px] tactile-selection-card tactile-focus';
     return isSelected
       ? `${base} bg-action-bg border-border-action`
-      : `${base} bg-surface border-border-tactile active:border-primary`;
+      : `${base} bg-surface hover:border-primary/40`;
   };
 
   const getTitleClass = (isSelected: boolean) =>
@@ -64,8 +64,10 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
           {STRINGS.onboarding2.options.map((opt) => {
             const isSelected = naamJapFrequency === opt.value;
             return (
-              <div
+              <button
+                type="button"
                 key={opt.value}
+                aria-pressed={isSelected}
                 onClick={() => setNaamJapFrequency(opt.value)}
                 className={getCardClass(isSelected)}
               >
@@ -76,7 +78,7 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
                     isSelected ? 'text-action-fg' : 'invisible'
                   }`}
                 />
-              </div>
+              </button>
             );
           })}
         </div>
@@ -84,12 +86,13 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
 
       <div className="mt-auto mx-6 mb-8 shrink-0">
         <button
+          type="button"
           onClick={handleContinue}
           disabled={!isEnabled}
-          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
+          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] uppercase tracking-wide flex items-center justify-center tactile-primary tactile-focus ${
             !isEnabled
               ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
-              : 'bg-action-bg text-action-fg active:scale-[0.98] shadow-action cursor-pointer'
+              : 'bg-action-bg text-action-fg cursor-pointer'
           }`}
         >
           {STRINGS.onboarding2.continueButton}

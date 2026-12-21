@@ -173,7 +173,7 @@ function CategoryFilterDropdown({
         aria-haspopup="true"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+        className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 tactile-row tactile-focus cursor-pointer ${
           isOpen
             ? 'bg-primary/10 border-primary text-primary'
             : 'bg-surface border-border-subtle text-foreground hover:border-primary/40'
@@ -210,7 +210,7 @@ function CategoryFilterDropdown({
                   role="checkbox"
                   aria-checked={isChecked}
                   onClick={() => onToggle(opt.id)}
-                  className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors active:opacity-80 tactile-focus cursor-pointer ${
                     isChecked
                       ? 'bg-primary/10 text-primary'
                       : 'text-foreground hover:bg-surface-muted/60'
@@ -362,7 +362,7 @@ export function InsightsScreen({
           type="button"
           onClick={onBack}
           aria-label={STRINGS.insights.backAria}
-          className="min-w-[44px] min-h-[44px] -ml-2 rounded-xl text-text-muted hover:text-foreground flex items-center justify-center cursor-pointer"
+          className="min-w-[44px] min-h-[44px] -ml-2 rounded-xl text-text-muted hover:text-foreground flex items-center justify-center tactile-utility tactile-focus cursor-pointer"
         >
           <ChevronLeft size={22} />
         </button>
@@ -491,7 +491,7 @@ export function InsightsScreen({
                         key={r}
                         type="button"
                         onClick={() => handleSelectRange(r)}
-                        className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold relative cursor-pointer transition-colors ${
+                        className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold relative cursor-pointer transition-[color,opacity] active:opacity-80 tactile-focus ${
                           isActive
                             ? 'text-primary'
                             : 'text-foreground/75 hover:text-foreground'
@@ -522,7 +522,7 @@ export function InsightsScreen({
                     type="button"
                     onClick={() => handleStepPeriod(-1)}
                     aria-label={STRINGS.insights.prevPeriodAria}
-                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                   >
                     <ChevronLeft size={16} />
                   </button>
@@ -536,9 +536,9 @@ export function InsightsScreen({
                     onClick={() => handleStepPeriod(1)}
                     disabled={!canGoNext}
                     aria-label={STRINGS.insights.nextPeriodAria}
-                    className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle flex items-center justify-center transition-transform ${
+                    className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle flex items-center justify-center tactile-focus ${
                       canGoNext
-                        ? 'bg-surface-recessed text-foreground active:scale-95 cursor-pointer'
+                        ? 'bg-surface-recessed text-foreground tactile-stepper cursor-pointer'
                         : 'bg-surface-recessed/50 text-text-muted/40 cursor-not-allowed pointer-events-none'
                     }`}
                   >

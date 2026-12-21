@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Check, ChevronDown, Minus, Plus } from 'lucide-react';
 import { LogMethod, TargetUnit, Theme } from '../types';
 import {
@@ -210,6 +210,7 @@ export function Onboarding3({
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="h-full flex flex-col bg-background overflow-y-auto">
       <div className="px-6 pt-4 pb-2 flex items-center justify-between shrink-0">
         <span className="text-xs font-semibold text-text-muted uppercase tracking-widest">
@@ -249,32 +250,21 @@ export function Onboarding3({
           return (
             <div
               key={optionId}
-              className={`rounded-[24px] border-b-[6px] shadow-tactile transition-all duration-200 overflow-hidden ${
+              data-selected={isChecked && !isExpanded ? 'true' : 'false'}
+              className={`rounded-[24px] tactile-accordion-card overflow-hidden ${
                 isChecked && !isExpanded
                   ? 'bg-action-bg border-border-action'
-                  : 'bg-surface border-border-tactile'
+                  : 'bg-surface'
               }`}
             >
-              {/* Checkbox Row Header */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => handleToggleExpand(optionId)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleToggleExpand(optionId);
-                  }
-                }}
-                aria-expanded={isExpanded}
-                className="w-full px-5 py-4 min-h-[60px] flex items-center gap-3.5 cursor-pointer select-none"
-              >
+              {/* Checkbox Row Header: sibling interactive buttons (no nested interactive controls) */}
+              <div className="w-full px-5 py-3 min-h-[60px] flex items-center gap-2 select-none">
                 <button
                   type="button"
                   onClick={(e) => handleCheckboxClick(e, optionId)}
                   aria-label={`Toggle ${option.label}`}
                   aria-pressed={isChecked}
-                  className="w-11 h-11 -ml-2.5 flex items-center justify-center shrink-0 cursor-pointer"
+                  className="w-11 h-11 -ml-2 rounded-xl flex items-center justify-center shrink-0 cursor-pointer tactile-stepper tactile-focus"
                 >
                   <span
                     className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
@@ -289,38 +279,45 @@ export function Onboarding3({
                   </span>
                 </button>
 
-                <span
-                  className={`text-base font-semibold flex-1 ${
-                    isChecked && !isExpanded
-                      ? 'text-action-fg'
-                      : 'text-foreground'
-                  }`}
+                <button
+                  type="button"
+                  onClick={() => handleToggleExpand(optionId)}
+                  aria-expanded={isExpanded}
+                  className="flex-1 min-h-[44px] py-1.5 px-1 rounded-xl flex items-center gap-3 text-left cursor-pointer tactile-row tactile-focus"
                 >
-                  {option.label}
-                </span>
-
-                {isChecked && (
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                      isExpanded
-                        ? 'bg-primary/15 text-primary'
-                        : 'bg-action-badge text-action-fg'
+                    className={`text-base font-semibold flex-1 ${
+                      isChecked && !isExpanded
+                        ? 'text-action-fg'
+                        : 'text-foreground'
                     }`}
                   >
-                    {formatSavedBadge(optionId, savedVal)}
+                    {option.label}
                   </span>
-                )}
 
-                <ChevronDown
-                  size={18}
-                  className={`transition-transform duration-200 shrink-0 ${
-                    isExpanded ? 'rotate-180' : ''
-                  } ${
-                    isChecked && !isExpanded
-                      ? 'text-action-subtle'
-                      : 'text-text-muted'
-                  }`}
-                />
+                  {isChecked && (
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                        isExpanded
+                          ? 'bg-primary/15 text-primary'
+                          : 'bg-action-badge text-action-fg'
+                      }`}
+                    >
+                      {formatSavedBadge(optionId, savedVal)}
+                    </span>
+                  )}
+
+                  <ChevronDown
+                    size={18}
+                    className={`transition-transform duration-200 shrink-0 ${
+                      isExpanded ? 'rotate-180' : ''
+                    } ${
+                      isChecked && !isExpanded
+                        ? 'text-action-subtle'
+                        : 'text-text-muted'
+                    }`}
+                  />
+                </button>
               </div>
 
               {/* Enlarged Target Input Panel */}
@@ -339,7 +336,7 @@ export function Onboarding3({
                           type="button"
                           onClick={() => handleStep(optionId, -1)}
                           aria-label={`Decrease ${option.label}`}
-                          className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform duration-100 cursor-pointer shrink-0"
+                          className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                         >
                           <Minus size={20} />
                         </button>
@@ -365,7 +362,7 @@ export function Onboarding3({
                           type="button"
                           onClick={() => handleStep(optionId, 1)}
                           aria-label={`Increase ${option.label}`}
-                          className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center active:scale-95 transition-transform duration-100 cursor-pointer shrink-0"
+                          className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                         >
                           <Plus size={20} />
                         </button>
@@ -389,8 +386,9 @@ export function Onboarding3({
                           </span>
                           <button
                             type="button"
+                            aria-pressed={draftNum === suggestion}
                             onClick={() => handleApplySuggestion(optionId)}
-                            className={`min-h-[44px] px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                            className={`min-h-[44px] px-3.5 py-1.5 rounded-full text-xs font-semibold border tactile-secondary tactile-focus cursor-pointer ${
                               draftNum === suggestion
                                 ? 'bg-action-bg text-action-fg border-border-action'
                                 : 'bg-surface-recessed text-foreground border-border-subtle'
@@ -405,9 +403,9 @@ export function Onboarding3({
                         type="button"
                         onClick={() => handleSaveOption(optionId)}
                         disabled={draftNum <= 0}
-                        className={`w-full min-h-[48px] py-3 rounded-full text-sm font-semibold transition-all duration-150 flex items-center justify-center ${
+                        className={`w-full min-h-[48px] py-3 rounded-full text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center ${
                           draftNum > 0
-                            ? 'bg-action-bg text-action-fg shadow-action active:scale-[0.98] cursor-pointer'
+                            ? 'bg-action-bg text-action-fg cursor-pointer'
                             : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                         }`}
                       >
@@ -431,15 +429,16 @@ export function Onboarding3({
           type="button"
           onClick={handleContinue}
           disabled={!canBegin}
-          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] transition-all duration-200 flex items-center justify-center ${
+          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] tactile-primary tactile-focus flex items-center justify-center ${
             !canBegin
               ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
-              : 'bg-action-bg text-action-fg active:scale-[0.98] shadow-action cursor-pointer'
+              : 'bg-action-bg text-action-fg cursor-pointer'
           }`}
         >
           {STRINGS.onboarding3.cta}
         </button>
       </div>
     </div>
+    </MotionConfig>
   );
 }

@@ -28,10 +28,10 @@ export function LanguageScreen({
   const getCardClass = (lang: 'en' | 'hi') => {
     const isSelected = selectedLang === lang;
     const base =
-      'w-full p-[22px] rounded-[24px] border-b-[6px] shadow-tactile flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985]';
+      'w-full p-[22px] rounded-[24px] flex items-center gap-4 text-left cursor-pointer tactile-selection-card tactile-focus';
     return isSelected
       ? `${base} bg-action-bg border-border-action`
-      : `${base} bg-surface border-border-tactile active:border-primary`;
+      : `${base} bg-surface hover:border-primary/40`;
   };
 
   const getIconBoxClass = (lang: 'en' | 'hi') => {
@@ -75,8 +75,10 @@ export function LanguageScreen({
     <div className="h-full flex flex-col items-center justify-center bg-background p-8 gap-10 relative">
       <div className="absolute top-4 right-4 flex items-center bg-surface border border-border-subtle rounded-full p-1 gap-1 z-10">
         <button
+          type="button"
           onClick={onThemeToggle}
-          className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${
+          aria-label="Light mode"
+          className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center tactile-utility tactile-focus cursor-pointer ${
             currentTheme === 'light' ? 'bg-background shadow-sm' : 'bg-transparent'
           }`}
         >
@@ -87,8 +89,10 @@ export function LanguageScreen({
         </button>
 
         <button
+          type="button"
           onClick={onThemeToggle}
-          className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${
+          aria-label="Dark mode"
+          className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center tactile-utility tactile-focus cursor-pointer ${
             currentTheme === 'dark' ? 'bg-background shadow-sm' : 'bg-transparent'
           }`}
         >
@@ -116,7 +120,9 @@ export function LanguageScreen({
         </p>
 
         <div className="flex flex-col gap-[20px] w-full mt-8">
-          <div
+          <button
+            type="button"
+            aria-pressed={selectedLang === 'en'}
             onClick={() => handleSelectLanguage('en')}
             className={getCardClass('en')}
           >
@@ -128,9 +134,11 @@ export function LanguageScreen({
               <span className={getSubtitleClass('en')}>Continue in English</span>
             </div>
             <ChevronRight size={20} className={getChevronClass('en')} />
-          </div>
+          </button>
 
-          <div
+          <button
+            type="button"
+            aria-pressed={selectedLang === 'hi'}
             onClick={() => handleSelectLanguage('hi')}
             className={getCardClass('hi')}
           >
@@ -142,7 +150,7 @@ export function LanguageScreen({
               <span className={getSubtitleClass('hi')}>हिंदी में जारी रखें</span>
             </div>
             <ChevronRight size={20} className={getChevronClass('hi')} />
-          </div>
+          </button>
         </div>
       </div>
 
