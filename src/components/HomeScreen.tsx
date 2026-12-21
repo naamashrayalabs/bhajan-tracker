@@ -76,7 +76,7 @@ function AppHeader({
   rightSlot?: React.ReactNode;
 }) {
   return (
-    <div className="px-5 pt-3.5 pb-2.5 shrink-0">
+    <div className="px-4 @[340px]:px-5 pt-3.5 pb-2.5 shrink-0">
       <div className="flex items-center justify-between gap-2 h-11">
         <button
           type="button"
@@ -662,7 +662,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="flex flex-col h-full bg-background relative overflow-hidden pb-16">
+    <div className="@container flex flex-col h-full bg-background relative overflow-hidden pb-16">
       <AnimatePresence>
         {activeMainTab === 'naam_jap' && (
           <motion.div
@@ -790,7 +790,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
               <div className="mt-3 h-2 w-full rounded-full overflow-hidden bg-progress-track">
                 <div
-                  className={`h-full rounded-full bg-progress-fill transition-all duration-500 ${
+                  className={`h-full rounded-full bg-progress-fill transition-all duration-500 motion-reduce:transition-none ${
                     progress.completedNaam > 0 || progress.completedMinutes > 0
                       ? 'min-w-[10px]'
                       : ''
@@ -869,7 +869,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
                 return (
                   <div key={group.method} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between text-[13px]">
+                    <div className="flex items-center justify-between gap-2 flex-wrap text-[13px]">
                       <span className="font-semibold text-foreground">
                         {STRINGS.logging.methods[group.method]}
                       </span>
@@ -927,17 +927,17 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         </div>
 
         {/* 5. This Week (Seven Circular Mon-Sun Indicators) */}
-        <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
+        <div className="mx-4 @[340px]:mx-5 mb-3.5 p-3.5 @[340px]:p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted mb-3">
             {STRINGS.home.weekTitle}
           </h2>
-          <div className="grid grid-cols-7 gap-2 justify-items-center">
+          <div className="grid grid-cols-7 gap-1 @[310px]:gap-1.5 @[355px]:gap-2 justify-items-center">
             {week.map((day) => (
               <div
                 key={day.date}
                 title={day.label}
                 aria-label={`${day.label}: ${day.showedUp ? 'active' : 'none'}`}
-                className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold transition-colors ${
+                className={`w-6 h-6 @[290px]:w-7 @[290px]:h-7 @[355px]:w-9 @[355px]:h-9 rounded-full flex items-center justify-center text-[11px] @[355px]:text-xs font-semibold transition-colors ${
                   day.showedUp
                     ? 'bg-indicator-active text-indicator-active-fg'
                     : 'bg-surface-recessed border border-border-subtle text-text-muted'

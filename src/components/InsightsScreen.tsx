@@ -182,7 +182,7 @@ function CategoryFilterDropdown({
         <span className="max-w-[130px] truncate">{summaryLabel}</span>
         <ChevronDown
           size={14}
-          className={`shrink-0 transition-transform duration-150 ${
+          className={`shrink-0 transition-transform duration-150 motion-reduce:transition-none ${
             isOpen ? 'rotate-180' : ''
           }`}
         />
@@ -355,9 +355,9 @@ export function InsightsScreen({
   }, [range, anchorDate]);
 
   return (
-    <div className="absolute inset-0 z-50 bg-background text-foreground flex flex-col h-full">
+    <div className="@container absolute inset-0 z-50 bg-background text-foreground flex flex-col h-full">
       {/* Top Bar */}
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between border-b border-divider shrink-0">
+      <div className="px-4 @[340px]:px-6 pt-4 pb-3 flex items-center justify-between border-b border-divider shrink-0">
         <button
           type="button"
           onClick={onBack}
@@ -375,7 +375,7 @@ export function InsightsScreen({
       </div>
 
       {/* Scrollable Body (scrollbars hidden, clear of bottom nav) */}
-      <div className="flex-1 overflow-y-auto px-6 pt-6 pb-20 space-y-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex-1 overflow-y-auto px-4 @[340px]:px-6 pt-6 pb-20 space-y-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {entries.length === 0 ? (
           <div className="min-h-[60%] flex items-center justify-center text-center px-4">
             <p className="text-sm text-text-muted">
@@ -393,9 +393,9 @@ export function InsightsScreen({
                 {STRINGS.insights.showingUpHeading}
               </h2>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 @[340px]:gap-4">
                 {/* Days Showed Up */}
-                <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-5 relative overflow-hidden">
+                <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-3.5 @[340px]:p-5 relative overflow-hidden">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-primary/5 blur-xl"
@@ -406,7 +406,7 @@ export function InsightsScreen({
                     </div>
                     <div>
                       <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-semibold text-3xl tracking-tight text-foreground">
+                        <span className="font-semibold text-2xl @[340px]:text-3xl tracking-tight text-foreground">
                           {formatNumber(showedUpCount)}
                         </span>
                         <span className="text-sm text-text-muted">
@@ -423,7 +423,7 @@ export function InsightsScreen({
                 </div>
 
                 {/* Longest Run (Personal Best) */}
-                <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-5 relative overflow-hidden">
+                <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-3.5 @[340px]:p-5 relative overflow-hidden">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-secondary/5 blur-xl"
@@ -434,7 +434,7 @@ export function InsightsScreen({
                     </div>
                     <div>
                       <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-semibold text-3xl tracking-tight text-foreground">
+                        <span className="font-semibold text-2xl @[340px]:text-3xl tracking-tight text-foreground">
                           {formatNumber(bestRun)}
                         </span>
                         <span className="text-sm text-text-muted">
@@ -457,7 +457,7 @@ export function InsightsScreen({
 
             {/* Section 2: Progress Bars */}
             <section aria-labelledby="insights-progress-heading">
-              <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center justify-between gap-2 @[340px]:gap-3 flex-wrap mb-3">
                 <div className="flex items-baseline gap-2 min-w-0">
                   <h2
                     id="insights-progress-heading"
@@ -481,7 +481,7 @@ export function InsightsScreen({
                 />
               </div>
 
-              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-5 flex flex-col gap-4">
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-3.5 @[340px]:p-5 flex flex-col gap-4">
                 {/* Segmented Control: Week | Month | Year */}
                 <div className="flex p-1 rounded-2xl bg-surface-muted gap-1">
                   {(['week', 'month', 'year'] as InsightsRange[]).map((r) => {
@@ -558,7 +558,9 @@ export function InsightsScreen({
                     className={`h-[220px] flex flex-col justify-end ${
                       range === 'month'
                         ? 'overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
-                        : 'overflow-hidden'
+                        : range === 'year'
+                          ? 'overflow-x-auto @[350px]:overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
+                          : 'overflow-hidden'
                     }`}
                   >
                     <div
@@ -566,8 +568,8 @@ export function InsightsScreen({
                         range === 'month'
                           ? 'flex items-end gap-1.5 min-w-max h-full'
                           : range === 'week'
-                            ? 'grid grid-cols-7 gap-2 items-end h-full w-full'
-                            : 'grid grid-cols-12 gap-1 items-end h-full w-full'
+                            ? 'grid grid-cols-7 gap-1 @[340px]:gap-2 items-end h-full w-full'
+                            : 'grid grid-cols-12 gap-1.5 @[350px]:gap-1 min-w-[300px] @[350px]:min-w-0 items-end h-full w-full'
                       }
                     >
                       {chartData.bars.map((bar, idx) => {
@@ -728,7 +730,7 @@ export function InsightsScreen({
                 {STRINGS.insights.milestonesSubtitle}
               </p>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 @[340px]:gap-3">
                 {milestones.map((m) => {
                   const dayLabel = STRINGS.insights.milestoneDay(
                     formatNumber(m.days),
@@ -739,10 +741,10 @@ export function InsightsScreen({
                     return (
                       <div
                         key={m.days}
-                        className="rounded-2xl border border-primary/30 bg-primary/10 p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
+                        className="rounded-2xl border border-primary/30 bg-primary/10 p-2.5 @[340px]:p-3.5 min-h-[92px] @[340px]:min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
                       >
                         <CheckCircle2 size={20} className="text-primary shrink-0" />
-                        <span className="font-semibold text-xs tracking-tight text-foreground">
+                        <span className="font-semibold text-[11px] @[340px]:text-xs tracking-tight text-foreground">
                           {dayLabel}
                         </span>
                       </div>
@@ -753,7 +755,7 @@ export function InsightsScreen({
                     return (
                       <div
                         key={m.days}
-                        className="rounded-2xl border border-primary bg-surface shadow-card p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1 relative overflow-hidden"
+                        className="rounded-2xl border border-primary bg-surface shadow-card p-2.5 @[340px]:p-3.5 min-h-[92px] @[340px]:min-h-[104px] flex flex-col items-center justify-center text-center gap-1 relative overflow-hidden"
                       >
                         <div
                           aria-hidden="true"
@@ -763,10 +765,10 @@ export function InsightsScreen({
                           size={20}
                           className="text-primary shrink-0 relative z-10"
                         />
-                        <span className="font-semibold text-xs tracking-tight text-foreground relative z-10">
+                        <span className="font-semibold text-[11px] @[340px]:text-xs tracking-tight text-foreground relative z-10">
                           {dayLabel}
                         </span>
-                        <span className="text-[11px] font-medium text-accent-text relative z-10">
+                        <span className="text-[10px] @[340px]:text-[11px] font-medium text-accent-text relative z-10">
                           {STRINGS.insights.milestoneToGo(
                             formatNumber(m.remainingDays)
                           )}
@@ -778,13 +780,13 @@ export function InsightsScreen({
                   return (
                     <div
                       key={m.days}
-                      className="rounded-2xl border border-border-subtle bg-surface p-3.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
+                      className="rounded-2xl border border-border-subtle bg-surface p-2.5 @[340px]:p-3.5 min-h-[92px] @[340px]:min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
                     >
                       <Circle
                         size={20}
                         className="text-text-muted/60 shrink-0"
                       />
-                      <span className="font-semibold text-xs tracking-tight text-text-muted">
+                      <span className="font-semibold text-[11px] @[340px]:text-xs tracking-tight text-text-muted">
                         {dayLabel}
                       </span>
                     </div>

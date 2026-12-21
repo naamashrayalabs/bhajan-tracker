@@ -45,7 +45,7 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
 
       <div className="mx-6 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden bg-progress-track">
         <div
-          className="h-full rounded-full transition-all duration-500 bg-action-bg"
+          className="h-full rounded-full transition-all duration-500 motion-reduce:transition-none bg-action-bg"
           style={{ width: '66.66%' }}
         />
       </div>

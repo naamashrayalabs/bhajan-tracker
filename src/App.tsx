@@ -41,10 +41,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F0F0F0] p-12 font-sans">
-      <div className="max-w-6xl mx-auto mb-16 flex flex-col md:flex-row items-center justify-between gap-8 border-b border-black/5 pb-8">
+    <div className="min-h-screen bg-[#F0F0F0] p-4 sm:p-8 lg:p-12 font-sans">
+      <div className="max-w-6xl mx-auto mb-8 sm:mb-12 lg:mb-16 flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-8 border-b border-black/5 pb-6 sm:pb-8">
         <h1 className="text-2xl font-bold tracking-tight text-black">BHAJAN TRACKER</h1>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap justify-center md:justify-end">
           {(['splash', 'auth', 'language', 'onboarding1', 'onboarding2', 'onboarding3', 'home'] as Tab[]).map((tab) => (
             <button
               key={tab}
@@ -59,7 +59,7 @@ export default function App() {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-16 items-start pb-24">
+      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-start pb-24">
         {activeTab === 'splash' && (
           <>
             <ScreenFrame theme="light" title="Splash">

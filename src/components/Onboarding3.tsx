@@ -221,7 +221,7 @@ export function Onboarding3({
 
       <div className="mx-6 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden shrink-0 bg-progress-track">
         <div
-          className="h-full rounded-full transition-all duration-500 bg-action-bg"
+          className="h-full rounded-full transition-all duration-500 motion-reduce:transition-none bg-action-bg"
           style={{ width: '100%' }}
         />
       </div>
@@ -309,7 +309,7 @@ export function Onboarding3({
 
                   <ChevronDown
                     size={18}
-                    className={`transition-transform duration-200 shrink-0 ${
+                    className={`transition-transform duration-200 motion-reduce:transition-none shrink-0 ${
                       isExpanded ? 'rotate-180' : ''
                     } ${
                       isChecked && !isExpanded

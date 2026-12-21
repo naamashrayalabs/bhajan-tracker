@@ -1080,7 +1080,7 @@ export function NaamJapScreen({
               </div>
               <ChevronDown
                 size={18}
-                className={`text-text-muted shrink-0 transition-transform duration-200 ${
+                className={`text-text-muted shrink-0 transition-transform duration-200 motion-reduce:transition-none ${
                   isMantraOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -1171,7 +1171,7 @@ export function NaamJapScreen({
 
                 <div className="h-2.5 w-full rounded-full bg-progress-track overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-progress-fill transition-all duration-200"
+                    className="h-full rounded-full bg-progress-fill transition-all duration-200 motion-reduce:transition-none"
                     style={{ width: `${malaPercent}%` }}
                   />
                 </div>
@@ -1476,7 +1476,7 @@ export function NaamJapScreen({
                   </div>
                   <div className="h-2 w-full rounded-full bg-progress-track overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-progress-fill transition-all duration-300"
+                      className="h-full rounded-full bg-progress-fill transition-all duration-300 motion-reduce:transition-none"
                       style={{ width: `${progressCardDisplay.percent}%` }}
                     />
                   </div>
