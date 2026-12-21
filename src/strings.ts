@@ -265,6 +265,14 @@ export const STRINGS = {
       `${formattedCount} naam this session`,
     nextMalaHeading: 'Progress to next mala',
     malaProgress: (current: string, total: string) => `${current} / ${total}`,
+    summary: {
+      sessionLabel: 'Session',
+      completedLabel: 'Completed',
+      currentMaalaLabel: 'Current Maala',
+      naamValue: (formattedCount: string) => `${formattedCount} Naam`,
+      maalaValue: (formattedCount: string, isSingular: boolean) =>
+        `${formattedCount} ${isSingular ? 'Maala' : 'Maalas'}`,
+    },
     malaCompleteTitle: 'A mala is complete.',
     malaCompleteCount: (formattedMaalas: string, isSingular: boolean) =>
       `${formattedMaalas} ${isSingular ? 'mala' : 'malas'} in this session`,

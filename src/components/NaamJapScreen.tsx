@@ -41,6 +41,7 @@ import {
   startTimer,
 } from '../timer';
 import { CustomMantraDialog } from './CustomMantraDialog';
+import { MaalaBeadRing } from './MaalaBeadRing';
 
 type NaamJapTabMode = ChantSource | 'timer';
 
@@ -237,7 +238,9 @@ export function NaamJapScreen({
 
   const [showMalaOverlay, setShowMalaOverlay] = useState(false);
   const [overlayMaalasCount, setOverlayMaalasCount] = useState(0);
+  const [isCompletingMaala, setIsCompletingMaala] = useState(false);
   const malaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maalaResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [confirmClear, setConfirmClear] = useState(false);
   const [isCustomDialogOpen, setIsCustomDialogOpen] = useState(false);
@@ -280,13 +283,27 @@ export function NaamJapScreen({
     [selectedMantra]
   );
 
+  const clearMaalaCompletionHold = useCallback(() => {
+    if (maalaResetTimerRef.current) {
+      clearTimeout(maalaResetTimerRef.current);
+      maalaResetTimerRef.current = null;
+    }
+    setIsCompletingMaala(false);
+  }, []);
+
   const triggerMalaOverlay = useCallback((totalCount: number) => {
     setOverlayMaalasCount(Math.floor(totalCount / MALA_SIZE));
     setShowMalaOverlay(true);
+    setIsCompletingMaala(true);
     if (malaTimerRef.current) clearTimeout(malaTimerRef.current);
     malaTimerRef.current = setTimeout(() => {
       setShowMalaOverlay(false);
     }, 3000);
+    if (maalaResetTimerRef.current) clearTimeout(maalaResetTimerRef.current);
+    maalaResetTimerRef.current = setTimeout(() => {
+      maalaResetTimerRef.current = null;
+      setIsCompletingMaala(false);
+    }, 900);
   }, []);
 
   const syncFromStore = useCallback(() => {
@@ -308,6 +325,7 @@ export function NaamJapScreen({
   // Apply external navigation requests into Timer mode (e.g. from Log sheet link)
   useEffect(() => {
     if (!externalTimerIntent) return;
+    clearMaalaCompletionHold();
     if (mode !== 'timer') {
       endSession();
       setSessionCount(0);
@@ -385,6 +403,7 @@ export function NaamJapScreen({
       window.removeEventListener('focus', handleWindowFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (malaTimerRef.current) clearTimeout(malaTimerRef.current);
+      if (maalaResetTimerRef.current) clearTimeout(maalaResetTimerRef.current);
       if (screenFadeTimerRef.current) clearTimeout(screenFadeTimerRef.current);
       if (repHighlightTimerRef.current) clearTimeout(repHighlightTimerRef.current);
       if (focusScrollTimerRef.current) clearTimeout(focusScrollTimerRef.current);
@@ -521,6 +540,7 @@ export function NaamJapScreen({
 
   const handleModeSwitch = (nextMode: NaamJapTabMode) => {
     if (nextMode === mode) return;
+    clearMaalaCompletionHold();
     if (mode !== 'timer') {
       endSession();
     }
@@ -646,6 +666,7 @@ export function NaamJapScreen({
     setConfirmClear(false);
     setStatusMessage(null);
     resetTypingScreen(false);
+    clearMaalaCompletionHold();
 
     endSession();
     startSession(mode);
@@ -663,6 +684,7 @@ export function NaamJapScreen({
     setConfirmClear(false);
     setStatusMessage(null);
     resetTypingScreen(false);
+    clearMaalaCompletionHold();
 
     endSession();
     startSession(mode);
@@ -681,6 +703,8 @@ export function NaamJapScreen({
       Math.floor(updated.count / MALA_SIZE) > Math.floor(prevCount / MALA_SIZE)
     ) {
       triggerMalaOverlay(updated.count);
+    } else if (updated.count % MALA_SIZE !== 0) {
+      clearMaalaCompletionHold();
     }
 
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
@@ -835,6 +859,7 @@ export function NaamJapScreen({
 
   const handleFinishSession = () => {
     if (mode === 'timer') return;
+    clearMaalaCompletionHold();
     const finished = endSession();
     startSession(mode);
     resetTypingScreen(false);
@@ -860,6 +885,7 @@ export function NaamJapScreen({
 
   const handleConfirmClear = () => {
     if (mode === 'timer') return;
+    clearMaalaCompletionHold();
     clearSession();
     startSession(mode);
     resetTypingScreen(false);
@@ -926,6 +952,9 @@ export function NaamJapScreen({
 
   const intoMala = sessionCount % MALA_SIZE;
   const completedSessionMaalas = Math.floor(sessionCount / MALA_SIZE);
+  const isShowingCompletedMaala =
+    isCompletingMaala && sessionCount > 0 && intoMala === 0;
+  const displayedInMaala = isShowingCompletedMaala ? MALA_SIZE : intoMala;
   const malaPercent = Math.min(100, Math.round((intoMala / MALA_SIZE) * 100));
   const toNextMala = MALA_SIZE - intoMala;
   const circleDisplayText = selectedMantra.singleNaamText;
@@ -1131,65 +1160,70 @@ export function NaamJapScreen({
           {/* 3. Main Practice Area */}
           {mode === 'tap' ? (
             <div className="flex flex-col items-center gap-3 pt-0.5">
-              {/* Tap Circle (Slide button intentionally omitted) */}
-              <button
-                type="button"
-                onClick={handleTapCircle}
-                aria-label={STRINGS.naamJap.tapCircleAria(circleDisplayText)}
-                className="tactile-tap-circle tactile-focus w-56 h-56 rounded-full flex flex-col items-center justify-center px-5 text-center select-none cursor-pointer relative overflow-hidden"
-              >
-                <div
-                  aria-hidden="true"
-                  className="tactile-tap-circle-ring pointer-events-none absolute inset-3 rounded-full"
-                />
-                <span
-                  className={`relative z-10 font-semibold tracking-tight text-foreground break-words ${getCircleTextSizeClass(
-                    circleDisplayText
-                  )}`}
+              {/* 108-Bead Maala Ring + Central Tap Circle (Slide button intentionally omitted) */}
+              <div className="w-full max-w-[288px] aspect-square relative flex items-center justify-center">
+                <MaalaBeadRing litCount={displayedInMaala} />
+                <button
+                  type="button"
+                  onClick={handleTapCircle}
+                  aria-label={STRINGS.naamJap.tapCircleAria(circleDisplayText)}
+                  className="tactile-tap-circle tactile-focus w-[72%] h-[72%] rounded-full flex flex-col items-center justify-center px-5 text-center select-none cursor-pointer relative z-10 overflow-hidden"
                 >
-                  {circleDisplayText}
-                </span>
-              </button>
+                  <div
+                    aria-hidden="true"
+                    className="tactile-tap-circle-ring pointer-events-none absolute inset-3 rounded-full"
+                  />
+                  <span
+                    className={`relative z-10 font-semibold tracking-tight text-foreground break-words ${getCircleTextSizeClass(
+                      circleDisplayText
+                    )}`}
+                  >
+                    {circleDisplayText}
+                  </span>
+                </button>
+              </div>
 
               <p className="text-xs text-text-muted text-center">
                 {STRINGS.naamJap.tapHint}
               </p>
 
-              {/* Next Mala Progress Card */}
-              <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col gap-2">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                    {STRINGS.naamJap.nextMalaHeading}
-                  </span>
-                  <span className="font-semibold text-lg tracking-tight text-foreground">
-                    {STRINGS.naamJap.malaProgress(
-                      formatNumber(intoMala),
-                      formatNumber(MALA_SIZE)
-                    )}
-                  </span>
-                </div>
+              {/* Compact 3-Metric Tap Summary */}
+              <div className="@container w-full">
+                <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card px-3.5 py-1.5 @[290px]:px-3 @[290px]:py-3 grid grid-cols-1 divide-y divide-border-subtle @[290px]:grid-cols-3 @[290px]:divide-y-0 @[290px]:gap-1.5 @[290px]:text-center">
+                  <div className="min-w-0 flex items-center justify-between gap-2 py-2 @[290px]:block @[290px]:py-0">
+                    <div className="text-[11px] @[290px]:text-[10px] font-semibold uppercase tracking-[0.04em] text-text-muted leading-tight">
+                      {STRINGS.naamJap.summary.sessionLabel}
+                    </div>
+                    <div className="font-semibold text-[15px] tracking-tight text-foreground @[290px]:mt-1 tabular-nums whitespace-nowrap">
+                      {STRINGS.naamJap.summary.naamValue(
+                        formatNumber(sessionCount)
+                      )}
+                    </div>
+                  </div>
 
-                <div className="h-2.5 w-full rounded-full bg-progress-track overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-progress-fill transition-all duration-200 motion-reduce:transition-none"
-                    style={{ width: `${malaPercent}%` }}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between text-xs text-text-muted">
-                  <span>
-                    {STRINGS.naamJap.sessionCountLabel(
-                      formatNumber(sessionCount)
-                    )}
-                  </span>
-                  {completedSessionMaalas > 0 && (
-                    <span className="font-semibold text-accent-text">
-                      {STRINGS.naamJap.malaCompleteCount(
+                  <div className="min-w-0 flex items-center justify-between gap-2 py-2 @[290px]:block @[290px]:py-0 @[290px]:border-x @[290px]:border-border-subtle @[290px]:px-1.5">
+                    <div className="text-[11px] @[290px]:text-[10px] font-semibold uppercase tracking-[0.04em] text-text-muted leading-tight">
+                      {STRINGS.naamJap.summary.completedLabel}
+                    </div>
+                    <div className="font-semibold text-[15px] tracking-tight text-foreground @[290px]:mt-1 tabular-nums whitespace-nowrap">
+                      {STRINGS.naamJap.summary.maalaValue(
                         formatNumber(completedSessionMaalas),
                         completedSessionMaalas === 1
                       )}
-                    </span>
-                  )}
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 flex items-center justify-between gap-2 py-2 @[290px]:block @[290px]:py-0">
+                    <div className="text-[11px] @[290px]:text-[10px] font-semibold uppercase tracking-[0.04em] text-text-muted leading-tight">
+                      {STRINGS.naamJap.summary.currentMaalaLabel}
+                    </div>
+                    <div className="font-semibold text-[15px] tracking-tight text-foreground @[290px]:mt-1 tabular-nums whitespace-nowrap">
+                      {STRINGS.naamJap.malaProgress(
+                        formatNumber(displayedInMaala),
+                        formatNumber(MALA_SIZE)
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1517,50 +1551,53 @@ export function NaamJapScreen({
               </div>
             </div>
 
-            {/* Card 3: This session */}
-            <div className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
-                {STRINGS.naamJap.stats.thisSessionTitle}
-              </span>
-
-              <div>
-                <div className="font-semibold text-2xl tracking-tight text-foreground leading-none">
-                  {formatNumber(sessionCount)}
-                </div>
-                <div className="text-xs text-text-muted mt-1.5">
-                  {STRINGS.home.unitNames.naam}
-                </div>
-              </div>
-            </div>
-
-            {/* Card 4: To next mala */}
-            <div
-              aria-label={`${STRINGS.naamJap.stats.toNextMalaTitle}: ${STRINGS.naamJap.stats.toGoLabel(
-                formatNumber(toNextMala)
-              )}`}
-              className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between"
-            >
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
-                {STRINGS.naamJap.stats.toNextMalaTitle}
-              </span>
-
-              <div>
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="font-semibold text-2xl tracking-tight text-foreground leading-none">
-                    {formatNumber(toNextMala)}
+            {/* Card 3 & 4: This session & To next mala (Type mode only; Tap shows compact 3-metric summary above) */}
+            {mode === 'type' && (
+              <>
+                <div className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
+                    {STRINGS.naamJap.stats.thisSessionTitle}
                   </span>
-                  <span className="text-xs text-text-muted">
-                    {STRINGS.naamJap.stats.toGoSuffix}
+
+                  <div>
+                    <div className="font-semibold text-2xl tracking-tight text-foreground leading-none">
+                      {formatNumber(sessionCount)}
+                    </div>
+                    <div className="text-xs text-text-muted mt-1.5">
+                      {STRINGS.home.unitNames.naam}
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  aria-label={`${STRINGS.naamJap.stats.toNextMalaTitle}: ${STRINGS.naamJap.stats.toGoLabel(
+                    formatNumber(toNextMala)
+                  )}`}
+                  className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between"
+                >
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
+                    {STRINGS.naamJap.stats.toNextMalaTitle}
                   </span>
+
+                  <div>
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className="font-semibold text-2xl tracking-tight text-foreground leading-none">
+                        {formatNumber(toNextMala)}
+                      </span>
+                      <span className="text-xs text-text-muted">
+                        {STRINGS.naamJap.stats.toGoSuffix}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-text-muted mt-1.5">
+                      {STRINGS.naamJap.malaProgress(
+                        formatNumber(intoMala),
+                        formatNumber(MALA_SIZE)
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-[11px] text-text-muted mt-1.5">
-                  {STRINGS.naamJap.malaProgress(
-                    formatNumber(intoMala),
-                    formatNumber(MALA_SIZE)
-                  )}
-                </div>
-              </div>
-            </div>
+              </>
+            )}
           </div>
 
           {/* Devotion Caption */}
