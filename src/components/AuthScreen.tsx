@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Apple, Mail } from 'lucide-react';
 import { Theme } from '../types';
+import { BrandTitle } from './BrandTitle';
 
 interface AuthScreenProps {
   theme: Theme;
@@ -38,8 +39,8 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
         </div>
 
         <div className="flex flex-col items-center gap-1.5">
-          <h1 className="text-[32px] font-semibold text-foreground text-center tracking-tight leading-none">
-            Bhajan Tracker
+          <h1 className="text-[32px] text-foreground text-center tracking-tight leading-none">
+            <BrandTitle />
           </h1>
           <p className="text-[15px] text-text-muted text-center">
             Your sadhana. Tracked with devotion.

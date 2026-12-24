@@ -13,27 +13,21 @@ export const DEFAULT_MANTRA_ID = 'hare-krishna';
  */
 export const CASE_INSENSITIVE_TYPING = true;
 
-export const CUSTOM_MANTRA_EMPTY_TEXT = 'Set Custom Mantra';
+export const CUSTOM_MANTRA_EMPTY_TEXT = 'Set Custom Naam';
 
 /**
- * Single source of truth for all 10 preset mantras and their screenRepeat counts.
- * Custom mantra is resolved dynamically via getCustomScreenRepeat.
+ * Single source of truth for all 10 preset Naam options and their screenRepeat counts.
+ * Custom Naam is resolved dynamically via getCustomScreenRepeat.
  */
 export const PRESET_MANTRAS: ReadonlyArray<MantraDefinition> = [
-  { id: 'radha', name: 'Radha', lines: ['Radha'], screenRepeat: 6 },
-  { id: 'ram', name: 'Ram', lines: ['Ram'], screenRepeat: 6 },
-  { id: 'shiv', name: 'Shiv', lines: ['Shiv'], screenRepeat: 6 },
   {
-    id: 'samb-sadashiv',
-    name: 'Samb Sadashiv',
-    lines: ['Samb Sadashiv'],
-    screenRepeat: 3,
-  },
-  {
-    id: 'sita-ram',
-    name: 'Shri Sita Ram',
-    lines: ['Shri Sita Ram'],
-    screenRepeat: 3,
+    id: 'hare-krishna',
+    name: 'Hare Krishna Mahamantra',
+    lines: [
+      'Hare Krishna Hare Krishna Krishna Krishna Hare Hare',
+      'Hare Ram Hare Ram Ram Ram Hare Hare',
+    ],
+    screenRepeat: 1,
   },
   {
     id: 'radha-vallabh',
@@ -42,33 +36,58 @@ export const PRESET_MANTRAS: ReadonlyArray<MantraDefinition> = [
     screenRepeat: 3,
   },
   {
+    id: 'sita-ram',
+    name: 'Shri Sita Ram',
+    lines: ['Shri Sita Ram'],
+    screenRepeat: 3,
+  },
+  { id: 'radha', name: 'Radha', lines: ['Radha'], screenRepeat: 6 },
+  { id: 'ram', name: 'Ram', lines: ['Ram'], screenRepeat: 6 },
+  {
+    id: 'vijay-mantra',
+    name: 'Vijay Mantra',
+    lines: ['Shri Ram Jai Ram Jai Jai Ram'],
+    screenRepeat: 3,
+  },
+  {
+    id: 'radhe-krishna',
+    name: 'Yugal Naam Mahamantra',
+    lines: [
+      'Radhe Krishna Radhe Krishna Krishna Krishna Radhe Radhe',
+      'Radhe Shyam Radhe Shyam Shyam Shyam Radhe Radhe',
+    ],
+    screenRepeat: 1,
+  },
+  {
+    id: 'hare-ram',
+    name: 'Hare Ram Mahamantra',
+    lines: [
+      'Hare Ram Hare Ram Ram Ram Hare Hare',
+      'Hare Krishna Hare Krishna Krishna Krishna Hare Hare',
+    ],
+    screenRepeat: 1,
+  },
+  {
     id: 'kunj-bihari',
     name: 'Kunj Bihari Shri Haridas',
     lines: ['Kunj Bihari Shri Haridas'],
     screenRepeat: 3,
   },
   {
-    id: 'hare-krishna',
-    name: 'Hare Krishna Maha Mantra',
+    id: 'bhajo-nitai-gaur',
+    name: 'Bhajo Nitai Gaur Radhe Shyam',
     lines: [
-      'Hare Krishna Hare Krishna Krishna Krishna Hare Hare',
-      'Hare Ram Hare Ram Ram Ram Hare Hare',
-    ],
-    screenRepeat: 1,
-  },
-  {
-    id: 'radhe-krishna',
-    name: 'Radhe Krishna',
-    lines: [
-      'Radhe Krishna Radhe Krishna Krishna Krishna Radhe Radhe Radhe Shyam Radhe Shyam Shyam Shyam Radhe Radhe',
+      'Bhajo Nitai Gaur Radhe Shyam',
+      'Japa Hare Krishna Hare Ram',
     ],
     screenRepeat: 1,
   },
   {
     id: 'krishnaya-vasudevaya',
-    name: 'Om Krishnaya Vasudevaya',
+    name: 'Krishnaya Vasudevaya',
     lines: [
-      'Om Krishnaya Vasudevaya Haraye Paramatmane Pranatah Kleshanashaya Govindaya Namo Namah',
+      'Krishnaya Vasudevaya Haraye Paramatmane',
+      'Pranatah Kleshanashaya Govindaya Namo Namah',
     ],
     screenRepeat: 1,
   },
@@ -122,7 +141,7 @@ export function resolveMantra(
     if (!trimmed) {
       return {
         id: 'custom',
-        name: 'Custom Mantra',
+        name: 'Custom Naam',
         lines: [],
         screenRepeat: 0,
         singleNaamText: CUSTOM_MANTRA_EMPTY_TEXT,
@@ -136,7 +155,7 @@ export function resolveMantra(
     const screenText = Array(screenRepeat).fill(trimmed).join(' ');
     return {
       id: 'custom',
-      name: 'Custom Mantra',
+      name: 'Custom Naam',
       lines: [trimmed],
       screenRepeat,
       singleNaamText: trimmed,
@@ -163,10 +182,17 @@ export function resolveMantra(
 
   const single = preset.lines[0];
   const repeated = Array(preset.screenRepeat).fill(single).join(' ');
+  // Display longer repeated Naam (e.g., Kunj Bihari Shri Haridas, Vijay Mantra,
+  // Radha Vallabh Shri Harivansh) one complete repetition per line while keeping
+  // shorter Naam on a single multi-repetition line.
+  const screenLines =
+    preset.screenRepeat > 1 && single.length >= 20
+      ? Array(preset.screenRepeat).fill(single)
+      : [repeated];
   return {
     ...preset,
     singleNaamText: single,
-    screenLines: [repeated],
+    screenLines,
     targetText: repeated,
     isEmptyCustom: false,
   };

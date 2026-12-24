@@ -45,11 +45,11 @@ export function naamToMaala(naam: number): number {
 /**
  * Return how many naam an entry counts for:
  * - maala: value * 108
- * - counter: value
- * - time: optional approxNaam (or 0 if none was entered)
+ * - counter / inapp / typing: value
+ * - time: 0
  */
 export function naamEquivalent(
-  entry: Pick<BhaktiEntry, 'method' | 'category' | 'value' | 'approxNaam'>
+  entry: Pick<BhaktiEntry, 'method' | 'category' | 'value'>
 ): number {
   const category = (entry.category ?? entry.method) as InsightsCategory;
   if (category === 'maala') {
@@ -58,7 +58,7 @@ export function naamEquivalent(
   if (category === 'counter' || category === 'inapp' || category === 'typing') {
     return entry.value;
   }
-  return entry.approxNaam ?? 0;
+  return 0;
 }
 
 export interface TodayProgress {
@@ -75,7 +75,6 @@ export interface TodayProgress {
   rawRatio: number;
   /** Uncapped percentage rounded safely without crossing 100%/150% boundaries early. */
   rawPercent: number;
-  hasApproxNaam: boolean;
 }
 
 /** Format a raw progress ratio into a display percentage that respects 100% and 150% thresholds. */
@@ -106,9 +105,6 @@ export function progressToday(
     .filter((entry) => entry.method === 'time')
     .reduce((sum, entry) => sum + entry.value, 0);
   const completedMaalas = naamToMaala(completedNaam);
-  const hasApproxNaam = todayEntries.some(
-    (entry) => entry.method === 'time' && (entry.approxNaam ?? 0) > 0
-  );
 
   if (!target) {
     return {
@@ -121,7 +117,6 @@ export function progressToday(
       percent: 0,
       rawRatio: 0,
       rawPercent: 0,
-      hasApproxNaam,
     };
   }
 
@@ -138,7 +133,6 @@ export function progressToday(
       percent: Math.min(100, rawPercent),
       rawRatio,
       rawPercent,
-      hasApproxNaam,
     };
   }
 
@@ -156,7 +150,6 @@ export function progressToday(
       percent: Math.min(100, rawPercent),
       rawRatio,
       rawPercent,
-      hasApproxNaam,
     };
   }
 
@@ -172,7 +165,6 @@ export function progressToday(
     percent: Math.min(100, rawPercent),
     rawRatio,
     rawPercent,
-    hasApproxNaam,
   };
 }
 
@@ -183,7 +175,6 @@ export interface MethodBreakdownGroup {
   subtotalValue: number;
   /** Sum of naamEquivalent for this group. */
   subtotalNaam: number;
-  hasApproxNaam: boolean;
 }
 
 export interface TodayBreakdown {
@@ -191,7 +182,6 @@ export interface TodayBreakdown {
   totalNaam: number;
   totalMaalas: number;
   totalMinutes: number;
-  hasApproxNaam: boolean;
 }
 
 const METHOD_DISPLAY_ORDER: LogMethod[] = ['counter', 'maala', 'time'];
@@ -216,16 +206,12 @@ export function todayBreakdown(
       (sum, entry) => sum + naamEquivalent(entry),
       0
     );
-    const hasApproxNaam =
-      method === 'time' &&
-      groupEntries.some((entry) => (entry.approxNaam ?? 0) > 0);
 
     groups.push({
       method,
       entries: groupEntries,
       subtotalValue,
       subtotalNaam,
-      hasApproxNaam,
     });
   }
 
@@ -236,16 +222,12 @@ export function todayBreakdown(
   const totalMinutes = todayEntries
     .filter((entry) => entry.method === 'time')
     .reduce((sum, entry) => sum + entry.value, 0);
-  const hasApproxNaam = todayEntries.some(
-    (entry) => entry.method === 'time' && (entry.approxNaam ?? 0) > 0
-  );
 
   return {
     groups,
     totalNaam,
     totalMaalas: naamToMaala(totalNaam),
     totalMinutes,
-    hasApproxNaam,
   };
 }
 
@@ -304,27 +286,21 @@ export interface LifetimeTotals {
   maalas: number;
   naam: number;
   timeMinutes: number;
-  hasApproximateCounts: boolean;
 }
 
 /**
- * Sum all entries across all time into maalas, naam, and time minutes,
- * and note whether any time entry included an approximate naam count.
+ * Sum all entries across all time into maalas, naam, and time minutes.
  */
 export function lifetimeTotals(entries: BhaktiEntry[]): LifetimeTotals {
   const naam = entries.reduce((sum, entry) => sum + naamEquivalent(entry), 0);
   const timeMinutes = entries
     .filter((entry) => entry.method === 'time')
     .reduce((sum, entry) => sum + entry.value, 0);
-  const hasApproximateCounts = entries.some(
-    (entry) => entry.method === 'time' && (entry.approxNaam ?? 0) > 0
-  );
 
   return {
     maalas: naamToMaala(naam),
     naam,
     timeMinutes,
-    hasApproximateCounts,
   };
 }
 
@@ -536,20 +512,6 @@ export function getRecentValuesForMethod(
     }
   }
   return recent;
-}
-
-/** Return the most recent approximate naam count entered on a time entry, or null. */
-export function getLastApproxNaam(entries: BhaktiEntry[]): number | null {
-  const sorted = [...entries]
-    .filter(
-      (entry) =>
-        entry.method === 'time' &&
-        typeof entry.approxNaam === 'number' &&
-        entry.approxNaam > 0
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  return sorted[0]?.approxNaam ?? null;
 }
 
 /**
@@ -859,7 +821,6 @@ export interface InsightsBarItem {
   key: string;
   label: string;
   value: number;
-  hasApproxNaam: boolean;
   /** True when the day/period had a target in effect and reached 100% of it. */
   metTarget: boolean;
   /** Date range start (YYYY-MM-DD) for this bar. */
@@ -871,7 +832,6 @@ export interface InsightsBarChartData {
   unit: TargetUnit;
   bars: InsightsBarItem[];
   maxValue: number;
-  hasApproxNaam: boolean;
 }
 
 const INSIGHTS_MONTH_NAMES = [
@@ -1019,14 +979,12 @@ export function barData(
           : unit === 'maala'
             ? dayProgress.completedMaalas
             : dayProgress.completedNaam;
-      const hasApproxNaam = unit !== 'time' && dayProgress.hasApproxNaam;
       const metTarget = Boolean(dayTarget && dayProgress.rawRatio >= 1);
 
       bars.push({
         key: dateStr,
         label: WEEKDAY_SHORT_LABELS[i],
         value,
-        hasApproxNaam,
         metTarget,
         startDate: dateStr,
       });
@@ -1056,14 +1014,12 @@ export function barData(
           : unit === 'maala'
             ? dayProgress.completedMaalas
             : dayProgress.completedNaam;
-      const hasApproxNaam = unit !== 'time' && dayProgress.hasApproxNaam;
       const metTarget = Boolean(dayTarget && dayProgress.rawRatio >= 1);
 
       bars.push({
         key: dateStr,
         label: String(day),
         value,
-        hasApproxNaam,
         metTarget,
         startDate: dateStr,
       });
@@ -1074,7 +1030,6 @@ export function barData(
       const daysInMonth = new Date(year, month + 1, 0).getDate();
       let monthNaam = 0;
       let monthMinutes = 0;
-      let monthApprox = false;
 
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = getLocalDateString(new Date(year, month, day));
@@ -1092,7 +1047,6 @@ export function barData(
         );
         monthNaam += dayProgress.completedNaam;
         monthMinutes += dayProgress.completedMinutes;
-        if (dayProgress.hasApproxNaam) monthApprox = true;
       }
 
       const value =
@@ -1107,7 +1061,6 @@ export function barData(
         key: `${year}-${String(month + 1).padStart(2, '0')}`,
         label: INSIGHTS_MONTH_NAMES[month],
         value,
-        hasApproxNaam: unit !== 'time' && monthApprox,
         metTarget: false,
         startDate,
       });
@@ -1115,20 +1068,17 @@ export function barData(
   }
 
   const maxValue = bars.reduce((max, b) => (b.value > max ? b.value : max), 0);
-  const hasApproxNaam = bars.some((b) => b.hasApproxNaam);
 
   return {
     range,
     unit,
     bars,
     maxValue,
-    hasApproxNaam,
   };
 }
 
 export interface PeriodTotalValue {
   value: number;
-  hasApproxNaam: boolean;
 }
 
 export interface PeriodTotals {
@@ -1155,13 +1105,11 @@ function sumRangeInTargetUnit(
 
   let totalNaam = 0;
   let totalMinutes = 0;
-  let hasApprox = false;
 
   for (const dateStr of distinctDates) {
     const dayProgress = progressToday(target, entries, dateStr);
     totalNaam += dayProgress.completedNaam;
     totalMinutes += dayProgress.completedMinutes;
-    if (dayProgress.hasApproxNaam) hasApprox = true;
   }
 
   const value =
@@ -1173,7 +1121,6 @@ function sumRangeInTargetUnit(
 
   return {
     value,
-    hasApproxNaam: unit !== 'time' && hasApprox,
   };
 }
 

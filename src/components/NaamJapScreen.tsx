@@ -22,6 +22,7 @@ import {
   loadTarget,
   progressToday,
   saveCustomMantra,
+  saveEntries,
   saveSelectedMantraId,
   startSession,
   todayBreakdown,
@@ -42,6 +43,19 @@ import {
 } from '../timer';
 import { CustomMantraDialog } from './CustomMantraDialog';
 import { MaalaBeadRing } from './MaalaBeadRing';
+import { TimerProgressRing } from './TimerProgressRing';
+import {
+  formatCompletedElapsed,
+  TimerCompletionMethod,
+  TimerCompletionModal,
+  TimerCompletionPayload,
+} from './TimerCompletionModal';
+import {
+  AppSettings,
+  BHAKTI_SETTINGS_UPDATED_EVENT,
+  loadAppSettings,
+  updateAppSettings,
+} from '../settings';
 
 type NaamJapTabMode = ChantSource | 'timer';
 
@@ -57,10 +71,10 @@ const MALA_SIZE = 108;
 
 function getCircleTextSizeClass(text: string): string {
   const len = text.length;
-  if (len > 80) return 'text-xs leading-relaxed';
-  if (len > 60) return 'text-sm leading-relaxed';
-  if (len > 40) return 'text-base leading-snug';
-  if (len > 25) return 'text-lg leading-snug';
+  if (len > 80) return 'text-[11px] leading-snug';
+  if (len > 60) return 'text-xs leading-snug';
+  if (len > 40) return 'text-sm leading-snug';
+  if (len > 25) return 'text-base leading-snug';
   return 'text-xl leading-snug';
 }
 
@@ -115,12 +129,14 @@ function buildRenderLines(mantra: ResolvedMantra): RenderSegment[][] {
   };
 
   if (mantra.screenLines.length > 1) {
-    const line1 = mantra.screenLines[0];
-    const line2 = mantra.screenLines[1];
-    return [
-      tokenizeSlice(line1, 0, line1.length),
-      tokenizeSlice(line2, line1.length + 1),
-    ];
+    let offset = 0;
+    return mantra.screenLines.map((line, idx) => {
+      const isLast = idx === mantra.screenLines.length - 1;
+      const trailingSpaceIndex = isLast ? undefined : offset + line.length;
+      const segments = tokenizeSlice(line, offset, trailingSpaceIndex);
+      offset += line.length + 1;
+      return segments;
+    });
   }
 
   return [tokenizeSlice(mantra.targetText, 0)];
@@ -148,9 +164,8 @@ function buildWarmProgressLine(target: SadhanaTarget | null): string | null {
     return STRINGS.home.progressZero(currentText, targetText);
   }
 
-  const approxPrefix = progress.hasApproxNaam ? '~' : '';
   if (target.unit === 'maala') {
-    const currentText = `${approxPrefix}${formatNumber(progress.completedMaalas)}`;
+    const currentText = formatNumber(progress.completedMaalas);
     const unitWord =
       target.value === 1
         ? STRINGS.home.unitNames.maalaSingular
@@ -165,7 +180,7 @@ function buildWarmProgressLine(target: SadhanaTarget | null): string | null {
     return STRINGS.home.progressZero(currentText, targetText);
   }
 
-  const currentText = `${approxPrefix}${formatNumber(progress.completedNaam)}`;
+  const currentText = formatNumber(progress.completedNaam);
   const targetText = `${formatNumber(target.value)} ${STRINGS.home.unitNames.naam}`;
   if (progress.percent >= 100) {
     return STRINGS.home.progressComplete(currentText, targetText);
@@ -229,7 +244,12 @@ export function NaamJapScreen({
     target?.unit === 'time' && target.value > 0 ? String(target.value) : '10'
   );
   const [countdownPromptDismissed, setCountdownPromptDismissed] = useState(false);
-  const [keepScreenOn, setKeepScreenOn] = useState(false);
+  const [appSettings, setAppSettings] = useState<AppSettings>(() =>
+    loadAppSettings()
+  );
+  const [keepScreenOn, setKeepScreenOn] = useState<boolean>(
+    () => loadAppSettings().keepScreenOn
+  );
   const wakeLockSentinelRef = useRef<WakeLockSentinelLike | null>(null);
   const vibratedSessionKeyRef = useRef<string | null>(null);
 
@@ -243,6 +263,13 @@ export function NaamJapScreen({
   const maalaResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const [timerCompletionPayload, setTimerCompletionPayload] =
+    useState<TimerCompletionPayload | null>(null);
+  const [timerUndoToast, setTimerUndoToast] = useState<{
+    headline: string;
+    previousEntries: BhaktiEntry[];
+  } | null>(null);
+  const timerUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isCustomDialogOpen, setIsCustomDialogOpen] = useState(false);
   const [isDarkTheme, setIsDarkTheme] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
@@ -291,20 +318,27 @@ export function NaamJapScreen({
     setIsCompletingMaala(false);
   }, []);
 
-  const triggerMalaOverlay = useCallback((totalCount: number) => {
-    setOverlayMaalasCount(Math.floor(totalCount / MALA_SIZE));
-    setShowMalaOverlay(true);
-    setIsCompletingMaala(true);
-    if (malaTimerRef.current) clearTimeout(malaTimerRef.current);
-    malaTimerRef.current = setTimeout(() => {
-      setShowMalaOverlay(false);
-    }, 3000);
-    if (maalaResetTimerRef.current) clearTimeout(maalaResetTimerRef.current);
-    maalaResetTimerRef.current = setTimeout(() => {
-      maalaResetTimerRef.current = null;
-      setIsCompletingMaala(false);
-    }, 900);
-  }, []);
+  const triggerMalaOverlay = useCallback(
+    (totalCount: number) => {
+      setOverlayMaalasCount(Math.floor(totalCount / MALA_SIZE));
+      setShowMalaOverlay(true);
+      if (malaTimerRef.current) clearTimeout(malaTimerRef.current);
+      malaTimerRef.current = setTimeout(() => {
+        setShowMalaOverlay(false);
+      }, 3000);
+      if (maalaResetTimerRef.current) clearTimeout(maalaResetTimerRef.current);
+      if (appSettings.maalaCompletionHold) {
+        setIsCompletingMaala(true);
+        maalaResetTimerRef.current = setTimeout(() => {
+          maalaResetTimerRef.current = null;
+          setIsCompletingMaala(false);
+        }, 900);
+      } else {
+        setIsCompletingMaala(false);
+      }
+    },
+    [appSettings.maalaCompletionHold]
+  );
 
   const syncFromStore = useCallback(() => {
     setSelectedMantraId(loadSelectedMantraId());
@@ -486,7 +520,26 @@ export function NaamJapScreen({
     };
   }, [keepScreenOn, isTimerRunning, wakeLockSupported]);
 
-  // Gently vibrate once when an active countdown reaches zero in the foreground
+  // Sync app settings & mantra preference updates from Settings
+  useEffect(() => {
+    const handleSettingsSync = () => {
+      const latest = loadAppSettings();
+      setAppSettings(latest);
+      setKeepScreenOn(latest.keepScreenOn);
+    };
+    const handleDataSync = () => {
+      setSelectedMantraId(loadSelectedMantraId());
+      setCustomText(loadCustomMantra());
+    };
+    window.addEventListener(BHAKTI_SETTINGS_UPDATED_EVENT, handleSettingsSync);
+    window.addEventListener(BHAKTI_DATA_UPDATED_EVENT, handleDataSync);
+    return () => {
+      window.removeEventListener(BHAKTI_SETTINGS_UPDATED_EVENT, handleSettingsSync);
+      window.removeEventListener(BHAKTI_DATA_UPDATED_EVENT, handleDataSync);
+    };
+  }, []);
+
+  // Gently vibrate / sound once and open Timer Completion Modal when an active countdown reaches zero
   useEffect(() => {
     if (!timerSession || timerSession.mode !== 'countdown' || timerSession.pausedAt !== null) {
       return;
@@ -498,14 +551,55 @@ export function NaamJapScreen({
     if (vibratedSessionKeyRef.current === sessionKey) return;
     vibratedSessionKeyRef.current = sessionKey;
 
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    if (
+      appSettings.vibrationFeedback &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.vibrate === 'function'
+    ) {
       try {
         navigator.vibrate([140, 80, 140]);
       } catch {
         // Ignore vibrate errors on restricted browsers
       }
     }
-  }, [timerSession, timerNowMs]);
+
+    if (appSettings.soundCues && typeof window !== 'undefined') {
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(528, ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.65);
+        }
+      } catch {
+        // Ignore AudioContext restriction errors
+      }
+    }
+
+    const now = Date.now();
+    const targetMs = timerSession.targetMs ?? elapsedMs(timerSession, now);
+    const paused = pauseTimer(now);
+    setTimerSession(paused);
+    setTimerNowMs(now);
+    if (appSettings.timerCompletionAutoModal) {
+      setTimerCompletionPayload({
+        elapsedMs: targetMs,
+        minutes: Math.max(1, Math.round(targetMs / 60_000)),
+        startDate: timerSession.startDate,
+      });
+    }
+  }, [timerSession, timerNowMs, appSettings]);
 
   // Keep the display box and hint visible above on-screen mobile keyboards
   useEffect(() => {
@@ -625,6 +719,7 @@ export function NaamJapScreen({
       return;
     }
 
+    const rawElapsedMs = elapsedMs(active, now);
     const paused = active.pausedAt === null ? pauseTimer(now) : active;
     setTimerSession(paused);
     setTimerNowMs(now);
@@ -632,13 +727,85 @@ export function NaamJapScreen({
     setTimerNotice(null);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
 
-    if (onFinishTimer) {
-      onFinishTimer(result);
-    } else {
-      setTimerNotice(
-        STRINGS.naamJap.timer.readyToLogStatus(formatDuration(result.minutes))
-      );
+    setTimerCompletionPayload({
+      elapsedMs: rawElapsedMs,
+      minutes: result.minutes,
+      startDate: result.startDate,
+    });
+  };
+
+  const handleSaveTimerCompletion = (
+    method: TimerCompletionMethod,
+    count: number
+  ) => {
+    if (!timerCompletionPayload) return;
+
+    const previousEntries = loadEntries();
+    const nowIso = new Date().toISOString();
+    const baseId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+    const newEntries: BhaktiEntry[] = [
+      {
+        id: `${baseId}-t`,
+        date: timerCompletionPayload.startDate,
+        method: 'time',
+        source: 'timer',
+        value: timerCompletionPayload.minutes,
+        createdAt: nowIso,
+      },
+    ];
+
+    if (count > 0) {
+      newEntries.push({
+        id: `${baseId}-n`,
+        date: timerCompletionPayload.startDate,
+        method,
+        source: 'timer',
+        value: count,
+        createdAt: nowIso,
+      });
     }
+
+    saveEntries([...previousEntries, ...newEntries]);
+    clearTimerSession();
+    vibratedSessionKeyRef.current = null;
+    setCountdownPromptDismissed(false);
+    setTimerSession(null);
+    setTimerNowMs(Date.now());
+    setTimerCompletionPayload(null);
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+
+    const durationText = formatCompletedElapsed(timerCompletionPayload.elapsedMs);
+    const naamPart =
+      count > 0
+        ? method === 'maala'
+          ? ` · ${formatNumber(count)} ${
+              count === 1
+                ? STRINGS.home.unitNames.maalaSingular
+                : STRINGS.home.unitNames.maalaPlural
+            }`
+          : ` · ${formatNumber(count)} ${STRINGS.home.unitNames.naam}`
+        : '';
+
+    if (timerUndoTimerRef.current) clearTimeout(timerUndoTimerRef.current);
+    setTimerUndoToast({
+      headline: `Logged ${durationText}${naamPart}.`,
+      previousEntries,
+    });
+    timerUndoTimerRef.current = setTimeout(() => {
+      setTimerUndoToast(null);
+    }, 5500);
+  };
+
+  const handleUndoTimerCompletion = () => {
+    if (!timerUndoToast) return;
+    if (timerUndoTimerRef.current) clearTimeout(timerUndoTimerRef.current);
+    saveEntries(timerUndoToast.previousEntries);
+    setTimerUndoToast(null);
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
 
   const handleConfirmClearTimer = () => {
@@ -923,6 +1090,13 @@ export function NaamJapScreen({
   const isCountdownComplete = Boolean(
     timerSession && timerSession.mode === 'countdown' && countdownRemainingMs <= 0
   );
+  const countdownRingProgress =
+    timerSession &&
+    timerSession.mode === 'countdown' &&
+    timerSession.targetMs &&
+    timerSession.targetMs > 0
+      ? Math.max(0, Math.min(1, countdownRemainingMs / timerSession.targetMs))
+      : 0;
   const countdownClockText =
     timerSession && timerSession.mode === 'countdown'
       ? formatCountdownMs(countdownRemainingMs)
@@ -974,20 +1148,19 @@ export function NaamJapScreen({
         percent: todayProgress.percent,
       };
     }
-    const approxPrefix = todayProgress.hasApproxNaam ? '~' : '';
     if (target.unit === 'maala') {
       const unitWord =
         target.value === 1
           ? STRINGS.home.unitNames.maalaSingular
           : STRINGS.home.unitNames.maalaPlural;
       return {
-        current: `${approxPrefix}${formatNumber(todayProgress.completedMaalas)}`,
+        current: formatNumber(todayProgress.completedMaalas),
         targetLabel: `${formatNumber(target.value)} ${unitWord}`,
         percent: todayProgress.percent,
       };
     }
     return {
-      current: `${approxPrefix}${formatNumber(todayProgress.completedNaam)}`,
+      current: formatNumber(todayProgress.completedNaam),
       targetLabel: `${formatNumber(target.value)} ${STRINGS.home.unitNames.naam}`,
       percent: todayProgress.percent,
     };
@@ -997,10 +1170,9 @@ export function NaamJapScreen({
     breakdown.totalMaalas === 1
       ? STRINGS.home.unitNames.maalaSingular
       : STRINGS.home.unitNames.maalaPlural;
-  const todayTotalApproxPrefix = breakdown.hasApproxNaam ? '~' : '';
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={appSettings.alwaysReduceMotion ? 'always' : 'user'}>
     <div
       ref={rootRef}
       className="h-full bg-background flex flex-col relative overflow-hidden"
@@ -1159,7 +1331,7 @@ export function NaamJapScreen({
 
           {/* 3. Main Practice Area */}
           {mode === 'tap' ? (
-            <div className="flex flex-col items-center gap-3 pt-0.5">
+            <div className="flex flex-col items-center gap-2.5 pt-0.5">
               {/* 108-Bead Maala Ring + Central Tap Circle (Slide button intentionally omitted) */}
               <div className="w-full max-w-[288px] aspect-square relative flex items-center justify-center">
                 <MaalaBeadRing litCount={displayedInMaala} />
@@ -1167,7 +1339,7 @@ export function NaamJapScreen({
                   type="button"
                   onClick={handleTapCircle}
                   aria-label={STRINGS.naamJap.tapCircleAria(circleDisplayText)}
-                  className="tactile-tap-circle tactile-focus w-[72%] h-[72%] rounded-full flex flex-col items-center justify-center px-5 text-center select-none cursor-pointer relative z-10 overflow-hidden"
+                  className="tactile-tap-circle tactile-focus w-[76%] h-[76%] rounded-full flex flex-col items-center justify-center px-6 py-4 text-center select-none cursor-pointer relative z-10 overflow-hidden"
                 >
                   <div
                     aria-hidden="true"
@@ -1180,12 +1352,11 @@ export function NaamJapScreen({
                   >
                     {circleDisplayText}
                   </span>
+                  <span className="pointer-events-none relative z-10 mt-1.5 text-[11px] leading-tight text-text-muted">
+                    {STRINGS.naamJap.tapHint}
+                  </span>
                 </button>
               </div>
-
-              <p className="text-xs text-text-muted text-center">
-                {STRINGS.naamJap.tapHint}
-              </p>
 
               {/* Compact 3-Metric Tap Summary */}
               <div className="@container w-full">
@@ -1244,7 +1415,11 @@ export function NaamJapScreen({
               <div
                 ref={displayBoxRef}
                 onClick={focusTypeInput}
-                className={`relative w-full min-h-[140px] rounded-[24px] border bg-surface shadow-card p-5 flex flex-col items-center justify-center transition-colors cursor-text ${
+                className={`relative w-full rounded-[24px] border bg-surface shadow-card p-5 flex flex-col items-center justify-center transition-colors cursor-text ${
+                  selectedMantra.screenLines.length > 1
+                    ? 'min-h-[164px]'
+                    : 'min-h-[140px]'
+                } ${
                   isTypeFocused
                     ? 'border-primary/50'
                     : 'border-border-subtle hover:border-primary/35'
@@ -1536,7 +1711,6 @@ export function NaamJapScreen({
               <div>
                 <div className="flex items-baseline gap-1 flex-wrap">
                   <span className="font-semibold text-2xl tracking-tight text-foreground leading-none">
-                    {todayTotalApproxPrefix}
                     {formatNumber(breakdown.totalMaalas)}
                   </span>
                   <span className="text-xs text-text-muted">
@@ -1544,7 +1718,6 @@ export function NaamJapScreen({
                   </span>
                 </div>
                 <div className="text-xs font-medium text-text-muted mt-1.5 truncate">
-                  {todayTotalApproxPrefix}
                   {formatNumber(breakdown.totalNaam)}{' '}
                   {STRINGS.home.unitNames.naam}
                 </div>
@@ -1675,26 +1848,29 @@ export function NaamJapScreen({
                     </div>
                   ) : (
                     <>
-                      {/* Calm Circular Stopwatch Display */}
-                      <div className="w-52 h-52 rounded-full border-2 border-primary/20 bg-surface shadow-card flex flex-col items-center justify-center px-5 text-center relative">
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-3 rounded-full border border-border-subtle"
-                        />
-                        <span
-                          className={`relative z-10 text-xs font-semibold uppercase tracking-wider mb-1.5 ${
-                            timerSession?.pausedAt === null && timerSession
-                              ? 'text-accent-text'
-                              : 'text-text-muted'
-                          }`}
-                        >
-                          {stopwatchStateLabel}
-                        </span>
-                        <div
-                          aria-live="off"
-                          className="relative z-10 text-[32px] leading-none font-semibold tracking-tight text-foreground tabular-nums"
-                        >
-                          {stopwatchClockText}
+                      {/* Calm Circular Stopwatch Display + Quiet Base Track Ring */}
+                      <div className="w-[228px] h-[228px] relative flex items-center justify-center">
+                        <TimerProgressRing progress={0} />
+                        <div className="w-52 h-52 rounded-full border-2 border-primary/20 bg-surface shadow-card flex flex-col items-center justify-center px-5 text-center relative z-10">
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-3 rounded-full border border-border-subtle"
+                          />
+                          <span
+                            className={`relative z-10 text-xs font-semibold uppercase tracking-wider mb-1.5 ${
+                              timerSession?.pausedAt === null && timerSession
+                                ? 'text-accent-text'
+                                : 'text-text-muted'
+                            }`}
+                          >
+                            {stopwatchStateLabel}
+                          </span>
+                          <div
+                            aria-live="off"
+                            className="relative z-10 text-[32px] leading-none font-semibold tracking-tight text-foreground tabular-nums"
+                          >
+                            {stopwatchClockText}
+                          </div>
                         </div>
                       </div>
 
@@ -1927,32 +2103,38 @@ export function NaamJapScreen({
                     </>
                   ) : (
                     <>
-                      {/* Calm Circular Countdown / Overrun Display */}
-                      <div
-                        className={`w-48 h-48 rounded-full border-2 bg-surface shadow-card flex flex-col items-center justify-center px-4 text-center relative transition-colors ${
-                          isCountdownComplete
-                            ? 'border-accent-text/45'
-                            : 'border-primary/20'
-                        }`}
-                      >
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-3 rounded-full border border-border-subtle"
+                      {/* Calm Circular Countdown / Overrun Display + Progress Ring */}
+                      <div className="w-[212px] h-[212px] relative flex items-center justify-center">
+                        <TimerProgressRing
+                          progress={countdownRingProgress}
+                          session={timerSession}
                         />
-                        <span
-                          className={`relative z-10 text-xs font-semibold uppercase tracking-wider mb-1.5 ${
-                            isCountdownComplete || timerSession.pausedAt === null
-                              ? 'text-accent-text'
-                              : 'text-text-muted'
+                        <div
+                          className={`w-48 h-48 rounded-full border-2 bg-surface shadow-card flex flex-col items-center justify-center px-4 text-center relative z-10 transition-colors motion-reduce:transition-none ${
+                            isCountdownComplete
+                              ? 'border-accent-text/45'
+                              : 'border-primary/20'
                           }`}
                         >
-                          {countdownStateLabel}
-                        </span>
-                        <div
-                          aria-live="off"
-                          className="relative z-10 text-[32px] leading-none font-semibold tracking-tight text-foreground tabular-nums"
-                        >
-                          {countdownClockText}
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-3 rounded-full border border-border-subtle"
+                          />
+                          <span
+                            className={`relative z-10 text-xs font-semibold uppercase tracking-wider mb-1.5 ${
+                              isCountdownComplete || timerSession.pausedAt === null
+                                ? 'text-accent-text'
+                                : 'text-text-muted'
+                            }`}
+                          >
+                            {countdownStateLabel}
+                          </span>
+                          <div
+                            aria-live="off"
+                            className="relative z-10 text-[32px] leading-none font-semibold tracking-tight text-foreground tabular-nums"
+                          >
+                            {countdownClockText}
+                          </div>
                         </div>
                       </div>
 
@@ -2087,7 +2269,13 @@ export function NaamJapScreen({
                   role="switch"
                   aria-checked={keepScreenOn}
                   disabled={!wakeLockSupported}
-                  onClick={() => setKeepScreenOn((prev) => !prev)}
+                  onClick={() =>
+                    setKeepScreenOn((prev) => {
+                      const next = !prev;
+                      updateAppSettings({ keepScreenOn: next });
+                      return next;
+                    })
+                  }
                   className={`w-full min-h-[44px] px-4 py-2.5 rounded-2xl border bg-surface flex items-center justify-between gap-3 text-left transition-colors tactile-focus ${
                     wakeLockSupported
                       ? keepScreenOn
@@ -2124,6 +2312,40 @@ export function NaamJapScreen({
           )}
         </div>
       </div>
+
+      {/* Timer Session Completion Modal */}
+      <AnimatePresence>
+        {timerCompletionPayload && (
+          <TimerCompletionModal
+            session={timerCompletionPayload}
+            onClose={() => setTimerCompletionPayload(null)}
+            onSave={handleSaveTimerCompletion}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Non-blocking Timer Save Undo Toast */}
+      <AnimatePresence>
+        {timerUndoToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            className="absolute bottom-4 left-4 right-4 z-40 rounded-2xl bg-foreground text-background px-4 py-3 shadow-xl flex items-center justify-between gap-3"
+          >
+            <span className="text-xs font-semibold leading-snug">
+              {timerUndoToast.headline}
+            </span>
+            <button
+              type="button"
+              onClick={handleUndoTimerCompletion}
+              className="min-h-[44px] px-3 rounded-xl bg-background/15 text-background text-xs font-bold shrink-0 cursor-pointer tactile-utility tactile-focus"
+            >
+              {STRINGS.naamJap.timer.completionModal.undoButton}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Custom Mantra Bottom-Sheet Dialog (Portal) */}
       <CustomMantraDialog

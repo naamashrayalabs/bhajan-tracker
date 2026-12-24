@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useId, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
-import { Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar, ChevronRight } from 'lucide-react';
+import { Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar, ChevronRight, Sprout } from 'lucide-react';
 import {
   BhaktiEntry,
+  HeatmapLevel,
   LogMethod,
+  PracticeKind,
   SadhanaTarget,
   TargetHistoryItem,
   TargetUnit,
@@ -15,12 +17,13 @@ import {
   endSession,
   formatDuration,
   formatNumber,
-  getLastApproxNaam,
+  getHeatmapLevel,
   getLastEntry,
   getLastUsedMethod,
   getLocalDateString,
   getRecentValuesForMethod,
   getRelativeLocalDateString,
+  getTargetForDate,
   lifetimeTotals,
   loadEntries,
   loadTarget,
@@ -45,8 +48,40 @@ import {
   remainingMs,
 } from '../timer';
 import { YearlyGrid } from './YearGrid';
+import { BrandTitle } from './BrandTitle';
+import { MonthlyCalendarSheet } from './MonthlyCalendarSheet';
 import { InsightsScreen } from './InsightsScreen';
 import { NaamJapScreen } from './NaamJapScreen';
+import { LifestyleScreen } from './LifestyleScreen';
+import { SettingsScreen } from './SettingsScreen';
+import {
+  AppSettings,
+  BHAKTI_SETTINGS_UPDATED_EVENT,
+  loadAppSettings,
+  updateAppSettings,
+} from '../settings';
+import {
+  loadMantraEntries,
+  loadMantraTarget,
+  loadMantraTargetHistory,
+  saveMantraEntries,
+  saveMantraTarget,
+} from '../mantraPractice';
+import { evaluateForegroundReminders } from '../reminders';
+
+const WEEK_LEVEL_CLASS_MAP: Record<HeatmapLevel, string> = {
+  0: 'bg-heatmap-0 border-heatmap-0-border text-text-muted',
+  1: 'bg-heatmap-1 border-heatmap-1-border text-foreground',
+  2: 'bg-heatmap-2 border-heatmap-2-border text-background',
+  3: 'bg-heatmap-3 border-heatmap-3-border text-background',
+};
+
+const MANTRA_WEEK_LEVEL_CLASS_MAP: Record<HeatmapLevel, string> = {
+  0: 'bg-mantra-heatmap-0 border-mantra-heatmap-0-border text-text-muted',
+  1: 'bg-mantra-heatmap-1 border-mantra-heatmap-1-border text-foreground',
+  2: 'bg-mantra-heatmap-2 border-mantra-heatmap-2-border text-background',
+  3: 'bg-mantra-heatmap-3 border-mantra-heatmap-3-border text-background',
+};
 
 const BHAKTI_DATA_UPDATED_EVENT = 'bhakti-data-updated';
 
@@ -88,44 +123,18 @@ function AppHeader({
         </button>
 
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full border border-logo-ring-border bg-logo-ring-bg flex items-center justify-center overflow-hidden p-0.5 shrink-0">
+          <div className="w-9 h-9 rounded-full overflow-hidden shrink-0">
             <img
-              src="/logos/logo-light.png"
-              alt=""
-              aria-hidden="true"
-              className="w-full h-full object-contain brand-logo-light"
-            />
-            <img
-              src="/logos/logo-dark.png"
-              alt=""
-              aria-hidden="true"
-              className="w-full h-full object-contain brand-logo-dark"
+              src="/logos/bhajan-tracker-mini-logo.png.png"
+              alt="Bhajan Tracker"
+              className="w-full h-full object-cover object-center scale-[1.18] origin-center"
             />
           </div>
-          <span className="text-[15px] font-semibold tracking-tight text-foreground truncate">
-            {STRINGS.home.brandFirst} {STRINGS.home.brandSecond}
-          </span>
+          <BrandTitle className="text-[15px] tracking-tight text-foreground truncate" />
         </div>
 
         {rightSlot ?? <div className="w-11 shrink-0" aria-hidden="true" />}
       </div>
-    </div>
-  );
-}
-
-function SettingsScreenPlaceholder({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="absolute inset-0 bg-background z-50 flex flex-col items-center justify-center gap-4">
-      <p className="text-text-muted text-sm">
-        {STRINGS.home.settingsPlaceholder}
-      </p>
-      <button
-        type="button"
-        onClick={onClose}
-        className="min-h-[44px] px-4 text-primary text-sm font-semibold cursor-pointer tactile-utility tactile-focus"
-      >
-        {STRINGS.home.closeButton}
-      </button>
     </div>
   );
 }
@@ -194,7 +203,11 @@ const RosaryIcon = ({
   </svg>
 );
 
-function formatMethodValue(method: LogMethod, value: number): string {
+function formatMethodValue(
+  method: LogMethod,
+  value: number,
+  practice: PracticeKind = 'naam'
+): string {
   if (method === 'maala') {
     const unit =
       value === 1
@@ -203,19 +216,20 @@ function formatMethodValue(method: LogMethod, value: number): string {
     return `${formatNumber(value)} ${unit}`;
   }
   if (method === 'counter') {
-    return `${formatNumber(value)} ${STRINGS.home.unitNames.naam}`;
+    const unit =
+      practice === 'mantra'
+        ? STRINGS.home.unitNames.mantra
+        : STRINGS.home.unitNames.naam;
+    return `${formatNumber(value)} ${unit}`;
   }
   return formatDuration(value);
 }
 
 function formatEntrySummary(
-  entry: Pick<BhaktiEntry, 'method' | 'value' | 'approxNaam'>
+  entry: Pick<BhaktiEntry, 'method' | 'value'>,
+  practice: PracticeKind = 'naam'
 ): string {
-  const base = formatMethodValue(entry.method, entry.value);
-  if (entry.method === 'time' && (entry.approxNaam ?? 0) > 0) {
-    return `${base} (~${formatNumber(entry.approxNaam!)})`;
-  }
-  return base;
+  return formatMethodValue(entry.method, entry.value, practice);
 }
 
 function createEntryId(): string {
@@ -226,7 +240,8 @@ function createEntryId(): string {
 }
 
 export function HomeScreen({ theme: _theme }: { theme: Theme }) {
-  const [activeMainTab, setActiveMainTab] = useState<'home' | 'naam_jap'>('home');
+  const instanceId = useId();
+  const [activeMainTab, setActiveMainTab] = useState<'home' | 'naam_jap' | 'lifestyle'>('home');
   const [showSettings, setShowSettings] = useState(false);
   const [showInsights, setShowInsights] = useState(false);
 
@@ -235,6 +250,40 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     loadTargetHistory()
   );
   const [entries, setEntries] = useState<BhaktiEntry[]>(() => loadEntries());
+  const [mantraTarget, setMantraTarget] = useState<SadhanaTarget | null>(() =>
+    loadMantraTarget()
+  );
+  const [mantraTargetHistory, setMantraTargetHistory] = useState<
+    TargetHistoryItem[]
+  >(() => loadMantraTargetHistory());
+  const [mantraEntries, setMantraEntries] = useState<BhaktiEntry[]>(() =>
+    loadMantraEntries()
+  );
+  const [appSettings, setAppSettings] = useState<AppSettings>(() =>
+    loadAppSettings()
+  );
+  const naamHomeVisible = appSettings.naamLogEnabled;
+  const mantraHomeVisible = appSettings.mantraEnabled;
+  const showHomePracticeSlider = naamHomeVisible && mantraHomeVisible;
+  const hasAnyHomePractice = naamHomeVisible || mantraHomeVisible;
+  const activePractice: PracticeKind =
+    !naamHomeVisible && mantraHomeVisible
+      ? 'mantra'
+      : mantraHomeVisible
+        ? appSettings.activeHomePractice
+        : 'naam';
+  const activeTarget = activePractice === 'mantra' ? mantraTarget : target;
+  const activeTargetHistory =
+    activePractice === 'mantra' ? mantraTargetHistory : targetHistory;
+  const activeEntries = activePractice === 'mantra' ? mantraEntries : entries;
+  const countUnitWord =
+    activePractice === 'mantra'
+      ? STRINGS.home.unitNames.mantra
+      : STRINGS.home.unitNames.naam;
+  const methodLabels =
+    activePractice === 'mantra'
+      ? STRINGS.logging.mantraMethods
+      : STRINGS.logging.methods;
 
   // Edit Target Sheet
   const [showTargetSheet, setShowTargetSheet] = useState(false);
@@ -245,7 +294,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const [showLogSheet, setShowLogSheet] = useState(false);
   const [logMethod, setLogMethod] = useState<LogMethod>('maala');
   const [logValue, setLogValue] = useState<string>('');
-  const [logApproxNaam, setLogApproxNaam] = useState<string>('');
   const [logDate, setLogDate] = useState<string>(() => getLocalDateString());
   const [isLoggingFromTimer, setIsLoggingFromTimer] = useState(false);
   const [activeTimerSession, setActiveTimerSession] =
@@ -258,16 +306,22 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     subMode?: TimerMode;
   } | null>(null);
 
+  // Monthly Calendar Drill-Down Sheet
+  const [calendarInitial, setCalendarInitial] = useState<{
+    year: number;
+    month: number;
+  } | null>(null);
+
   // Edit/Delete Entry Sheet
   const [editingEntry, setEditingEntry] = useState<BhaktiEntry | null>(null);
   const [editEntryValue, setEditEntryValue] = useState<string>('');
-  const [editEntryApprox, setEditEntryApprox] = useState<string>('');
 
   // Quiet Undo Toast
   const [undoToast, setUndoToast] = useState<{
     headline: string;
     progressLine: string | null;
     previousEntries: BhaktiEntry[];
+    practice: PracticeKind;
   } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -275,9 +329,41 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     setTarget(loadTarget());
     setTargetHistory(loadTargetHistory());
     setEntries(loadEntries());
+    setMantraTarget(loadMantraTarget());
+    setMantraTargetHistory(loadMantraTargetHistory());
+    setMantraEntries(loadMantraEntries());
     setActiveTimerSession(loadTimerSession());
     setTimerBannerNowMs(Date.now());
+    setAppSettings(loadAppSettings());
   }, []);
+
+  useEffect(() => {
+    const syncSettings = () => setAppSettings(loadAppSettings());
+    window.addEventListener(BHAKTI_SETTINGS_UPDATED_EVENT, syncSettings);
+    return () => {
+      window.removeEventListener(BHAKTI_SETTINGS_UPDATED_EVENT, syncSettings);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!appSettings.naamJapEnabled && activeMainTab === 'naam_jap') {
+      endSession();
+      setTimerLaunchIntent(null);
+      setActiveMainTab('home');
+    }
+  }, [appSettings.naamJapEnabled, activeMainTab]);
+
+  // Foreground reminder evaluator (single deduped minute check while tab is open)
+  useEffect(() => {
+    if (!appSettings.naamJapReminderEnabled && !appSettings.dailyCheckInEnabled) {
+      return;
+    }
+    evaluateForegroundReminders(appSettings, new Date());
+    const id = setInterval(() => {
+      evaluateForegroundReminders(loadAppSettings(), new Date());
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [appSettings]);
 
   useEffect(() => {
     const handleVisibilityOrFocus = () => {
@@ -324,14 +410,80 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       : STRINGS.home.timerPausedBanner(clock);
   }, [activeTimerSession, timerBannerNowMs]);
 
-  const progress = progressToday(target, entries);
-  const breakdown = todayBreakdown(entries);
-  const week = weekDots(entries);
-  const lifetime = lifetimeTotals(entries);
+  const progress = progressToday(activeTarget, activeEntries);
+  const breakdown = todayBreakdown(activeEntries);
+  const week = weekDots(activeEntries);
+  const weekCells = useMemo(() => {
+    const today = new Date();
+    const todayStr = getLocalDateString(today);
+    const firstEntryDate =
+      activeEntries.length > 0
+        ? activeEntries.reduce(
+            (min, entry) => (entry.date < min ? entry.date : min),
+            activeEntries[0].date
+          )
+        : null;
+
+    const orderedWeekDays =
+      appSettings.weekStart === 'sunday'
+        ? (() => {
+            const dow = today.getDay(); // 0 = Sun
+            const sunday = new Date(
+              today.getFullYear(),
+              today.getMonth(),
+              today.getDate() - dow
+            );
+            const sundayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            return Array.from({ length: 7 }, (_, i) => {
+              const d = new Date(
+                sunday.getFullYear(),
+                sunday.getMonth(),
+                sunday.getDate() + i
+              );
+              const dateStr = getLocalDateString(d);
+              return {
+                date: dateStr,
+                label: sundayLabels[i],
+                isToday: dateStr === todayStr,
+              };
+            });
+          })()
+        : week;
+
+    return orderedWeekDays.map((day) => {
+      const dayNumber = Number(day.date.split('-')[2]);
+      const isFuture = day.date > todayStr;
+      if (isFuture) {
+        return {
+          ...day,
+          dayNumber,
+          isFuture: true,
+          level: 0 as HeatmapLevel,
+        };
+      }
+      const dayTarget = getTargetForDate(
+        day.date,
+        activeTarget,
+        activeTargetHistory,
+        firstEntryDate,
+        todayStr
+      );
+      const dayProgress = progressToday(dayTarget, activeEntries, day.date);
+      const level = getHeatmapLevel(dayProgress, dayTarget);
+      return {
+        ...day,
+        dayNumber,
+        isFuture: false,
+        level,
+      };
+    });
+  }, [week, activeEntries, activeTarget, activeTargetHistory, appSettings.weekStart]);
+  const lifetime = lifetimeTotals(activeEntries);
 
   const formatTargetSummaryForState = (
     targetVal: SadhanaTarget | null,
-    entryList: BhaktiEntry[]
+    entryList: BhaktiEntry[],
+    practice: PracticeKind = activePractice
   ) => {
     if (!targetVal) return null;
     const p = progressToday(targetVal, entryList);
@@ -353,9 +505,17 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       };
     }
 
+    const partialMsg =
+      practice === 'mantra'
+        ? STRINGS.home.progressPartialMantra
+        : STRINGS.home.progressPartialNaam;
+    const countUnitLabel =
+      practice === 'mantra'
+        ? STRINGS.home.unitNames.mantra
+        : STRINGS.home.unitNames.naam;
+
     if (targetVal.unit === 'maala') {
-      const approxPrefix = p.hasApproxNaam ? '~' : '';
-      const currentText = `${approxPrefix}${formatNumber(p.completedMaalas)}`;
+      const currentText = formatNumber(p.completedMaalas);
       const unitWord =
         targetVal.value === 1
           ? STRINGS.home.unitNames.maalaSingular
@@ -366,12 +526,12 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       if (p.percent >= 100) {
         message = STRINGS.home.progressComplete(currentText, targetText);
       } else if (p.completedNaam > 0) {
-        message = STRINGS.home.progressPartialNaam(currentText, targetText);
+        message = partialMsg(currentText, targetText);
       }
 
       const subLine =
         p.completedNaam > 0
-          ? `${approxPrefix}${formatNumber(p.completedNaam)} ${STRINGS.home.unitNames.naam}`
+          ? `${formatNumber(p.completedNaam)} ${countUnitLabel}`
           : null;
 
       return {
@@ -382,32 +542,39 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       };
     }
 
-    const approxPrefix = p.hasApproxNaam ? '~' : '';
-    const currentText = `${approxPrefix}${formatNumber(p.completedNaam)}`;
+    const currentText = formatNumber(p.completedNaam);
     const targetText = formatNumber(targetVal.value);
 
     let message = STRINGS.home.progressZero(currentText, targetText);
     if (p.completedNaam >= targetVal.value) {
       message = STRINGS.home.progressComplete(currentText, targetText);
     } else if (p.completedNaam > 0) {
-      message = STRINGS.home.progressPartialNaam(currentText, targetText);
+      message = partialMsg(currentText, targetText);
     }
 
     return {
       bigCurrent: currentText,
-      targetLabel: `${targetText} ${STRINGS.home.unitNames.naam}`,
+      targetLabel: `${targetText} ${countUnitLabel}`,
       message,
       subLine: null as string | null,
     };
   };
 
-  const summary = formatTargetSummaryForState(target, entries);
+  const summary = formatTargetSummaryForState(
+    activeTarget,
+    activeEntries,
+    activePractice
+  );
 
   // Target Sheet Handlers
   const openTargetSheet = () => {
-    if (target) {
-      setDraftUnit(target.unit);
-      setDraftValue(String(target.value));
+    if (activeTarget) {
+      setDraftUnit(
+        activePractice === 'mantra' && activeTarget.unit === 'time'
+          ? 'naam'
+          : activeTarget.unit
+      );
+      setDraftValue(String(activeTarget.value));
     } else {
       setDraftUnit('naam');
       setDraftValue('');
@@ -426,9 +593,18 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     if (numeric <= 0) return;
 
     const updated: SadhanaTarget = { unit: draftUnit, value: numeric };
-    saveTarget(updated);
-    setTarget(updated);
-    setTargetHistory(loadTargetHistory());
+    if (activePractice === 'mantra') {
+      saveMantraTarget({
+        unit: draftUnit === 'maala' ? 'maala' : 'naam',
+        value: numeric,
+      });
+      setMantraTarget(loadMantraTarget());
+      setMantraTargetHistory(loadMantraTargetHistory());
+    } else {
+      saveTarget(updated);
+      setTarget(updated);
+      setTargetHistory(loadTargetHistory());
+    }
     setShowTargetSheet(false);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
@@ -440,7 +616,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       return STRINGS.onboarding3.conversionMaala(
         formatNumber(draftNumeric),
         formatNumber(maalaToNaam(draftNumeric)),
-        draftNumeric === 1
+        draftNumeric === 1,
+        countUnitWord
       );
     }
     if (draftUnit === 'naam') {
@@ -448,7 +625,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       return STRINGS.onboarding3.conversionNaam(
         formatNumber(draftNumeric),
         formatNumber(maalas),
-        maalas === 1
+        maalas === 1,
+        countUnitWord
       );
     }
     return STRINGS.onboarding3.conversionTime(formatDuration(draftNumeric));
@@ -459,14 +637,17 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const todayStr = getLocalDateString();
   const yesterdayStr = getRelativeLocalDateString(-1);
 
-  const openLogSheet = () => {
-    const defaultMethod = getLastUsedMethod(entries, target);
+  const openLogSheet = (initialDate?: string) => {
+    const defaultMethod = getLastUsedMethod(activeEntries, activeTarget);
+    const safeMethod =
+      activePractice === 'mantra' && defaultMethod === 'time'
+        ? 'maala'
+        : defaultMethod;
     setIsLoggingFromTimer(false);
     setActiveTimerSession(loadTimerSession());
-    setLogMethod(defaultMethod);
+    setLogMethod(safeMethod);
     setLogValue('');
-    setLogApproxNaam('');
-    setLogDate(getLocalDateString());
+    setLogDate(initialDate ?? getLocalDateString());
     setShowLogSheet(true);
   };
 
@@ -475,7 +656,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     setActiveTimerSession(loadTimerSession());
     setLogMethod('time');
     setLogValue(String(result.minutes));
-    setLogApproxNaam('');
     setLogDate(result.startDate);
     setShowLogSheet(true);
   };
@@ -512,7 +692,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const handleSelectLogMethod = (nextMethod: LogMethod) => {
     setLogMethod(nextMethod);
     setLogValue('');
-    setLogApproxNaam('');
   };
 
   const handleLogStep = (deltaSign: 1 | -1) => {
@@ -521,26 +700,22 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     setLogValue(next === 0 ? '' : String(next));
   };
 
-  const lastEntry = getLastEntry(entries);
-  const recentForMethod = getRecentValuesForMethod(entries, logMethod, 3);
-  const lastApproxNaam = getLastApproxNaam(entries);
+  const lastEntry = getLastEntry(activeEntries);
+  const recentForMethod = getRecentValuesForMethod(activeEntries, logMethod, 3);
 
   const handleApplyRepeatLast = () => {
     if (!lastEntry) return;
     setLogMethod(lastEntry.method);
     setLogValue(String(lastEntry.value));
-    setLogApproxNaam(
-      lastEntry.method === 'time' && lastEntry.approxNaam
-        ? String(lastEntry.approxNaam)
-        : ''
-    );
   };
 
   const logNumeric = parseInt(logValue, 10) || 0;
-  const approxNumeric = parseInt(logApproxNaam, 10) || 0;
 
   const handleSaveEntry = () => {
     if (logNumeric <= 0) return;
+
+    const targetPractice: PracticeKind =
+      isLoggingFromTimer && logMethod === 'time' ? 'naam' : activePractice;
 
     const newEntry: BhaktiEntry = {
       id: createEntryId(),
@@ -550,38 +725,46 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         ? { source: 'timer' as const }
         : {}),
       value: logNumeric,
-      ...(logMethod === 'time' && approxNumeric > 0
-        ? { approxNaam: approxNumeric }
-        : {}),
       createdAt: new Date().toISOString(),
     };
 
-    const previousEntries = entries;
-    const nextEntries = [...entries, newEntry];
-    saveEntries(nextEntries);
+    const previousEntries =
+      targetPractice === 'mantra' ? mantraEntries : entries;
+    const nextEntries = [...previousEntries, newEntry];
+    if (targetPractice === 'mantra') {
+      saveMantraEntries(nextEntries);
+      setMantraEntries(nextEntries);
+    } else {
+      saveEntries(nextEntries);
+      setEntries(nextEntries);
+    }
     if (isLoggingFromTimer) {
       clearTimerSession();
       setIsLoggingFromTimer(false);
       setActiveTimerSession(null);
     }
-    setEntries(nextEntries);
     setShowLogSheet(false);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
 
-    const entryText = formatEntrySummary(newEntry);
+    const entryText = formatEntrySummary(newEntry, targetPractice);
     const dateLabel =
       logDate === todayStr
         ? undefined
         : logDate === yesterdayStr
           ? STRINGS.logging.yesterday
           : logDate;
-    const nextSummary = formatTargetSummaryForState(target, nextEntries);
+    const nextSummary = formatTargetSummaryForState(
+      targetPractice === 'mantra' ? mantraTarget : target,
+      nextEntries,
+      targetPractice
+    );
 
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setUndoToast({
       headline: STRINGS.logging.loggedToast(entryText, dateLabel),
       progressLine: nextSummary ? nextSummary.message : null,
       previousEntries,
+      practice: targetPractice,
     });
     toastTimerRef.current = setTimeout(() => {
       setUndoToast(null);
@@ -591,8 +774,13 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const handleUndoLog = () => {
     if (!undoToast) return;
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    saveEntries(undoToast.previousEntries);
-    setEntries(undoToast.previousEntries);
+    if (undoToast.practice === 'mantra') {
+      saveMantraEntries(undoToast.previousEntries);
+      setMantraEntries(undoToast.previousEntries);
+    } else {
+      saveEntries(undoToast.previousEntries);
+      setEntries(undoToast.previousEntries);
+    }
     setUndoToast(null);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
@@ -601,9 +789,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const openEditEntry = (entry: BhaktiEntry) => {
     setEditingEntry(entry);
     setEditEntryValue(String(entry.value));
-    setEditEntryApprox(
-      entry.method === 'time' && entry.approxNaam ? String(entry.approxNaam) : ''
-    );
   };
 
   const handleEditEntryStep = (deltaSign: 1 | -1) => {
@@ -617,41 +802,44 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   };
 
   const editNumeric = parseInt(editEntryValue, 10) || 0;
-  const editApproxNumeric = parseInt(editEntryApprox, 10) || 0;
 
   const handleSaveEditedEntry = () => {
     if (!editingEntry || editNumeric <= 0) return;
 
-    const nextEntries = entries.map((item) => {
-      if (item.id !== editingEntry.id) return item;
-      const updated: BhaktiEntry = {
-        ...item,
-        value: editNumeric,
-      };
-      if (item.method === 'time' && editApproxNumeric > 0) {
-        updated.approxNaam = editApproxNumeric;
-      } else {
-        delete updated.approxNaam;
-      }
-      return updated;
-    });
+    const mapFn = (item: BhaktiEntry) =>
+      item.id !== editingEntry.id ? item : { ...item, value: editNumeric };
 
-    saveEntries(nextEntries);
-    setEntries(nextEntries);
+    if (activePractice === 'mantra') {
+      const nextEntries = mantraEntries.map(mapFn);
+      saveMantraEntries(nextEntries);
+      setMantraEntries(nextEntries);
+    } else {
+      const nextEntries = entries.map(mapFn);
+      saveEntries(nextEntries);
+      setEntries(nextEntries);
+    }
     setEditingEntry(null);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
 
   const handleDeleteEditedEntry = () => {
     if (!editingEntry) return;
-    const nextEntries = entries.filter((item) => item.id !== editingEntry.id);
-    saveEntries(nextEntries);
-    setEntries(nextEntries);
+    if (activePractice === 'mantra') {
+      const nextEntries = mantraEntries.filter(
+        (item) => item.id !== editingEntry.id
+      );
+      saveMantraEntries(nextEntries);
+      setMantraEntries(nextEntries);
+    } else {
+      const nextEntries = entries.filter((item) => item.id !== editingEntry.id);
+      saveEntries(nextEntries);
+      setEntries(nextEntries);
+    }
     setEditingEntry(null);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
 
-  const handleSwitchMainTab = (nextTab: 'home' | 'naam_jap') => {
+  const handleSwitchMainTab = (nextTab: 'home' | 'naam_jap' | 'lifestyle') => {
     if (activeMainTab === 'naam_jap' && nextTab !== 'naam_jap') {
       endSession();
       setTimerLaunchIntent(null);
@@ -661,7 +849,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={appSettings.alwaysReduceMotion ? 'always' : 'user'}>
     <div className="@container flex flex-col h-full bg-background relative overflow-hidden pb-16">
       <AnimatePresence>
         {activeMainTab === 'naam_jap' && (
@@ -686,8 +874,43 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       </AnimatePresence>
 
       <AnimatePresence>
+        {activeMainTab === 'lifestyle' && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-x-0 top-0 bottom-16 z-30"
+          >
+            <LifestyleScreen
+              headerSlot={
+                <AppHeader onSettingsClick={() => setShowSettings(true)} />
+              }
+              brahmacharyaEnabled={appSettings.brahmacharyaEnabled}
+              sleepWakeEnabled={appSettings.sleepWakeEnabled}
+              weekStart={appSettings.weekStart}
+              onOpenSettings={() => setShowSettings(true)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {showSettings && (
-          <SettingsScreenPlaceholder onClose={() => setShowSettings(false)} />
+          <motion.div
+            initial={{ x: -375, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: -375, opacity: 0 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+            className="absolute inset-0 z-50"
+          >
+            <SettingsScreen
+              target={target}
+              settings={appSettings}
+              onSettingsChange={setAppSettings}
+              onBack={() => setShowSettings(false)}
+              onOpenTargetSheet={openTargetSheet}
+            />
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -704,6 +927,12 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               entries={entries}
               target={target}
               targetHistory={targetHistory}
+              initialPractice={activePractice}
+              naamEnabled={appSettings.naamLogEnabled}
+              mantraEnabled={appSettings.mantraEnabled}
+              mantraEntries={mantraEntries}
+              mantraTarget={mantraTarget}
+              mantraTargetHistory={mantraTargetHistory}
               onBack={() => setShowInsights(false)}
             />
           </motion.div>
@@ -732,6 +961,53 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           }
         />
 
+        {/* Optional Naam / Mantra Practice Slider (visible only when both Naam Log and Mantra are enabled) */}
+        {showHomePracticeSlider && (
+          <div className="mx-5 mb-3 shrink-0">
+            <div
+              role="tablist"
+              aria-label={STRINGS.home.practiceSlider.ariaLabel}
+              className="flex p-1 rounded-full bg-surface-muted border border-border-subtle gap-1"
+            >
+              {(['naam', 'mantra'] as PracticeKind[]).map((kind) => {
+                const selected = activePractice === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => {
+                      const next = updateAppSettings({ activeHomePractice: kind });
+                      setAppSettings(next);
+                    }}
+                    className={`relative flex-1 min-h-[40px] py-1.5 rounded-full text-xs font-semibold cursor-pointer tactile-focus transition-colors ${
+                      selected
+                        ? kind === 'mantra'
+                          ? 'text-background'
+                          : 'text-action-fg'
+                        : 'text-text-muted hover:text-foreground'
+                    }`}
+                  >
+                    {selected && (
+                      <motion.span
+                        layoutId={`${instanceId}-home-practice-slider-pill`}
+                        transition={{ type: 'spring', damping: 30, stiffness: 360 }}
+                        className={`absolute inset-0 rounded-full transition-colors duration-200 ${
+                          kind === 'mantra' ? 'bg-mantra-heatmap-2' : 'bg-action-bg'
+                        }`}
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {STRINGS.home.practiceSlider[kind]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Quiet Running/Paused Timer Banner (when active on Home) */}
         {timerBannerText && (
           <button
@@ -747,6 +1023,34 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           </button>
         )}
 
+        {!hasAnyHomePractice ? (
+          <div className="mx-5 mt-2 p-6 rounded-[28px] border border-border-subtle bg-surface shadow-card flex flex-col items-center text-center gap-4">
+            <div className="flex flex-col gap-1.5">
+              <h2 className="text-base font-semibold text-foreground tracking-tight">
+                {STRINGS.home.allHiddenCard.title}
+              </h2>
+              <p className="text-xs text-text-muted leading-relaxed">
+                {STRINGS.home.allHiddenCard.description}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              className="w-full min-h-[48px] px-6 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus cursor-pointer"
+            >
+              {STRINGS.home.allHiddenCard.openSettingsButton}
+            </button>
+          </div>
+        ) : (
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activePractice}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="flex flex-col"
+          >
         {/* 2. Progress Card */}
         <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -790,7 +1094,11 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
               <div className="mt-3 h-2 w-full rounded-full overflow-hidden bg-progress-track">
                 <div
-                  className={`h-full rounded-full bg-progress-fill transition-all duration-500 motion-reduce:transition-none ${
+                  className={`h-full rounded-full transition-all duration-500 motion-reduce:transition-none ${
+                    activePractice === 'mantra'
+                      ? 'bg-mantra-heatmap-2'
+                      : 'bg-progress-fill'
+                  } ${
                     progress.completedNaam > 0 || progress.completedMinutes > 0
                       ? 'min-w-[10px]'
                       : ''
@@ -802,11 +1110,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               <p className="mt-2.5 text-xs font-normal text-text-muted leading-relaxed">
                 {summary.message}
               </p>
-              {progress.hasApproxNaam && (
-                <p className="mt-1 text-[11px] text-text-muted">
-                  {STRINGS.home.approxSymbolNote}
-                </p>
-              )}
             </button>
           ) : (
             <button
@@ -824,15 +1127,19 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           )}
         </div>
 
-        {/* 3. Primary Log Naam Jap Button */}
+        {/* 3. Shared Primary Log Button */}
         <div className="mx-5 mb-3.5 shrink-0">
           <button
             type="button"
-            onClick={openLogSheet}
+            onClick={() => openLogSheet()}
             className="w-full min-h-[50px] py-3 px-6 rounded-full bg-action-bg text-action-fg font-semibold text-sm tactile-primary tactile-focus flex items-center justify-center gap-2.5 cursor-pointer"
           >
             <RosaryIcon size={18} />
-            <span>{STRINGS.home.logButton}</span>
+            <span>
+              {activePractice === 'mantra'
+                ? STRINGS.home.logMantraButton
+                : STRINGS.home.logButton}
+            </span>
           </button>
         </div>
 
@@ -858,20 +1165,16 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               {breakdown.groups.map((group) => {
                 const subtotalText =
                   group.method === 'counter'
-                    ? `${formatNumber(group.subtotalValue)} ${STRINGS.home.unitNames.naam}`
+                    ? `${formatNumber(group.subtotalValue)} ${countUnitWord}`
                     : group.method === 'maala'
-                      ? `${formatMethodValue('maala', group.subtotalValue)} (${formatNumber(group.subtotalNaam)} ${STRINGS.home.unitNames.naam})`
-                      : `${formatDuration(group.subtotalValue)}${
-                          group.hasApproxNaam
-                            ? ` (~${formatNumber(group.subtotalNaam)} ${STRINGS.home.unitNames.naam})`
-                            : ''
-                        }`;
+                      ? `${formatMethodValue('maala', group.subtotalValue, activePractice)} (${formatNumber(group.subtotalNaam)} ${countUnitWord})`
+                      : formatDuration(group.subtotalValue);
 
                 return (
                   <div key={group.method} className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap text-[13px]">
                       <span className="font-semibold text-foreground">
-                        {STRINGS.logging.methods[group.method]}
+                        {methodLabels[group.method]}
                       </span>
                       <span className="text-xs text-text-muted font-normal">
                         {STRINGS.logging.breakdownSubtotal}: {subtotalText}
@@ -887,13 +1190,13 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                           className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-surface-recessed border border-border-subtle flex items-center justify-between gap-3 text-left hover:border-accent-text/50 tactile-row tactile-focus cursor-pointer"
                         >
                           <span className="text-[13px] font-semibold text-foreground">
-                            {formatEntrySummary(entry)}
+                            {formatEntrySummary(entry, activePractice)}
                           </span>
                           <span className="flex items-center gap-2 text-xs text-text-muted">
                             {entry.method === 'maala' && (
                               <span>
                                 {formatNumber(naamEquivalent(entry))}{' '}
-                                {STRINGS.home.unitNames.naam}
+                                {countUnitWord}
                               </span>
                             )}
                             <Edit3 size={14} />
@@ -910,13 +1213,12 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   {STRINGS.logging.breakdownTotal}
                 </span>
                 <span className="text-[13px] font-semibold text-foreground">
-                  {breakdown.hasApproxNaam ? '~' : ''}
                   {formatNumber(breakdown.totalMaalas)}{' '}
                   {breakdown.totalMaalas === 1
                     ? STRINGS.home.unitNames.maalaSingular
                     : STRINGS.home.unitNames.maalaPlural}{' '}
-                  · {breakdown.hasApproxNaam ? '~' : ''}
-                  {formatNumber(breakdown.totalNaam)} {STRINGS.home.unitNames.naam}
+                  · {formatNumber(breakdown.totalNaam)}{' '}
+                  {countUnitWord}
                   {breakdown.totalMinutes > 0
                     ? ` · ${formatDuration(breakdown.totalMinutes)}`
                     : ''}
@@ -932,18 +1234,29 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             {STRINGS.home.weekTitle}
           </h2>
           <div className="grid grid-cols-7 gap-1 @[310px]:gap-1.5 @[355px]:gap-2 justify-items-center">
-            {week.map((day) => (
+            {weekCells.map((day) => (
               <div
                 key={day.date}
-                title={day.label}
-                aria-label={`${day.label}: ${day.showedUp ? 'active' : 'none'}`}
-                className={`w-6 h-6 @[290px]:w-7 @[290px]:h-7 @[355px]:w-9 @[355px]:h-9 rounded-full flex items-center justify-center text-[11px] @[355px]:text-xs font-semibold transition-colors ${
-                  day.showedUp
-                    ? 'bg-indicator-active text-indicator-active-fg'
-                    : 'bg-surface-recessed border border-border-subtle text-text-muted'
-                }`}
+                title={`${day.label} ${day.dayNumber} — ${STRINGS.yearHeatmap.levels[day.level]}`}
+                aria-label={`${day.label} ${day.dayNumber}: ${STRINGS.yearHeatmap.levels[day.level]}`}
+                className="flex flex-col items-center gap-1.5 min-w-0"
               >
-                {day.shortLabel}
+                <span className="text-[10px] @[355px]:text-[11px] font-medium text-text-muted leading-none whitespace-nowrap">
+                  {day.label}
+                </span>
+                <div
+                  className={`w-6 h-6 @[290px]:w-7 @[290px]:h-7 @[355px]:w-9 @[355px]:h-9 rounded-full border flex items-center justify-center text-[11px] @[355px]:text-xs font-semibold tabular-nums transition-colors ${
+                    (activePractice === 'mantra'
+                      ? MANTRA_WEEK_LEVEL_CLASS_MAP
+                      : WEEK_LEVEL_CLASS_MAP)[day.level]
+                  } ${
+                    day.isToday
+                      ? 'ring-1 ring-primary ring-offset-1 ring-offset-surface'
+                      : ''
+                  }`}
+                >
+                  {day.dayNumber}
+                </div>
               </div>
             ))}
           </div>
@@ -951,9 +1264,11 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
         {/* 6. Yearly Activity Heatmap */}
         <YearlyGrid
-          entries={entries}
-          currentTarget={target}
-          targetHistory={targetHistory}
+          entries={activeEntries}
+          currentTarget={activeTarget}
+          targetHistory={activeTargetHistory}
+          variant={activePractice}
+          onOpenCalendar={(year, month) => setCalendarInitial({ year, month })}
         />
 
         {/* 7. Lifetime Total */}
@@ -964,7 +1279,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           <div className="flex items-baseline gap-6 flex-wrap">
             <div>
               <div className="text-2xl font-semibold tracking-tight text-foreground leading-none">
-                {lifetime.hasApproximateCounts ? '~' : ''}
                 {formatNumber(lifetime.maalas)}
               </div>
               <div className="text-xs font-normal text-text-muted mt-1.5">
@@ -973,11 +1287,12 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             </div>
             <div>
               <div className="text-2xl font-semibold tracking-tight text-foreground leading-none">
-                {lifetime.hasApproximateCounts ? '~' : ''}
                 {formatNumber(lifetime.naam)}
               </div>
               <div className="text-xs font-normal text-text-muted mt-1.5">
-                {STRINGS.home.lifetimeNaamLabel}
+                {activePractice === 'mantra'
+                  ? STRINGS.home.lifetimeMantrasLabel
+                  : STRINGS.home.lifetimeNaamLabel}
               </div>
             </div>
             {lifetime.timeMinutes > 0 && (
@@ -991,12 +1306,10 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               </div>
             )}
           </div>
-          {lifetime.hasApproximateCounts && (
-            <p className="mt-2.5 text-[11px] text-text-muted">
-              {STRINGS.home.lifetimeApproxNote}
-            </p>
-          )}
         </div>
+          </motion.div>
+        </AnimatePresence>
+        )}
       </div>
 
       {/* Quiet Undo Toast */}
@@ -1029,7 +1342,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         )}
       </AnimatePresence>
 
-      {/* Bottom Navigation: Home | Naam Jap */}
+      {/* Bottom Navigation: Home | Naam Jap | Lifestyle */}
       <div className="absolute bottom-0 left-0 right-0 h-16 border-t border-divider bg-nav-bg flex z-40">
         <button
           type="button"
@@ -1046,21 +1359,56 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           </span>
         </button>
 
+        {appSettings.naamJapEnabled && (
+          <button
+            type="button"
+            onClick={() => handleSwitchMainTab('naam_jap')}
+            className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 h-full border-t-2 cursor-pointer transition-[color,opacity] active:opacity-75 tactile-focus ${
+              activeMainTab === 'naam_jap'
+                ? 'border-nav-active text-nav-active'
+                : 'border-transparent text-text-muted'
+            }`}
+          >
+            <RosaryIcon size={19} />
+            <span className="text-[11px] font-medium">
+              {STRINGS.home.navNaamJap}
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={() => handleSwitchMainTab('naam_jap')}
+          onClick={() => handleSwitchMainTab('lifestyle')}
           className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 h-full border-t-2 cursor-pointer transition-[color,opacity] active:opacity-75 tactile-focus ${
-            activeMainTab === 'naam_jap'
+            activeMainTab === 'lifestyle'
               ? 'border-nav-active text-nav-active'
               : 'border-transparent text-text-muted'
           }`}
         >
-          <RosaryIcon size={19} />
+          <Sprout size={19} />
           <span className="text-[11px] font-medium">
-            {STRINGS.home.navNaamJap}
+            {STRINGS.home.navLifestyle}
           </span>
         </button>
       </div>
+
+      {/* Monthly Calendar Drill-Down Sheet */}
+      <AnimatePresence>
+        {calendarInitial && (
+          <MonthlyCalendarSheet
+            initialYear={calendarInitial.year}
+            initialMonth={calendarInitial.month}
+            weekStart={appSettings.weekStart}
+            variant={activePractice}
+            entries={activeEntries}
+            currentTarget={activeTarget}
+            targetHistory={activeTargetHistory}
+            onClose={() => setCalendarInitial(null)}
+            onEditEntry={openEditEntry}
+            onLogForDate={(dateStr) => openLogSheet(dateStr)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Log Naam Jap Bottom Sheet */}
       <AnimatePresence>
@@ -1082,7 +1430,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                  {STRINGS.logging.sheetTitle}
+                  {activePractice === 'mantra'
+                    ? STRINGS.logging.mantraSheetTitle
+                    : STRINGS.logging.sheetTitle}
                 </h2>
                 <button
                   type="button"
@@ -1094,9 +1444,12 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 </button>
               </div>
 
-              {/* Method Selector: Maala | Counter | Time */}
+              {/* Method Selector: Maala | Counter | Time (or Maala | Counter in Mantra mode) */}
               <div className="flex p-1 rounded-2xl bg-surface-muted border border-border-subtle gap-1">
-                {(['maala', 'counter', 'time'] as LogMethod[]).map((method) => {
+                {(activePractice === 'mantra'
+                  ? (['maala', 'counter'] as LogMethod[])
+                  : (['maala', 'counter', 'time'] as LogMethod[])
+                ).map((method) => {
                   const isSelected = logMethod === method;
                   return (
                     <button
@@ -1109,7 +1462,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                           : 'text-text-muted hover:text-foreground'
                       }`}
                     >
-                      {STRINGS.logging.methods[method]}
+                      {methodLabels[method]}
                     </button>
                   );
                 })}
@@ -1124,9 +1477,11 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground hover:border-primary/50 tactile-row tactile-focus cursor-pointer text-left flex items-center justify-between"
                   >
                     <span>
-                      {STRINGS.logging.repeatLast(formatEntrySummary(lastEntry))}
+                      {STRINGS.logging.repeatLast(
+                        formatEntrySummary(lastEntry, activePractice)
+                      )}
                     </span>
-                    <span className="text-primary">{STRINGS.logging.methods[lastEntry.method]}</span>
+                    <span className="text-primary">{methodLabels[lastEntry.method]}</span>
                   </button>
                 )}
 
@@ -1153,7 +1508,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                             : 'bg-surface-recessed text-foreground border-border-subtle'
                         }`}
                       >
-                        {formatMethodValue(logMethod, chipVal)}
+                        {formatMethodValue(logMethod, chipVal, activePractice)}
                       </button>
                     );
                   })}
@@ -1202,13 +1557,15 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     STRINGS.onboarding3.conversionMaala(
                       formatNumber(logNumeric),
                       formatNumber(maalaToNaam(logNumeric)),
-                      logNumeric === 1
+                      logNumeric === 1,
+                      countUnitWord
                     )}
                   {logMethod === 'counter' &&
                     STRINGS.onboarding3.conversionNaam(
                       formatNumber(logNumeric),
                       formatNumber(naamToMaala(logNumeric)),
-                      naamToMaala(logNumeric) === 1
+                      naamToMaala(logNumeric) === 1,
+                      countUnitWord
                     )}
                   {logMethod === 'time' && formatDuration(logNumeric)}
                 </p>
@@ -1226,43 +1583,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       ? STRINGS.logging.returnToTimerLink
                       : STRINGS.logging.startTimerLink}
                   </button>
-                </div>
-              )}
-
-              {/* Optional Approximate Naam Count (Time entries only) */}
-              {logMethod === 'time' && (
-                <div className="p-3.5 rounded-2xl bg-surface-recessed border border-border-subtle flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <label
-                      htmlFor="approx-naam-input"
-                      className="text-xs font-medium text-text-muted"
-                    >
-                      {STRINGS.logging.approxLabel}
-                    </label>
-                    {lastApproxNaam !== null && (
-                      <button
-                        type="button"
-                        onClick={() => setLogApproxNaam(String(lastApproxNaam))}
-                        className="min-h-[44px] px-3 py-1.5 rounded-full bg-surface border border-border-subtle text-xs font-semibold text-primary tactile-secondary tactile-focus cursor-pointer"
-                      >
-                        {STRINGS.logging.useLastApprox(
-                          formatNumber(lastApproxNaam)
-                        )}
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    id="approx-naam-input"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={logApproxNaam}
-                    onChange={(e) =>
-                      setLogApproxNaam(e.target.value.replace(/[^0-9]/g, ''))
-                    }
-                    placeholder={STRINGS.logging.approxPlaceholder}
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-sm text-foreground placeholder:text-text-muted outline-none focus:border-primary"
-                  />
                 </div>
               )}
 
@@ -1295,16 +1615,26 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                   >
                     {STRINGS.logging.yesterday}
                   </button>
-                  <input
-                    type="date"
-                    value={logDate}
-                    max={todayStr}
+                  <button
+                    type="button"
                     aria-label={STRINGS.logging.pickDate}
-                    onChange={(e) => {
-                      if (e.target.value) setLogDate(e.target.value);
+                    onClick={() => {
+                      const [yearStr, monthStr] = logDate.split('-');
+                      const year = Number(yearStr) || new Date().getFullYear();
+                      const month = monthStr ? Number(monthStr) - 1 : new Date().getMonth();
+                      closeLogSheet();
+                      setCalendarInitial({ year, month });
                     }}
-                    className="min-h-[44px] px-2.5 py-1.5 rounded-full text-xs font-medium bg-surface-recessed text-foreground border border-border-subtle outline-none focus:border-primary"
-                  />
+                    className="min-h-[44px] px-3 py-1.5 rounded-full text-xs font-medium bg-surface-recessed text-foreground border border-border-subtle tactile-secondary tactile-focus cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Calendar size={13} className="text-text-muted shrink-0" />
+                    <span className="tabular-nums">
+                      {(() => {
+                        const [yyyy, mm, dd] = logDate.split('-');
+                        return yyyy && mm && dd ? `${dd}/${mm}/${yyyy}` : logDate;
+                      })()}
+                    </span>
+                  </button>
                 </div>
               </div>
 
@@ -1349,7 +1679,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     {STRINGS.logging.editTitle}
                   </h2>
                   <p className="text-xs font-normal text-text-muted mt-0.5">
-                    {STRINGS.logging.methods[editingEntry.method]} · {editingEntry.date}
+                    {methodLabels[editingEntry.method]} · {editingEntry.date}
                   </p>
                 </div>
                 <button
@@ -1396,29 +1726,6 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 </button>
               </div>
 
-              {editingEntry.method === 'time' && (
-                <div className="p-3.5 rounded-2xl bg-surface-recessed border border-border-subtle flex flex-col gap-2">
-                  <label
-                    htmlFor="edit-approx-naam-input"
-                    className="text-xs font-medium text-text-muted"
-                  >
-                    {STRINGS.logging.approxLabel}
-                  </label>
-                  <input
-                    id="edit-approx-naam-input"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={editEntryApprox}
-                    onChange={(e) =>
-                      setEditEntryApprox(e.target.value.replace(/[^0-9]/g, ''))
-                    }
-                    placeholder={STRINGS.logging.approxPlaceholder}
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-sm text-foreground placeholder:text-text-muted outline-none focus:border-primary"
-                  />
-                </div>
-              )}
-
               <div className="flex flex-col gap-2.5 pt-1">
                 <button
                   type="button"
@@ -1453,7 +1760,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setShowTargetSheet(false)}
-            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-xs flex flex-col justify-end"
+            className="absolute inset-0 z-[60] bg-black/50 backdrop-blur-xs flex flex-col justify-end"
           >
             <motion.div
               initial={{ y: '100%' }}
@@ -1465,7 +1772,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                  {STRINGS.home.targetSheet.title}
+                  {activePractice === 'mantra'
+                    ? STRINGS.logging.mantraTargetTitle
+                    : STRINGS.home.targetSheet.title}
                 </h2>
                 <button
                   type="button"
@@ -1478,7 +1787,10 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               </div>
 
               <div className="flex p-1 rounded-2xl bg-surface-muted border border-border-subtle gap-1">
-                {(['naam', 'maala', 'time'] as TargetUnit[]).map((u) => {
+                {(activePractice === 'mantra'
+                  ? (['maala', 'naam'] as TargetUnit[])
+                  : (['naam', 'maala', 'time'] as TargetUnit[])
+                ).map((u) => {
                   const isSelected = draftUnit === u;
                   return (
                     <button
@@ -1491,7 +1803,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                           : 'text-text-muted hover:text-foreground'
                       }`}
                     >
-                      {STRINGS.onboarding3.units[u]}
+                      {activePractice === 'mantra'
+                        ? STRINGS.logging.mantraTargetUnits[u]
+                        : STRINGS.onboarding3.units[u]}
                     </button>
                   );
                 })}

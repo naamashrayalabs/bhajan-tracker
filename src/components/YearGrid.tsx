@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   BhaktiEntry,
   HeatmapLevel,
+  PracticeKind,
   SadhanaTarget,
   TargetHistoryItem,
 } from '../types';
@@ -18,6 +19,8 @@ interface YearGridProps {
   entries: BhaktiEntry[];
   currentTarget: SadhanaTarget | null;
   targetHistory: TargetHistoryItem[];
+  variant?: PracticeKind;
+  onOpenCalendar?: (initialYear: number, initialMonth: number) => void;
 }
 
 const CELL_SIZE = 13;
@@ -31,6 +34,13 @@ const LEVEL_CLASS_MAP: Record<HeatmapLevel, string> = {
   3: 'bg-heatmap-3 border-heatmap-3-border',
 };
 
+const MANTRA_LEVEL_CLASS_MAP: Record<HeatmapLevel, string> = {
+  0: 'bg-mantra-heatmap-0 border-mantra-heatmap-0-border',
+  1: 'bg-mantra-heatmap-1 border-mantra-heatmap-1-border',
+  2: 'bg-mantra-heatmap-2 border-mantra-heatmap-2-border',
+  3: 'bg-mantra-heatmap-3 border-mantra-heatmap-3-border',
+};
+
 function formatDisplayDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-').map(Number);
   const localDate = new Date(y, (m || 1) - 1, d || 1);
@@ -42,17 +52,23 @@ function formatDisplayDate(dateStr: string): string {
   });
 }
 
-function formatTooltipStats(cell: HeatmapDayCell): string {
+function formatTooltipStats(
+  cell: HeatmapDayCell,
+  variant: PracticeKind = 'naam'
+): string {
   if (cell.isFuture) return STRINGS.yearHeatmap.upcomingLabel;
   if (cell.isPreEntry) return STRINGS.yearHeatmap.preEntryLabel;
   if (!cell.progress) return '';
 
   const p = cell.progress;
-  const approxPrefix = p.hasApproxNaam ? '~' : '';
+  const countUnit =
+    variant === 'mantra'
+      ? STRINGS.home.unitNames.mantra
+      : STRINGS.home.unitNames.naam;
 
   if (!cell.target) {
     if (p.completedNaam > 0) {
-      return `${approxPrefix}${formatNumber(p.completedNaam)} ${STRINGS.home.unitNames.naam} · ${STRINGS.yearHeatmap.noTargetSet}`;
+      return `${formatNumber(p.completedNaam)} ${countUnit} · ${STRINGS.yearHeatmap.noTargetSet}`;
     }
     if (p.completedMinutes > 0) {
       return `${formatDuration(p.completedMinutes)} · ${STRINGS.yearHeatmap.noTargetSet}`;
@@ -69,17 +85,25 @@ function formatTooltipStats(cell: HeatmapDayCell): string {
       cell.target.value === 1
         ? STRINGS.home.unitNames.maalaSingular
         : STRINGS.home.unitNames.maalaPlural;
-    return `${approxPrefix}${formatNumber(p.completedMaalas)} / ${formatNumber(cell.target.value)} ${unitWord} (${p.rawPercent}%)`;
+    return `${formatNumber(p.completedMaalas)} / ${formatNumber(cell.target.value)} ${unitWord} (${p.rawPercent}%)`;
   }
 
-  return `${approxPrefix}${formatNumber(p.completedNaam)} / ${formatNumber(cell.target.value)} ${STRINGS.home.unitNames.naam} (${p.rawPercent}%)`;
+  return `${formatNumber(p.completedNaam)} / ${formatNumber(cell.target.value)} ${countUnit} (${p.rawPercent}%)`;
 }
 
 export function YearlyGrid({
   entries,
   currentTarget,
   targetHistory,
+  variant = 'naam',
+  onOpenCalendar,
 }: YearGridProps) {
+  const activeLevelMap =
+    variant === 'mantra' ? MANTRA_LEVEL_CLASS_MAP : LEVEL_CLASS_MAP;
+  const faintClass =
+    variant === 'mantra'
+      ? 'bg-mantra-heatmap-faint border-mantra-heatmap-faint-border'
+      : 'bg-heatmap-faint border-heatmap-faint-border';
   const todayYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(todayYear);
   const [hoveredCell, setHoveredCell] = useState<{
@@ -217,7 +241,7 @@ export function YearlyGrid({
             )}
           </div>
           <p className="text-[11px] opacity-90 mt-0.5">
-            {formatTooltipStats(activeTooltipCell)}
+            {formatTooltipStats(activeTooltipCell, variant)}
           </p>
         </div>
       )}
@@ -278,8 +302,8 @@ export function YearlyGrid({
 
                     const colorClass =
                       cell.status === 'faint' || cell.level === null
-                        ? 'bg-heatmap-faint border-heatmap-faint-border'
-                        : LEVEL_CLASS_MAP[cell.level];
+                        ? faintClass
+                        : activeLevelMap[cell.level];
 
                     const todayRing = cell.isToday
                       ? 'ring-1 ring-primary ring-offset-1 ring-offset-card'
@@ -328,18 +352,36 @@ export function YearlyGrid({
         </div>
       </div>
 
-      {/* Four-Level Legend */}
-      <div className="mt-3 pt-2.5 border-t border-border-subtle flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        {([0, 1, 2, 3] as HeatmapLevel[]).map((lvl) => (
-          <div key={lvl} className="flex items-center gap-1.5">
-            <span
-              className={`w-3 h-3 rounded-[3px] border inline-block shrink-0 ${LEVEL_CLASS_MAP[lvl]}`}
-            />
-            <span className="text-[10px] font-medium text-text-muted">
-              {STRINGS.yearHeatmap.levels[lvl]}
-            </span>
-          </div>
-        ))}
+      {/* Four-Level Legend + Calendar Drill-Down Trigger */}
+      <div className="mt-3 pt-2.5 border-t border-border-subtle flex items-end justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-1">
+          {([0, 1, 2, 3] as HeatmapLevel[]).map((lvl) => (
+            <div key={lvl} className="flex items-center gap-1.5">
+              <span
+                className={`w-3 h-3 rounded-[3px] border inline-block shrink-0 ${activeLevelMap[lvl]}`}
+              />
+              <span className="text-[10px] font-medium text-text-muted">
+                {STRINGS.yearHeatmap.levels[lvl]}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {onOpenCalendar && (
+          <button
+            type="button"
+            onClick={() =>
+              onOpenCalendar(
+                selectedYear,
+                selectedYear === todayYear ? new Date().getMonth() : 0
+              )
+            }
+            aria-label={STRINGS.yearHeatmap.openCalendarAria}
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center shrink-0 tactile-stepper tactile-focus cursor-pointer"
+          >
+            <Calendar size={18} />
+          </button>
+        )}
       </div>
     </div>
   );

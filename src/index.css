@@ -58,8 +58,24 @@
   --color-heatmap-3: var(--heatmap-3);
   --color-heatmap-3-border: var(--heatmap-3-border);
 
+  --color-mantra-heatmap-faint: var(--mantra-heatmap-faint);
+  --color-mantra-heatmap-faint-border: var(--mantra-heatmap-faint-border);
+  --color-mantra-heatmap-0: var(--mantra-heatmap-0);
+  --color-mantra-heatmap-0-border: var(--mantra-heatmap-0-border);
+  --color-mantra-heatmap-1: var(--mantra-heatmap-1);
+  --color-mantra-heatmap-1-border: var(--mantra-heatmap-1-border);
+  --color-mantra-heatmap-2: var(--mantra-heatmap-2);
+  --color-mantra-heatmap-2-border: var(--mantra-heatmap-2-border);
+  --color-mantra-heatmap-3: var(--mantra-heatmap-3);
+  --color-mantra-heatmap-3-border: var(--mantra-heatmap-3-border);
+
   --color-typing-mismatch: var(--typing-mismatch);
   --color-typing-mismatch-bg: var(--typing-mismatch-bg);
+
+  --color-brahma-lotus-disc: var(--brahma-lotus-disc);
+  --color-brahma-pill-bg: var(--brahma-pill-bg);
+  --color-brahma-ink: var(--brahma-ink);
+  --color-brahma-robe: var(--brahma-robe);
 }
 
 @layer base {
@@ -106,6 +122,8 @@
     --tap-circle-border: rgba(30, 27, 58, 0.20);
     --tap-circle-press: #FDF1E7;
     --tap-ring-flash: rgba(247, 182, 194, 0.45);
+    --bead-sumeru: var(--saffron);
+    --bead-sumeru-stroke: #C87614;
 
     --heatmap-faint: rgba(30, 27, 58, 0.04);
     --heatmap-faint-border: rgba(30, 27, 58, 0.08);
@@ -118,8 +136,24 @@
     --heatmap-3: #1E1B3A;
     --heatmap-3-border: #141229;
 
+    --mantra-heatmap-faint: rgba(168, 78, 104, 0.05);
+    --mantra-heatmap-faint-border: rgba(168, 78, 104, 0.10);
+    --mantra-heatmap-0: #FFF5ED;
+    --mantra-heatmap-0-border: rgba(168, 78, 104, 0.22);
+    --mantra-heatmap-1: #F2CCD6;
+    --mantra-heatmap-1-border: #DCA6B4;
+    --mantra-heatmap-2: #C7728A;
+    --mantra-heatmap-2-border: #A84E68;
+    --mantra-heatmap-3: #6E2841;
+    --mantra-heatmap-3-border: #521B2F;
+
     --typing-mismatch: #8C4A60;
     --typing-mismatch-bg: rgba(247, 182, 194, 0.24);
+
+    --brahma-lotus-disc: rgba(243, 156, 52, 0.24);
+    --brahma-pill-bg: rgba(247, 182, 194, 0.34);
+    --brahma-ink: #1E1B3A;
+    --brahma-robe: #FFFDF9;
   }
 
   .dark {
@@ -165,6 +199,8 @@
     --tap-circle-border: rgba(247, 182, 194, 0.28);
     --tap-circle-press: #322D5E;
     --tap-ring-flash: rgba(247, 182, 194, 0.22);
+    --bead-sumeru: var(--saffron);
+    --bead-sumeru-stroke: #D9841E;
 
     --heatmap-faint: rgba(255, 245, 237, 0.04);
     --heatmap-faint-border: rgba(255, 245, 237, 0.08);
@@ -177,8 +213,29 @@
     --heatmap-3: #FFF5ED;
     --heatmap-3-border: #FFFFFF;
 
+    --mantra-heatmap-faint: rgba(247, 182, 194, 0.05);
+    --mantra-heatmap-faint-border: rgba(247, 182, 194, 0.10);
+    --mantra-heatmap-0: #1E1B3A;
+    --mantra-heatmap-0-border: rgba(247, 182, 194, 0.24);
+    --mantra-heatmap-1: #7B4A5E;
+    --mantra-heatmap-1-border: #976177;
+    --mantra-heatmap-2: #E893A6;
+    --mantra-heatmap-2-border: #F5B2C0;
+    --mantra-heatmap-3: #FCE0E5;
+    --mantra-heatmap-3-border: #FFF5ED;
+
     --typing-mismatch: #F7B6C2;
     --typing-mismatch-bg: rgba(247, 182, 194, 0.16);
+
+    --brahma-lotus-disc: #F4BA86;
+    --brahma-pill-bg: #3D356B;
+    --brahma-ink: #1E1B3A;
+    --brahma-robe: #FFF5ED;
+
+    --color-brahma-lotus-disc: var(--brahma-lotus-disc);
+    --color-brahma-pill-bg: var(--brahma-pill-bg);
+    --color-brahma-ink: var(--brahma-ink);
+    --color-brahma-robe: var(--brahma-robe);
 
     --color-primary: var(--primary);
     --color-secondary: var(--secondary);

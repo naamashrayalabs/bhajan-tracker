@@ -5,14 +5,13 @@ import {
   ChevronRight,
   ChevronDown,
   Flame,
-  Trophy,
-  CheckCircle2,
-  Circle,
   Check,
+  Star,
 } from 'lucide-react';
 import {
   BhaktiEntry,
   InsightsCategory,
+  PracticeKind,
   SadhanaTarget,
   TargetHistoryItem,
   TargetUnit,
@@ -26,19 +25,125 @@ import {
   InsightsRange,
   isAllCategoriesSelected,
   longestRun,
-  milestoneState,
   NON_TIME_CATEGORIES,
   periodTotals,
   PeriodTotalValue,
   toggleInsightsCategory,
 } from '../sadhana';
+import { NaamSadhanaMilestones } from './NaamSadhanaMilestones';
 import { STRINGS } from '../strings';
 
 interface InsightsScreenProps {
   entries: BhaktiEntry[];
   target: SadhanaTarget | null;
   targetHistory: TargetHistoryItem[];
+  initialPractice?: PracticeKind;
+  naamEnabled?: boolean;
+  mantraEnabled?: boolean;
+  mantraEntries?: BhaktiEntry[];
+  mantraTarget?: SadhanaTarget | null;
+  mantraTargetHistory?: TargetHistoryItem[];
   onBack: () => void;
+}
+
+function ShowingUpCornerWatermark() {
+  return (
+    <svg
+      viewBox="0 0 160 190"
+      fill="none"
+      aria-hidden="true"
+      className="pointer-events-none select-none absolute inset-0 w-full h-full"
+      preserveAspectRatio="xMaxYMid slice"
+    >
+      {/* Top-right delicate foliage stem */}
+      <path
+        d="M162 24C144 32 130 46 122 64"
+        stroke="var(--secondary)"
+        strokeOpacity="0.32"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M138 40C132 34 124 33 120 38C124 44 132 45 138 40Z"
+        stroke="var(--secondary)"
+        strokeOpacity="0.28"
+        strokeWidth="1"
+      />
+      <path
+        d="M148 52C152 44 150 36 144 33C140 39 142 47 148 52Z"
+        stroke="var(--secondary)"
+        strokeOpacity="0.28"
+        strokeWidth="1"
+      />
+      <path
+        d="M128 54C122 50 115 51 112 56C117 61 124 60 128 54Z"
+        stroke="var(--secondary)"
+        strokeOpacity="0.26"
+        strokeWidth="1"
+      />
+
+      {/* Bottom-right lotus line-art */}
+      <path
+        d="M136 186C136 168 144 154 154 146C160 156 158 172 136 186Z"
+        stroke="var(--secondary)"
+        strokeOpacity="0.28"
+        strokeWidth="1.1"
+      />
+      <path
+        d="M136 186C124 176 116 162 118 148C128 154 134 168 136 186Z"
+        stroke="var(--secondary)"
+        strokeOpacity="0.26"
+        strokeWidth="1.1"
+      />
+      <path
+        d="M136 186C116 184 102 176 98 164C110 162 124 170 136 186Z"
+        stroke="var(--secondary)"
+        strokeOpacity="0.22"
+        strokeWidth="1.1"
+      />
+    </svg>
+  );
+}
+
+function TrophyWreathIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Subtle flanking laurel arcs */}
+      <path d="M5.5 15C4 12.8 4 9.6 5.5 7.5" strokeOpacity="0.7" />
+      <path d="M18.5 15C20 12.8 20 9.6 18.5 7.5" strokeOpacity="0.7" />
+      {/* Trophy cup */}
+      <path d="M8.5 6.5H15.5V10.5C15.5 12.4 13.9 14 12 14C10.1 14 8.5 12.4 8.5 10.5V6.5Z" fill="currentColor" fillOpacity="0.16" />
+      <path d="M8.5 8H7C6.2 8 6 8.7 6.3 9.4C6.6 10.2 7.5 10.8 8.5 10.8" />
+      <path d="M15.5 8H17C17.8 8 18 8.7 18 9.4C17.7 10.2 16.8 10.8 15.8 10.8" />
+      <path d="M12 14V17M9.5 17.5H14.5" />
+    </svg>
+  );
+}
+
+function SparkleAccentIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="text-saffron shrink-0"
+      aria-hidden="true"
+    >
+      <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+    </svg>
+  );
 }
 
 const CHART_BAR_AREA_HEIGHT = 152;
@@ -81,19 +186,26 @@ function formatPeriodTitle(range: InsightsRange, anchorDate: Date): string {
   return `${monDay} ${monMonth} to ${sunDay} ${sunMonth}`;
 }
 
-function formatTotalValue(total: PeriodTotalValue, unit: TargetUnit): string {
+function formatTotalValue(
+  total: PeriodTotalValue,
+  unit: TargetUnit,
+  practice: PracticeKind = 'naam'
+): string {
   if (unit === 'time') {
     return formatDuration(total.value);
   }
-  const prefix = total.hasApproxNaam ? '~' : '';
   if (unit === 'maala') {
     const word =
       total.value === 1
         ? STRINGS.home.unitNames.maalaSingular
         : STRINGS.home.unitNames.maalaPlural;
-    return `${prefix}${formatNumber(total.value)} ${word}`;
+    return `${formatNumber(total.value)} ${word}`;
   }
-  return `${prefix}${formatNumber(total.value)} ${STRINGS.home.unitNames.naam}`;
+  const countUnit =
+    practice === 'mantra'
+      ? STRINGS.home.unitNames.mantra
+      : STRINGS.home.unitNames.naam;
+  return `${formatNumber(total.value)} ${countUnit}`;
 }
 
 const FILTER_OPTIONS: ReadonlyArray<{
@@ -240,9 +352,22 @@ export function InsightsScreen({
   entries,
   target,
   targetHistory,
+  initialPractice = 'naam',
+  naamEnabled = true,
+  mantraEnabled = false,
+  mantraEntries = [],
+  mantraTarget = null,
+  mantraTargetHistory = [],
   onBack,
 }: InsightsScreenProps) {
   const instanceId = useId();
+  const [insightsPractice, setInsightsPractice] = useState<PracticeKind>(() =>
+    !naamEnabled && mantraEnabled
+      ? 'mantra'
+      : mantraEnabled && initialPractice === 'mantra'
+        ? 'mantra'
+        : 'naam'
+  );
   const [range, setRange] = useState<InsightsRange>('month');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [progressCategories, setProgressCategories] = useState<
@@ -253,15 +378,46 @@ export function InsightsScreen({
   );
   const monthScrollRef = useRef<HTMLDivElement>(null);
 
-  const showedUpCount = daysShowedUp(entries).length;
-  const bestRun = longestRun(entries);
-  const totals = useMemo(
-    () => periodTotals(entries, target, new Date(), totalsCategories),
-    [entries, target, totalsCategories]
+  const showPracticeSlider = naamEnabled && mantraEnabled;
+  const effectivePractice: PracticeKind =
+    !naamEnabled && mantraEnabled
+      ? 'mantra'
+      : mantraEnabled && naamEnabled
+        ? insightsPractice
+        : 'naam';
+  const activeEntries =
+    effectivePractice === 'mantra' ? mantraEntries : entries;
+  const activeTarget = effectivePractice === 'mantra' ? mantraTarget : target;
+  const activeTargetHistory =
+    effectivePractice === 'mantra' ? mantraTargetHistory : targetHistory;
+  const activeProgressCategories = useMemo(
+    () =>
+      effectivePractice === 'mantra'
+        ? (['maala', 'counter'] as InsightsCategory[])
+        : progressCategories,
+    [effectivePractice, progressCategories]
   );
-  const milestones = useMemo(
-    () => milestoneState(showedUpCount),
-    [showedUpCount]
+  const activeTotalsCategories = useMemo(
+    () =>
+      effectivePractice === 'mantra'
+        ? (['maala', 'counter'] as InsightsCategory[])
+        : totalsCategories,
+    [effectivePractice, totalsCategories]
+  );
+
+  const showedUpCount = daysShowedUp(activeEntries).length;
+  const naamDaysCount = daysShowedUp(entries).length;
+  const mantraDaysCount = daysShowedUp(mantraEntries).length;
+  const bestRun = longestRun(activeEntries);
+  const totals = useMemo(
+    () =>
+      periodTotals(
+        activeEntries,
+        activeTarget,
+        new Date(),
+        activeTotalsCategories
+      ),
+    [activeEntries, activeTarget, activeTotalsCategories]
   );
 
   const today = new Date();
@@ -313,20 +469,30 @@ export function InsightsScreen({
   const chartData = useMemo(
     () =>
       barData(
-        entries,
-        target,
+        activeEntries,
+        activeTarget,
         range,
         anchorDate,
-        targetHistory,
+        activeTargetHistory,
         new Date(),
-        progressCategories
+        activeProgressCategories
       ),
-    [entries, target, range, anchorDate, targetHistory, progressCategories]
+    [
+      activeEntries,
+      activeTarget,
+      range,
+      anchorDate,
+      activeTargetHistory,
+      activeProgressCategories,
+    ]
   );
 
   const periodTitle = formatPeriodTitle(range, anchorDate);
   const periodKey = `${range}-${periodTitle}`;
-  const unitSubtitle = STRINGS.insights.progressUnitSubtitles[chartData.unit];
+  const unitSubtitle =
+    effectivePractice === 'mantra' && chartData.unit === 'naam'
+      ? 'Mantras'
+      : STRINGS.insights.progressUnitSubtitles[chartData.unit];
 
   // Scroll month bar chart gently to show today's area when viewing current month
   useEffect(() => {
@@ -376,7 +542,55 @@ export function InsightsScreen({
 
       {/* Scrollable Body (scrollbars hidden, clear of bottom nav) */}
       <div className="flex-1 overflow-y-auto px-4 @[340px]:px-6 pt-6 pb-20 space-y-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        {entries.length === 0 ? (
+        {/* Independent Naam / Mantra Practice Slider inside Insights (only when both enabled) */}
+        {showPracticeSlider && (
+          <div
+            role="tablist"
+            aria-label={STRINGS.home.practiceSlider.ariaLabel}
+            className="flex p-1 rounded-full bg-surface-muted border border-border-subtle gap-1"
+          >
+            {(['naam', 'mantra'] as PracticeKind[]).map((kind) => {
+              const selected = effectivePractice === kind;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setInsightsPractice(kind)}
+                  className={`relative flex-1 min-h-[40px] py-1.5 rounded-full text-xs font-semibold cursor-pointer tactile-focus transition-colors ${
+                    selected
+                      ? kind === 'mantra'
+                        ? 'text-background'
+                        : 'text-action-fg'
+                      : 'text-text-muted hover:text-foreground'
+                  }`}
+                >
+                  {selected && (
+                    <motion.span
+                      layoutId={`${instanceId}-insights-practice-pill`}
+                      transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                      className={`absolute inset-0 rounded-full ${
+                        kind === 'mantra' ? 'bg-mantra-heatmap-2' : 'bg-action-bg'
+                      }`}
+                    />
+                  )}
+                  <span className="relative z-10">
+                    {STRINGS.home.practiceSlider[kind]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {!naamEnabled && !mantraEnabled ? (
+          <div className="min-h-[60%] flex items-center justify-center text-center px-4">
+            <p className="text-sm text-text-muted">
+              {STRINGS.home.allHiddenCard.description}
+            </p>
+          </div>
+        ) : activeEntries.length === 0 ? (
           <div className="min-h-[60%] flex items-center justify-center text-center px-4">
             <p className="text-sm text-text-muted">
               {STRINGS.insights.emptyMessage}
@@ -384,72 +598,136 @@ export function InsightsScreen({
           </div>
         ) : (
           <>
-            {/* Section 1: Showing Up */}
+            {/* Section 1: Sadhana Consistency • Showing Up */}
             <section aria-labelledby="insights-showing-up-heading">
-              <h2
-                id="insights-showing-up-heading"
-                className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-3"
-              >
-                {STRINGS.insights.showingUpHeading}
-              </h2>
+              <div className="flex flex-col items-center text-center mb-3.5">
+                <div className="inline-flex items-center gap-1.5">
+                  <SparkleAccentIcon />
+                  <h2
+                    id="insights-showing-up-heading"
+                    className="text-[11px] @[340px]:text-xs font-semibold uppercase tracking-wider text-text-muted"
+                  >
+                    {STRINGS.insights.showingUpHeading}
+                  </h2>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 w-16 h-px rounded-full bg-secondary/60"
+                />
+              </div>
 
-              <div className="grid grid-cols-2 gap-3 @[340px]:gap-4">
-                {/* Days Showed Up */}
-                <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-3.5 @[340px]:p-5 relative overflow-hidden">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-primary/5 blur-xl"
-                  />
-                  <div className="relative z-10 flex flex-col gap-3">
-                    <div className="w-9 h-9 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                      <Flame size={18} />
+              <div className="grid grid-cols-2 gap-2.5 @[340px]:gap-3.5">
+                {/* Card 1: Days Showed Up */}
+                <div className="rounded-3xl border border-secondary/35 bg-surface shadow-card p-3 @[340px]:p-3.5 relative overflow-hidden flex flex-col gap-2.5 min-w-0">
+                  <ShowingUpCornerWatermark />
+
+                  {/* Header Badge Row */}
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-1 min-w-0">
+                    <div className="w-8 h-8 @[360px]:w-9 @[360px]:h-9 rounded-full bg-secondary/20 ring-2 ring-secondary/45 ring-offset-2 ring-offset-surface flex items-center justify-center shrink-0">
+                      <Flame
+                        size={16}
+                        className="text-accent-text"
+                        fill="var(--secondary)"
+                      />
                     </div>
-                    <div>
-                      <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-semibold text-2xl @[340px]:text-3xl tracking-tight text-foreground">
-                          {formatNumber(showedUpCount)}
-                        </span>
-                        <span className="text-sm text-text-muted">
-                          {showedUpCount === 1
-                            ? STRINGS.insights.daySingular
-                            : STRINGS.insights.dayPlural}
-                        </span>
-                      </div>
-                      <p className="text-xs font-medium text-text-muted mt-1">
-                        {STRINGS.insights.daysShowedUpLabel}
-                      </p>
+                    <span className="px-1.5 @[360px]:px-2 py-0.5 rounded-full bg-brahma-pill-bg text-accent-text text-[8px] @[360px]:text-[9.5px] font-semibold whitespace-nowrap shrink-0">
+                      {STRINGS.insights.currentStreakTag}
+                    </span>
+                  </div>
+
+                  {/* Data & Label */}
+                  <div className="relative z-10 flex flex-col gap-0.5 min-w-0">
+                    <div className="flex items-baseline gap-1 flex-wrap">
+                      <span className="font-extrabold text-2xl @[340px]:text-3xl tracking-tight text-foreground tabular-nums leading-none">
+                        {formatNumber(showedUpCount)}
+                      </span>
+                      <span className="text-xs @[340px]:text-sm font-medium text-foreground/85">
+                        {showedUpCount === 1
+                          ? STRINGS.insights.daySingular
+                          : STRINGS.insights.dayPlural}
+                      </span>
+                    </div>
+                    <p className="text-[11px] @[340px]:text-[13px] font-bold text-foreground leading-tight mt-1">
+                      {STRINGS.insights.daysShowedUpLabel}
+                    </p>
+                    <p className="text-[10px] @[340px]:text-[11px] text-text-muted leading-snug">
+                      {STRINGS.insights.daysShowedUpSubtitle}
+                    </p>
+                  </div>
+
+                  {/* Footer Accent: Status Pill + 7-Dot Sequence */}
+                  <div className="relative z-10 mt-auto flex flex-col gap-2 pt-0.5">
+                    <span className="inline-flex items-center gap-1 px-1.5 @[340px]:px-2 py-0.5 rounded-full bg-brahma-pill-bg text-foreground text-[8.5px] @[340px]:text-[10px] font-semibold self-start whitespace-nowrap">
+                      <Check size={9} className="text-accent-text shrink-0" strokeWidth={2.75} />
+                      <span>{STRINGS.insights.activeStreakPill}</span>
+                    </span>
+
+                    <div
+                      aria-hidden="true"
+                      className="flex items-center justify-between gap-1 px-0.5"
+                    >
+                      {Array.from({ length: 7 }, (_, idx) => {
+                        const isActiveDot = idx < Math.min(7, showedUpCount);
+                        return (
+                          <span
+                            key={idx}
+                            className={`w-1.5 h-1.5 @[340px]:w-2 @[340px]:h-2 rounded-full transition-colors ${
+                              isActiveDot ? 'bg-secondary' : 'bg-progress-track'
+                            }`}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
 
-                {/* Longest Run (Personal Best) */}
-                <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card p-3.5 @[340px]:p-5 relative overflow-hidden">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 rounded-full bg-secondary/5 blur-xl"
-                  />
-                  <div className="relative z-10 flex flex-col gap-3">
-                    <div className="w-9 h-9 rounded-2xl bg-secondary/25 text-foreground flex items-center justify-center">
-                      <Trophy size={18} />
+                {/* Card 2: Longest Run */}
+                <div className="rounded-3xl border border-secondary/35 bg-surface shadow-card p-3 @[340px]:p-3.5 relative overflow-hidden flex flex-col gap-2.5 min-w-0">
+                  <ShowingUpCornerWatermark />
+
+                  {/* Header Badge Row */}
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-1 min-w-0">
+                    <div className="w-8 h-8 @[360px]:w-9 @[360px]:h-9 rounded-full bg-saffron/15 ring-2 ring-saffron/45 ring-offset-2 ring-offset-surface flex items-center justify-center shrink-0">
+                      <TrophyWreathIcon className="text-saffron" />
                     </div>
-                    <div>
-                      <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-semibold text-2xl @[340px]:text-3xl tracking-tight text-foreground">
-                          {formatNumber(bestRun)}
-                        </span>
-                        <span className="text-sm text-text-muted">
-                          {bestRun === 1
-                            ? STRINGS.insights.daySingular
-                            : STRINGS.insights.dayPlural}
-                        </span>
-                      </div>
-                      <p className="text-xs font-medium text-text-muted mt-1">
-                        {STRINGS.insights.longestRunLabel}
-                      </p>
-                      <p className="text-[11px] text-text-muted/80 mt-0.5">
-                        {STRINGS.insights.personalBestHint}
-                      </p>
+                    <span className="px-1.5 @[360px]:px-2 py-0.5 rounded-full bg-saffron/15 text-foreground/85 text-[8px] @[360px]:text-[9.5px] font-semibold whitespace-nowrap shrink-0">
+                      {STRINGS.insights.allTimeBestTag}
+                    </span>
+                  </div>
+
+                  {/* Data & Label */}
+                  <div className="relative z-10 flex flex-col gap-0.5 min-w-0">
+                    <div className="flex items-baseline gap-1 flex-wrap">
+                      <span className="font-extrabold text-2xl @[340px]:text-3xl tracking-tight text-foreground tabular-nums leading-none">
+                        {formatNumber(bestRun)}
+                      </span>
+                      <span className="text-xs @[340px]:text-sm font-medium text-foreground/85">
+                        {bestRun === 1
+                          ? STRINGS.insights.daySingular
+                          : STRINGS.insights.dayPlural}
+                      </span>
                     </div>
+                    <p className="text-[11px] @[340px]:text-[13px] font-bold text-foreground leading-tight mt-1">
+                      {STRINGS.insights.longestRunLabel}
+                    </p>
+                    <p className="text-[10px] @[340px]:text-[11px] text-text-muted leading-snug">
+                      {STRINGS.insights.longestRunSubtitle}
+                    </p>
+                  </div>
+
+                  {/* Footer Accent: Milestone Met Pill + Sub-label */}
+                  <div className="relative z-10 mt-auto flex flex-col gap-1.5 pt-0.5">
+                    <span className="inline-flex items-center gap-1 px-1.5 @[340px]:px-2 py-0.5 rounded-full bg-saffron/15 text-foreground text-[8.5px] @[340px]:text-[10px] font-semibold self-start whitespace-nowrap">
+                      <Star
+                        size={9}
+                        className="text-saffron shrink-0"
+                        fill="currentColor"
+                      />
+                      <span>{STRINGS.insights.milestoneMetPill}</span>
+                    </span>
+                    <span className="text-[9.5px] @[340px]:text-[11px] text-text-muted leading-snug">
+                      {STRINGS.insights.bestStreakRecordedLabel}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -586,7 +864,7 @@ export function InsightsScreen({
 
                         const valueText =
                           bar.value > 0
-                            ? `${bar.hasApproxNaam ? '~' : ''}${formatNumber(bar.value)}`
+                            ? formatNumber(bar.value)
                             : STRINGS.insights.zeroDash;
 
                         return (
@@ -627,7 +905,11 @@ export function InsightsScreen({
                                     height: `${barHeight}px`,
                                     transformOrigin: 'bottom',
                                   }}
-                                  className={`rounded-t-sm bg-primary ${
+                                  className={`rounded-t-sm ${
+                                    effectivePractice === 'mantra'
+                                      ? 'bg-mantra-heatmap-2'
+                                      : 'bg-primary'
+                                  } ${
                                     range === 'week'
                                       ? 'w-5'
                                       : range === 'month'
@@ -711,89 +993,19 @@ export function InsightsScreen({
                       {row.label}
                     </span>
                     <span className="font-semibold text-base tracking-tight text-foreground tabular-nums">
-                      {formatTotalValue(row.val, totals.unit)}
+                      {formatTotalValue(row.val, totals.unit, effectivePractice)}
                     </span>
                   </div>
                 ))}
               </div>
             </section>
 
-            {/* Section 4: Milestones */}
-            <section aria-labelledby="insights-milestones-heading">
-              <h2
-                id="insights-milestones-heading"
-                className="text-xs font-semibold uppercase tracking-wide text-text-muted"
-              >
-                {STRINGS.insights.milestonesHeading}
-              </h2>
-              <p className="text-sm text-text-muted mt-1 mb-4">
-                {STRINGS.insights.milestonesSubtitle}
-              </p>
-
-              <div className="grid grid-cols-3 gap-2 @[340px]:gap-3">
-                {milestones.map((m) => {
-                  const dayLabel = STRINGS.insights.milestoneDay(
-                    formatNumber(m.days),
-                    m.days === 1
-                  );
-
-                  if (m.status === 'reached') {
-                    return (
-                      <div
-                        key={m.days}
-                        className="rounded-2xl border border-primary/30 bg-primary/10 p-2.5 @[340px]:p-3.5 min-h-[92px] @[340px]:min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
-                      >
-                        <CheckCircle2 size={20} className="text-primary shrink-0" />
-                        <span className="font-semibold text-[11px] @[340px]:text-xs tracking-tight text-foreground">
-                          {dayLabel}
-                        </span>
-                      </div>
-                    );
-                  }
-
-                  if (m.status === 'next') {
-                    return (
-                      <div
-                        key={m.days}
-                        className="rounded-2xl border border-primary bg-surface shadow-card p-2.5 @[340px]:p-3.5 min-h-[92px] @[340px]:min-h-[104px] flex flex-col items-center justify-center text-center gap-1 relative overflow-hidden"
-                      >
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-primary/5"
-                        />
-                        <Flame
-                          size={20}
-                          className="text-primary shrink-0 relative z-10"
-                        />
-                        <span className="font-semibold text-[11px] @[340px]:text-xs tracking-tight text-foreground relative z-10">
-                          {dayLabel}
-                        </span>
-                        <span className="text-[10px] @[340px]:text-[11px] font-medium text-accent-text relative z-10">
-                          {STRINGS.insights.milestoneToGo(
-                            formatNumber(m.remainingDays)
-                          )}
-                        </span>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div
-                      key={m.days}
-                      className="rounded-2xl border border-border-subtle bg-surface p-2.5 @[340px]:p-3.5 min-h-[92px] @[340px]:min-h-[104px] flex flex-col items-center justify-center text-center gap-1.5"
-                    >
-                      <Circle
-                        size={20}
-                        className="text-text-muted/60 shrink-0"
-                      />
-                      <span className="font-semibold text-[11px] @[340px]:text-xs tracking-tight text-text-muted">
-                        {dayLabel}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+            {/* Section 4: Naam Sadhana Milestones */}
+            <NaamSadhanaMilestones
+              naamDays={naamDaysCount}
+              mantraDays={mantraDaysCount}
+              activePractice={effectivePractice}
+            />
           </>
         )}
       </div>

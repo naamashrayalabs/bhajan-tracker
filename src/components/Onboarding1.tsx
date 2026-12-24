@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Search, CheckCircle, Sparkles, HelpCircle } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Theme } from '../types';
+import { BrandTitle } from './BrandTitle';
 
 interface Onboarding1Props {
   theme: Theme;
@@ -9,13 +10,17 @@ interface Onboarding1Props {
   language: 'en' | 'hi';
 }
 
-const GURUS = [
+export const GURUS = [
   { id: 'premanand', name: 'Premanand Ji Maharaj', location: 'Radha Keli Kunj, Vrindavan', image: '/gurus/premanand-ji-maharaj.webp' },
   { id: 'vinod-bihari', name: 'Vinod Bihari Das Ji Maharaj', location: 'Priya Kunj Ashram, Barsana', image: '/gurus/vinod-bihari-das-ji-maharaj.jpg' },
   { id: 'rajendra-das', name: 'Rajendra Das Ji Maharaj', location: 'Malook Peeth, Vrindavan', image: '/gurus/rajendra-das-ji-maharaj.jpg' },
   { id: 'pran-krishna', name: 'Pran Krishna Das Ji Maharaj', location: 'Radha Kund, Goverdhan', image: '/gurus/pran-krishna-das-ji-maharaj.webp' },
   { id: 'sharananand', name: 'Sharananand Ji Maharaj', location: 'Raman Reti, Gokul', image: '/gurus/sharnanand-ji-maharaj.webp' },
   { id: 'radha-bihari', name: 'Radha Bihari Das Ji Maharaj', location: 'Tatiya Sthan, Vrindavan', image: '/gurus/radha-bihari-das-ji-maharaj.jpg' },
+  { id: 'indresh-upadhyay', name: 'Indresh Upadhyay Ji', location: 'Shri Bhagwat Kripa Nikunj, Vrindavan', image: '/gurus/indresh-upadhyay-ji.jpg' },
+  { id: 'pundrik-goswami', name: 'Pundrik Goswami Ji', location: 'Radha Raman Temple, Vrindavan', image: '/gurus/pundrik-goswami-ji.jpg' },
+  { id: 'gaurdas-maharaj', name: 'Gaurdas Maharaj Ji', location: 'Shri Gaur Kripa Dham, Vrindavan', image: '/gurus/gaurdas-maharaj-ji.jpg' },
+  { id: 'swami-nishchalananda', name: 'Swami Nishchalananda Saraswati Ji', location: 'Govardhan Math, Puri', image: '/gurus/swami-nishchalananda-saraswati-ji.jpg' },
 ];
 
 export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
@@ -86,7 +91,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
 
       <div className="px-6 mb-6">
         <h1 className="text-2xl font-semibold text-foreground tracking-tight leading-tight">
-          Welcome to Bhajan Tracker
+          Welcome to <BrandTitle />
         </h1>
         <p className="text-sm text-text-muted mt-2 leading-relaxed">
           {"Let's personalize your daily sadhana and chanting journey"}

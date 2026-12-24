@@ -60,8 +60,6 @@ export interface BhaktiEntry {
   source?: EntrySource;
   /** Maalas, counter clicks, or minutes depending on method. */
   value: number;
-  /** Optional approximate naam count for time entries only. */
-  approxNaam?: number;
   createdAt: string;
 }
 
@@ -96,3 +94,5 @@ export interface TargetHistoryItem {
 }
 
 export type HeatmapLevel = 0 | 1 | 2 | 3;
+
+export type PracticeKind = 'naam' | 'mantra';
