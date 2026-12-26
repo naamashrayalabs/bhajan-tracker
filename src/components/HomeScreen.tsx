@@ -887,8 +887,10 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               }
               brahmacharyaEnabled={appSettings.brahmacharyaEnabled}
               sleepWakeEnabled={appSettings.sleepWakeEnabled}
+              naamJapEnabled={appSettings.naamJapEnabled}
               weekStart={appSettings.weekStart}
               onOpenSettings={() => setShowSettings(true)}
+              onOpenNaamJap={() => handleSwitchMainTab('naam_jap')}
             />
           </motion.div>
         )}

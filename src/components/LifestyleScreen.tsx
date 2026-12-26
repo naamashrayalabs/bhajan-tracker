@@ -30,13 +30,16 @@ import {
 import { formatNumber, getLocalDateString } from '../sadhana';
 import { WeekStartDay } from '../settings';
 import { STRINGS } from '../strings';
+import { WakeUpView } from './WakeUpView';
 
 interface LifestyleScreenProps {
   headerSlot: React.ReactNode;
   brahmacharyaEnabled: boolean;
   sleepWakeEnabled: boolean;
+  naamJapEnabled: boolean;
   weekStart: WeekStartDay;
   onOpenSettings: () => void;
+  onOpenNaamJap: () => void;
 }
 
 const CELL_SIZE = 13;
@@ -365,8 +368,10 @@ export function LifestyleScreen({
   headerSlot,
   brahmacharyaEnabled,
   sleepWakeEnabled,
+  naamJapEnabled,
   weekStart,
   onOpenSettings,
+  onOpenNaamJap,
 }: LifestyleScreenProps) {
   const instanceId = useId();
   const [completedDates, setCompletedDates] = useState<string[]>(() =>
@@ -669,33 +674,21 @@ export function LifestyleScreen({
             </p>
           </div>
         ) : activeLifestyleTab === 'wake_up' && sleepWakeEnabled ? (
-          /* Stage 1 Wake Up Header Container (Stage 2 adds WakeUpView.tsx) */
-          <div className="mx-5 mt-2 p-5 rounded-[28px] border border-border-subtle bg-surface shadow-card flex flex-col gap-2">
-            <h2 className="text-lg font-semibold text-foreground tracking-tight">
-              {copy.wakeUp.title}
-            </h2>
-            <p className="text-xs text-text-muted leading-relaxed">
-              {copy.wakeUp.subtitle}
-            </p>
-            <p className="text-[11px] text-text-muted/85">
-              {copy.wakeUp.privacyNote}
-            </p>
-          </div>
+          <WakeUpView
+            weekStart={weekStart}
+            naamJapEnabled={naamJapEnabled}
+            onOpenNaamJap={onOpenNaamJap}
+          />
         ) : (
           <div className="flex flex-col gap-3.5">
             {/* Brahmacharya Hero Card (Balanced Artwork Weight, Compact Rhythm & Dynamic Milestone Bar) */}
             <div className="px-4 @[340px]:px-5">
               <div className="w-full max-w-[440px] mx-auto p-3.5 @[340px]:p-4 rounded-3xl border border-border-subtle bg-surface shadow-card flex flex-col gap-2 min-w-0 relative overflow-hidden">
-                {/* Header Row: Peach Lotus Badge + Title | Best Streak Pill */}
+                {/* Header Row: Title | Best Streak Pill */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-8 h-8 rounded-full bg-brahma-lotus-disc text-brahma-ink flex items-center justify-center shrink-0">
-                      <LotusMark size={16} />
-                    </span>
-                    <span className="text-[15px] @[340px]:text-base font-bold tracking-tight text-foreground whitespace-nowrap">
-                      {copy.brahmacharya.heroKicker}
-                    </span>
-                  </div>
+                  <span className="text-[15px] @[340px]:text-base font-bold tracking-tight text-foreground whitespace-nowrap">
+                    {copy.brahmacharya.heroKicker}
+                  </span>
 
                   <span className="px-2.5 py-0.5 rounded-full bg-brahma-pill-bg border border-border-subtle text-foreground text-[11px] font-semibold inline-flex items-center gap-1 tabular-nums shrink-0">
                     <Trophy size={11} className="text-accent-text shrink-0" />

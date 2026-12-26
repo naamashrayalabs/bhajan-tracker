@@ -32,6 +32,7 @@ interface MonthlyCalendarSheetProps {
   onClose: () => void;
   onEditEntry: (entry: BhaktiEntry) => void;
   onLogForDate: (dateStr: string) => void;
+  onSelectDate?: (dateStr: string) => void;
 }
 
 const CALENDAR_LEVEL_CLASS_MAP: Record<HeatmapLevel, string> = {
@@ -142,6 +143,7 @@ export function MonthlyCalendarSheet({
   onClose,
   onEditEntry,
   onLogForDate,
+  onSelectDate,
 }: MonthlyCalendarSheetProps) {
   const activeLevelMap =
     variant === 'mantra'
@@ -423,7 +425,15 @@ export function MonthlyCalendarSheet({
               <button
                 key={cell.key}
                 type="button"
-                onClick={() => setSelectedDate(cell.dateStr)}
+                onClick={() => {
+                  if (onSelectDate) {
+                    if (!cell.isFuture) {
+                      onSelectDate(cell.dateStr);
+                    }
+                    return;
+                  }
+                  setSelectedDate(cell.dateStr);
+                }}
                 aria-label={`${formatSelectedDateHeading(cell.dateStr)} — ${
                   cell.isFuture
                     ? STRINGS.yearHeatmap.upcomingLabel
