@@ -582,6 +582,18 @@ export function LifestyleScreen({
     [weekStart]
   );
 
+  const [activeLifestyleTab, setActiveLifestyleTab] = useState<'brahmacharya' | 'wake_up'>(() =>
+    brahmacharyaEnabled ? 'brahmacharya' : 'wake_up'
+  );
+
+  useEffect(() => {
+    if (activeLifestyleTab === 'brahmacharya' && !brahmacharyaEnabled && sleepWakeEnabled) {
+      setActiveLifestyleTab('wake_up');
+    } else if (activeLifestyleTab === 'wake_up' && !sleepWakeEnabled && brahmacharyaEnabled) {
+      setActiveLifestyleTab('brahmacharya');
+    }
+  }, [activeLifestyleTab, brahmacharyaEnabled, sleepWakeEnabled]);
+
   const copy = STRINGS.lifestyle;
 
   return (
@@ -601,8 +613,13 @@ export function LifestyleScreen({
                 <button
                   type="button"
                   role="tab"
-                  aria-selected="true"
-                  className="flex-1 min-h-[40px] py-1.5 rounded-full bg-action-bg text-action-fg text-xs font-semibold cursor-default"
+                  aria-selected={activeLifestyleTab === 'brahmacharya'}
+                  onClick={() => setActiveLifestyleTab('brahmacharya')}
+                  className={`flex-1 min-h-[40px] py-1.5 rounded-full text-xs font-semibold cursor-pointer tactile-focus transition-colors ${
+                    activeLifestyleTab === 'brahmacharya'
+                      ? 'bg-action-bg text-action-fg'
+                      : 'text-text-muted hover:text-foreground'
+                  }`}
                 >
                   {copy.tabs.brahmacharya}
                 </button>
@@ -611,15 +628,15 @@ export function LifestyleScreen({
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={!brahmacharyaEnabled}
-                  disabled={brahmacharyaEnabled}
-                  className={`flex-1 min-h-[40px] py-1.5 rounded-full text-xs font-semibold ${
-                    !brahmacharyaEnabled
-                      ? 'bg-action-bg text-action-fg cursor-default'
-                      : 'text-text-muted/60 cursor-not-allowed'
+                  aria-selected={activeLifestyleTab === 'wake_up'}
+                  onClick={() => setActiveLifestyleTab('wake_up')}
+                  className={`flex-1 min-h-[40px] py-1.5 rounded-full text-xs font-semibold cursor-pointer tactile-focus transition-colors ${
+                    activeLifestyleTab === 'wake_up'
+                      ? 'bg-action-bg text-action-fg'
+                      : 'text-text-muted hover:text-foreground'
                   }`}
                 >
-                  {copy.tabs.sleepSoon}
+                  {copy.tabs.wakeUp}
                 </button>
               )}
             </div>
@@ -651,20 +668,18 @@ export function LifestyleScreen({
               {copy.gatedCard.settingsHint}
             </p>
           </div>
-        ) : !brahmacharyaEnabled && sleepWakeEnabled ? (
-          /* Sleep & Wake-up Coming Soon Gate */
-          <div className="mx-5 mt-2 p-6 rounded-[28px] border border-border-subtle bg-surface shadow-card flex flex-col items-center text-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-secondary/20 text-foreground flex items-center justify-center">
-              <Sprout size={26} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <h2 className="text-lg font-semibold text-foreground tracking-tight">
-                {copy.sleepCard.title}
-              </h2>
-              <p className="text-xs text-text-muted leading-relaxed">
-                {copy.sleepCard.description}
-              </p>
-            </div>
+        ) : activeLifestyleTab === 'wake_up' && sleepWakeEnabled ? (
+          /* Stage 1 Wake Up Header Container (Stage 2 adds WakeUpView.tsx) */
+          <div className="mx-5 mt-2 p-5 rounded-[28px] border border-border-subtle bg-surface shadow-card flex flex-col gap-2">
+            <h2 className="text-lg font-semibold text-foreground tracking-tight">
+              {copy.wakeUp.title}
+            </h2>
+            <p className="text-xs text-text-muted leading-relaxed">
+              {copy.wakeUp.subtitle}
+            </p>
+            <p className="text-[11px] text-text-muted/85">
+              {copy.wakeUp.privacyNote}
+            </p>
           </div>
         ) : (
           <div className="flex flex-col gap-3.5">
