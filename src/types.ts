@@ -58,9 +58,14 @@ export interface BhaktiEntry {
   category?: InsightsCategory;
   /** Optional source when logged from Naam Jap ('tap', 'type', or 'timer'). */
   source?: EntrySource;
-  /** Maalas, counter clicks, or minutes depending on method. */
+  /** Maalas, counter clicks, or weighted naam depending on method. */
   value: number;
+  /** Completed chants for counter/in-app entries when weighted (defaults to value when omitted). */
+  chants?: number;
   createdAt: string;
+  /** Optional sync-readiness metadata (non-breaking). */
+  updatedAt?: string;
+  deletedAt?: string;
 }
 
 export type TimerMode = 'stopwatch' | 'countdown';
@@ -85,12 +90,19 @@ export interface MantraDefinition {
   lines: string[];
   /** Number of times the mantra appears on one typing screen. */
   screenRepeat: number;
+  /** Prescribed naam credited per completed chant (defaults to 1). */
+  prescribedNaamPerCompletion?: number;
 }
 
 export interface TargetHistoryItem {
+  /** Optional sync-readiness identifier (non-breaking). */
+  id?: string;
   /** Local YYYY-MM-DD date when this target took effect. */
   startDate: string;
   target: SadhanaTarget;
+  /** Optional sync-readiness metadata (non-breaking). */
+  updatedAt?: string;
+  deletedAt?: string;
 }
 
 export type HeatmapLevel = 0 | 1 | 2 | 3;

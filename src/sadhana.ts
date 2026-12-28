@@ -61,12 +61,39 @@ export function naamEquivalent(
   return 0;
 }
 
+/**
+ * Return how many completed chants an entry represents (used for chant-based maalas):
+ * - maala: value * 108
+ * - counter / inapp / typing: entry.chants when present (weighted entries), else value (legacy parity)
+ * - time: 0
+ */
+export function chantsEquivalent(
+  entry: Pick<BhaktiEntry, 'method' | 'category' | 'value' | 'chants'>
+): number {
+  const category = (entry.category ?? entry.method) as InsightsCategory;
+  if (category === 'maala') {
+    return entry.value * NAAM_PER_MAALA;
+  }
+  if (category === 'counter' || category === 'inapp' || category === 'typing') {
+    if (
+      typeof entry.chants === 'number' &&
+      Number.isFinite(entry.chants) &&
+      entry.chants >= 0
+    ) {
+      return entry.chants;
+    }
+    return entry.value;
+  }
+  return 0;
+}
+
 export interface TodayProgress {
   unit: TargetUnit;
   targetValue: number;
   /** Progress measured in the target's chosen unit (naam, maala, or minutes). */
   currentValue: number;
   completedNaam: number;
+  completedChants: number;
   completedMaalas: number;
   completedMinutes: number;
   /** Progress percentage capped 0-100 for bars and rings. */
@@ -101,10 +128,14 @@ export function progressToday(
     (sum, entry) => sum + naamEquivalent(entry),
     0
   );
+  const completedChants = todayEntries.reduce(
+    (sum, entry) => sum + chantsEquivalent(entry),
+    0
+  );
   const completedMinutes = todayEntries
     .filter((entry) => entry.method === 'time')
     .reduce((sum, entry) => sum + entry.value, 0);
-  const completedMaalas = naamToMaala(completedNaam);
+  const completedMaalas = naamToMaala(completedChants);
 
   if (!target) {
     return {
@@ -112,6 +143,7 @@ export function progressToday(
       targetValue: 0,
       currentValue: completedNaam,
       completedNaam,
+      completedChants,
       completedMaalas,
       completedMinutes,
       percent: 0,
@@ -128,6 +160,7 @@ export function progressToday(
       targetValue: target.value,
       currentValue: completedMinutes,
       completedNaam,
+      completedChants,
       completedMaalas,
       completedMinutes,
       percent: Math.min(100, rawPercent),
@@ -137,14 +170,15 @@ export function progressToday(
   }
 
   if (target.unit === 'maala') {
-    const targetNaam = maalaToNaam(target.value);
-    const rawRatio = targetNaam > 0 ? completedNaam / targetNaam : 0;
+    const targetChants = maalaToNaam(target.value);
+    const rawRatio = targetChants > 0 ? completedChants / targetChants : 0;
     const rawPercent = ratioToDisplayPercent(rawRatio);
     return {
       unit: 'maala',
       targetValue: target.value,
       currentValue: completedMaalas,
       completedNaam,
+      completedChants,
       completedMaalas,
       completedMinutes,
       percent: Math.min(100, rawPercent),
@@ -160,6 +194,7 @@ export function progressToday(
     targetValue: target.value,
     currentValue: completedNaam,
     completedNaam,
+    completedChants,
     completedMaalas,
     completedMinutes,
     percent: Math.min(100, rawPercent),
@@ -175,11 +210,14 @@ export interface MethodBreakdownGroup {
   subtotalValue: number;
   /** Sum of naamEquivalent for this group. */
   subtotalNaam: number;
+  /** Sum of chantsEquivalent for this group. */
+  subtotalChants: number;
 }
 
 export interface TodayBreakdown {
   groups: MethodBreakdownGroup[];
   totalNaam: number;
+  totalChants: number;
   totalMaalas: number;
   totalMinutes: number;
 }
@@ -188,7 +226,7 @@ const METHOD_DISPLAY_ORDER: LogMethod[] = ['counter', 'maala', 'time'];
 
 /**
  * Group today's entries by method (counter, maala, time) with subtotals for each
- * used method and grand totals in both maalas and naam.
+ * used method and grand totals in chant-based maalas and weighted naam.
  */
 export function todayBreakdown(
   entries: BhaktiEntry[],
@@ -206,17 +244,26 @@ export function todayBreakdown(
       (sum, entry) => sum + naamEquivalent(entry),
       0
     );
+    const subtotalChants = groupEntries.reduce(
+      (sum, entry) => sum + chantsEquivalent(entry),
+      0
+    );
 
     groups.push({
       method,
       entries: groupEntries,
       subtotalValue,
       subtotalNaam,
+      subtotalChants,
     });
   }
 
   const totalNaam = todayEntries.reduce(
     (sum, entry) => sum + naamEquivalent(entry),
+    0
+  );
+  const totalChants = todayEntries.reduce(
+    (sum, entry) => sum + chantsEquivalent(entry),
     0
   );
   const totalMinutes = todayEntries
@@ -226,7 +273,8 @@ export function todayBreakdown(
   return {
     groups,
     totalNaam,
-    totalMaalas: naamToMaala(totalNaam),
+    totalChants,
+    totalMaalas: naamToMaala(totalChants),
     totalMinutes,
   };
 }
@@ -285,21 +333,24 @@ export function weekDots(
 export interface LifetimeTotals {
   maalas: number;
   naam: number;
+  chants: number;
   timeMinutes: number;
 }
 
 /**
- * Sum all entries across all time into maalas, naam, and time minutes.
+ * Sum all entries across all time into chant-based maalas, weighted naam, chants, and time minutes.
  */
 export function lifetimeTotals(entries: BhaktiEntry[]): LifetimeTotals {
   const naam = entries.reduce((sum, entry) => sum + naamEquivalent(entry), 0);
+  const chants = entries.reduce((sum, entry) => sum + chantsEquivalent(entry), 0);
   const timeMinutes = entries
     .filter((entry) => entry.method === 'time')
     .reduce((sum, entry) => sum + entry.value, 0);
 
   return {
-    maalas: naamToMaala(naam),
+    maalas: naamToMaala(chants),
     naam,
+    chants,
     timeMinutes,
   };
 }
@@ -440,6 +491,10 @@ export function loadEntries(): BhaktiEntry[] {
         (item.method === 'maala' || item.method === 'counter' || item.method === 'time') &&
         typeof item.value === 'number' &&
         Number.isFinite(item.value) &&
+        (item.chants === undefined ||
+          (typeof item.chants === 'number' &&
+            Number.isFinite(item.chants) &&
+            item.chants >= 0)) &&
         (item.source === undefined ||
           item.source === 'tap' ||
           item.source === 'type' ||
@@ -1104,11 +1159,13 @@ function sumRangeInTargetUnit(
   });
 
   let totalNaam = 0;
+  let totalChants = 0;
   let totalMinutes = 0;
 
   for (const dateStr of distinctDates) {
     const dayProgress = progressToday(target, entries, dateStr);
     totalNaam += dayProgress.completedNaam;
+    totalChants += dayProgress.completedChants;
     totalMinutes += dayProgress.completedMinutes;
   }
 
@@ -1116,7 +1173,7 @@ function sumRangeInTargetUnit(
     unit === 'time'
       ? totalMinutes
       : unit === 'maala'
-        ? naamToMaala(totalNaam)
+        ? naamToMaala(totalChants)
         : totalNaam;
 
   return {
@@ -1262,6 +1319,7 @@ export interface ActiveChantSession {
   date: string;
   source: ChantSource;
   count: number;
+  chants: number;
   createdAt: string;
 }
 
@@ -1285,6 +1343,7 @@ function persistSessionEntry(session: ActiveChantSession): void {
     method: 'counter',
     source: session.source,
     value: session.count,
+    ...(session.chants !== session.count ? { chants: session.chants } : {}),
     createdAt: session.createdAt,
   };
 
@@ -1315,13 +1374,15 @@ export function startSession(
     date: getLocalDateString(now),
     source,
     count: 0,
+    chants: 0,
     createdAt: now.toISOString(),
   };
   return { ...activeSession };
 }
 
 /**
- * Add `count` naam to the active session and save/update its entry when count > 0.
+ * Add `count` naam (and `chantsDelta` completed chants, defaulting 1:1) to the active session
+ * and save/update its entry when count > 0.
  * - Starts a session automatically if none is active.
  * - If local midnight passed since the session started, closes the old session on its
  *   original start date and begins a fresh session for the new day.
@@ -1329,7 +1390,8 @@ export function startSession(
 export function addToSession(
   count: number,
   source: ChantSource = activeSession?.source ?? 'tap',
-  now: Date = new Date()
+  now: Date = new Date(),
+  chantsDelta: number = count
 ): ActiveChantSession {
   const currentDate = getLocalDateString(now);
 
@@ -1343,10 +1405,11 @@ export function addToSession(
     startSession(activeSession.source, now);
   }
 
-  if (count > 0 && activeSession) {
+  if ((count > 0 || chantsDelta > 0) && activeSession) {
     activeSession = {
       ...activeSession,
-      count: activeSession.count + count,
+      count: activeSession.count + Math.max(0, count),
+      chants: activeSession.chants + Math.max(0, chantsDelta),
     };
     persistSessionEntry(activeSession);
   }

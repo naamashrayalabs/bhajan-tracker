@@ -50,7 +50,7 @@ export function loadMantraTargetHistory(): TargetHistoryItem[] {
   }
 }
 
-function saveMantraTargetHistory(history: TargetHistoryItem[]): void {
+export function saveMantraTargetHistory(history: TargetHistoryItem[]): void {
   const sorted = [...history].sort((a, b) =>
     a.startDate.localeCompare(b.startDate)
   );

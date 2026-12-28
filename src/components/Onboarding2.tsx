@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { CheckCircle } from 'lucide-react';
 import { Theme } from '../types';
 import { STRINGS } from '../strings';
+import { loadTarget, saveTarget } from '../sadhana';
+import { getSilentDefaultNaamTarget, loadAppSettings } from '../settings';
+import { markOnboardingComplete, saveNaamJapLevel } from '../backup';
 
 interface Onboarding2Props {
   theme: Theme;
@@ -14,7 +17,12 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
 
   const handleContinue = () => {
     if (naamJapFrequency) {
-      localStorage.setItem('bhakti_naam_jap_level', naamJapFrequency);
+      saveNaamJapLevel(naamJapFrequency);
+      const currentSettings = loadAppSettings();
+      if (loadTarget() === null || !currentSettings.naamTargetConfirmed) {
+        saveTarget(getSilentDefaultNaamTarget(naamJapFrequency));
+      }
+      markOnboardingComplete();
       onNext(naamJapFrequency);
     }
   };
@@ -36,17 +44,10 @@ export function Onboarding2({ theme, onNext, language }: Onboarding2Props) {
 
   return (
     <div className="h-full flex flex-col bg-background">
-      <div className="px-6 pt-4 pb-2 flex items-center justify-between">
-        <span className="text-xs font-semibold text-text-muted uppercase tracking-widest">
-          {STRINGS.onboarding2.stepLabel}
-        </span>
-        <div />
-      </div>
-
-      <div className="mx-6 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden bg-progress-track">
+      <div className="mx-6 mt-5 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden bg-progress-track">
         <div
           className="h-full rounded-full transition-all duration-500 motion-reduce:transition-none bg-action-bg"
-          style={{ width: '66.66%' }}
+          style={{ width: '100%' }}
         />
       </div>
 

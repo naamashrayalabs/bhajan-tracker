@@ -31,15 +31,17 @@ export const PRESET_MANTRAS: ReadonlyArray<MantraDefinition> = [
   },
   {
     id: 'radha-vallabh',
-    name: 'Radha Vallabh Shri Harivansh',
-    lines: ['Radha Vallabh Shri Harivansh'],
+    name: 'Radhavallabh Shri Harivansh',
+    lines: ['Radhavallabh Shri Harivansh'],
     screenRepeat: 3,
+    prescribedNaamPerCompletion: 2,
   },
   {
     id: 'sita-ram',
     name: 'Shri Sita Ram',
     lines: ['Shri Sita Ram'],
     screenRepeat: 3,
+    prescribedNaamPerCompletion: 2,
   },
   { id: 'radha', name: 'Radha', lines: ['Radha'], screenRepeat: 6 },
   { id: 'ram', name: 'Ram', lines: ['Ram'], screenRepeat: 6 },
@@ -48,6 +50,7 @@ export const PRESET_MANTRAS: ReadonlyArray<MantraDefinition> = [
     name: 'Vijay Mantra',
     lines: ['Shri Ram Jai Ram Jai Jai Ram'],
     screenRepeat: 3,
+    prescribedNaamPerCompletion: 3,
   },
   {
     id: 'radhe-krishna',
@@ -57,6 +60,7 @@ export const PRESET_MANTRAS: ReadonlyArray<MantraDefinition> = [
       'Radhe Shyam Radhe Shyam Shyam Shyam Radhe Radhe',
     ],
     screenRepeat: 1,
+    prescribedNaamPerCompletion: 16,
   },
   {
     id: 'hare-ram',
@@ -66,12 +70,14 @@ export const PRESET_MANTRAS: ReadonlyArray<MantraDefinition> = [
       'Hare Krishna Hare Krishna Krishna Krishna Hare Hare',
     ],
     screenRepeat: 1,
+    prescribedNaamPerCompletion: 16,
   },
   {
     id: 'kunj-bihari',
     name: 'Kunj Bihari Shri Haridas',
     lines: ['Kunj Bihari Shri Haridas'],
     screenRepeat: 3,
+    prescribedNaamPerCompletion: 2,
   },
   {
     id: 'bhajo-nitai-gaur',
@@ -81,6 +87,7 @@ export const PRESET_MANTRAS: ReadonlyArray<MantraDefinition> = [
       'Japa Hare Krishna Hare Ram',
     ],
     screenRepeat: 1,
+    prescribedNaamPerCompletion: 8,
   },
   {
     id: 'krishnaya-vasudevaya',
@@ -129,6 +136,34 @@ export interface ResolvedMantra extends MantraDefinition {
   targetText: string;
   /** True when the custom mantra has no saved text yet. */
   isEmptyCustom: boolean;
+  /** Prescribed naam per completed chant (1 unless weighted preset). */
+  prescribedNaamPerCompletion: number;
+}
+
+/** Resolve active naam weight (1..108) for a mantra given persisted preferences. */
+export function getEffectiveNaamWeight(
+  mantra: Pick<ResolvedMantra, 'id' | 'prescribedNaamPerCompletion'>,
+  weightSettings?: {
+    mantraWeightModes?: Record<string, '1' | 'prescribed'>;
+    customMantraWeight?: number;
+  }
+): number {
+  if (mantra.id === 'custom') {
+    const raw = weightSettings?.customMantraWeight ?? 1;
+    if (!Number.isFinite(raw)) return 1;
+    return Math.min(108, Math.max(1, Math.round(raw)));
+  }
+  const prescribed = Math.max(1, Math.round(mantra.prescribedNaamPerCompletion || 1));
+  if (prescribed <= 1) return 1;
+  return weightSettings?.mantraWeightModes?.[mantra.id] === '1' ? 1 : prescribed;
+}
+
+/**
+ * Normalize legacy "Radha Vallabh Shri Harivansh" spelling to
+ * "Radhavallabh Shri Harivansh" at read/display time without mutating storage.
+ */
+export function normalizeNaamDisplayText(text: string): string {
+  return text.replace(/\bRadha\s+Vallabh\b/g, 'Radhavallabh');
 }
 
 /** Resolve a mantra by ID (including 'custom' with saved text) into screen & counting data. */
@@ -137,13 +172,16 @@ export function resolveMantra(
   customText: string = ''
 ): ResolvedMantra {
   if (mantraId === 'custom') {
-    const trimmed = customText.trim().replace(/\s+/g, ' ');
+    const trimmed = normalizeNaamDisplayText(
+      customText.trim().replace(/\s+/g, ' ')
+    );
     if (!trimmed) {
       return {
         id: 'custom',
         name: 'Custom Naam',
         lines: [],
         screenRepeat: 0,
+        prescribedNaamPerCompletion: 1,
         singleNaamText: CUSTOM_MANTRA_EMPTY_TEXT,
         screenLines: [CUSTOM_MANTRA_EMPTY_TEXT],
         targetText: '',
@@ -158,6 +196,7 @@ export function resolveMantra(
       name: 'Custom Naam',
       lines: [trimmed],
       screenRepeat,
+      prescribedNaamPerCompletion: 1,
       singleNaamText: trimmed,
       screenLines: [screenText],
       targetText: screenText,
@@ -168,11 +207,16 @@ export function resolveMantra(
   const preset =
     PRESET_MANTRAS.find((m) => m.id === mantraId) ??
     PRESET_MANTRAS.find((m) => m.id === DEFAULT_MANTRA_ID)!;
+  const prescribedNaamPerCompletion = Math.max(
+    1,
+    Math.round(preset.prescribedNaamPerCompletion ?? 1)
+  );
 
   if (preset.lines.length > 1) {
     const joined = preset.lines.join(' ');
     return {
       ...preset,
+      prescribedNaamPerCompletion,
       singleNaamText: joined,
       screenLines: preset.lines,
       targetText: joined,
@@ -191,6 +235,7 @@ export function resolveMantra(
       : [repeated];
   return {
     ...preset,
+    prescribedNaamPerCompletion,
     singleNaamText: single,
     screenLines,
     targetText: repeated,

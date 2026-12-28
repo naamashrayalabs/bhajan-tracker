@@ -1,53 +1,93 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Bell,
+  BellOff,
   BookOpen,
   Calendar,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Compass,
+  Copy,
+  FileText,
   Globe,
   Heart,
+  Info,
+  Mail,
   MessageSquare,
+  Minus,
+  Moon,
   Palette,
+  PauseCircle,
+  Plus,
   RotateCcw,
+  ShieldCheck,
   Sliders,
+  Smartphone,
   Sparkles,
   Star,
   SunMoon,
-  Target,
+  User,
   Volume2,
+  X,
 } from 'lucide-react';
 import { SadhanaTarget } from '../types';
 import {
-  formatDuration,
   formatNumber,
-  loadSelectedMantraId,
+  getLocalDateString,
   loadCustomMantra,
+  loadSelectedMantraId,
   saveSelectedMantraId,
 } from '../sadhana';
-import { getAllMantras } from '../mantras';
-import { STRINGS } from '../strings';
+import { formatDurationHHMM } from './DurationWheelPicker';
+import { getAllMantras, normalizeNaamDisplayText } from '../mantras';
+import {
+  applyBackupImport,
+  BackupSummary,
+  BhajanBackupPayload,
+  downloadBackupJson,
+  hasPreImportSnapshot,
+  parseAndValidateBackup,
+  revertLastBackupImport,
+  saveGuruSelection,
+} from '../backup';
+import {
+  getCurrentUser,
+  isSupabaseConfigured,
+  signOutCloud,
+} from '../supabase';
+import {
+  BHAKTI_SYNC_UPDATED_EVENT,
+  CloudSyncStatus,
+  deleteCloudAccountData,
+  getCloudSyncStatus,
+  resumeCloudSync,
+  setCloudSyncEnabled,
+  syncWithCloud,
+} from '../sync';
+import {
+  STRINGS,
+  StringsDictionary,
+  useLocalizedStrings,
+} from '../strings';
 import {
   ALL_REMINDER_WEEKDAYS,
   AppSettings,
-  DEFAULT_CHECKIN_MESSAGE,
-  DEFAULT_CHECKIN_TITLE,
-  NaamJapReminderFrequency,
-  NaamJapReminderSound,
+  areNudgesPausedToday,
+  isKeepChantingNudgesActive,
+  isNaamTargetReminderSuppressedToday,
+  KeepChantingInterval,
+  MaalaPauseMode,
+  PracticeReminderSchedule,
   ReminderWeekday,
   ThemePreference,
   updateAppSettings,
   WeekStartDay,
 } from '../settings';
-import {
-  dispatchBrowserNotification,
-  formatTime12Hour,
-  playReminderSound,
-} from '../reminders';
+import { formatTime12Hour } from '../reminders';
 import { BrandTitle } from './BrandTitle';
 import { GURUS } from './Onboarding1';
 
@@ -57,30 +97,21 @@ interface SettingsScreenProps {
   onSettingsChange: (next: AppSettings) => void;
   onBack: () => void;
   onOpenTargetSheet: () => void;
+  onOpenAuth?: () => void;
 }
 
-function LotusDivider() {
-  return (
-    <div className="flex items-center justify-center gap-2.5 mt-1" aria-hidden="true">
-      <span className="h-px w-12 bg-border-subtle" />
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="w-4 h-4 text-accent-text/70"
-      >
-        <path d="M12 4.5C10.2 7.4 9.5 10 9.5 12.2c0 2.1 1.1 3.8 2.5 4.8 1.4-1 2.5-2.7 2.5-4.8 0-2.2-.7-4.8-2.5-7.7Z" />
-        <path d="M9.6 15.8C7.4 15 5.4 12.8 4.8 9.7c2.4.3 4.3 1.4 5.4 3.2" />
-        <path d="M14.4 15.8c2.2-.8 4.2-3 4.8-6.1-2.4.3-4.3 1.4-5.4 3.2" />
-        <path d="M6.5 17.5c1.8.8 3.6 1 5.5 1s3.7-.2 5.5-1" />
-      </svg>
-      <span className="h-px w-12 bg-border-subtle" />
-    </div>
-  );
-}
+type SettingsSubView =
+  | 'root'
+  | 'practices'
+  | 'reminders'
+  | 'appearance'
+  | 'timer'
+  | 'language'
+  | 'account'
+  | 'guru'
+  | 'support';
+
+type FeedbackTopic = 'general' | 'bug' | 'feature';
 
 function SettingsToggle({
   checked,
@@ -107,7 +138,7 @@ function SettingsToggle({
     >
       <span
         aria-hidden="true"
-        className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors ${
+        className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors motion-reduce:transition-none ${
           checked ? 'bg-action-bg justify-end' : 'bg-surface-muted justify-start'
         }`}
       >
@@ -117,22 +148,337 @@ function SettingsToggle({
   );
 }
 
-function formatHeroTarget(target: SadhanaTarget | null): string {
-  if (!target) return STRINGS.settings.heroNoTarget;
+function ArrivingSoonPill({ label }: { label: string }) {
+  return (
+    <span className="self-start @[340px]:self-center px-2 py-0.5 rounded-full bg-surface-muted border border-border-subtle text-[10px] font-semibold text-text-muted whitespace-nowrap shrink-0">
+      {label}
+    </span>
+  );
+}
+
+function SettingsTimePicker({
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (nextHHMM: string) => void;
+  ariaLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const parts = /^\d{2}:\d{2}$/.test(value) ? value.split(':').map(Number) : [7, 0];
+  const h24Raw = parts[0] ?? 7;
+  const mRaw = parts[1] ?? 0;
+  const isPM = h24Raw >= 12;
+  const h12 = h24Raw % 12 === 0 ? 12 : h24Raw % 12;
+
+  const commit = (nextH12: number, nextMin: number, nextPM: boolean) => {
+    const h24 = nextPM
+      ? nextH12 === 12
+        ? 12
+        : nextH12 + 12
+      : nextH12 === 12
+        ? 0
+        : nextH12;
+    onChange(
+      `${String(h24).padStart(2, '0')}:${String(nextMin).padStart(2, '0')}`
+    );
+  };
+
+  return (
+    <div className="w-full">
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`w-full min-h-[44px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 tactile-row tactile-focus cursor-pointer transition-colors motion-reduce:transition-none ${
+          open
+            ? 'border-primary bg-surface text-foreground'
+            : 'border-border-subtle bg-surface-recessed text-foreground'
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <Clock size={13} className="text-accent-text shrink-0" />
+          <span>{formatTime12Hour(value)}</span>
+        </span>
+        <ChevronDown
+          size={14}
+          className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="group"
+          aria-label={ariaLabel}
+          className="mt-1.5 rounded-2xl border border-border-subtle bg-surface shadow-card p-2 grid grid-cols-3 gap-1.5"
+        >
+          <div className="flex flex-col gap-0.5 max-h-32 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+            {Array.from({ length: 12 }, (_, idx) => idx + 1).map((hr) => (
+              <button
+                key={hr}
+                type="button"
+                onClick={() => commit(hr, mRaw, isPM)}
+                className={`min-h-[36px] rounded-lg text-xs font-semibold tabular-nums cursor-pointer tactile-focus ${
+                  hr === h12
+                    ? 'bg-action-bg text-action-fg'
+                    : 'text-foreground hover:bg-surface-muted'
+                }`}
+              >
+                {hr}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-0.5 max-h-32 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+            {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((min) => (
+              <button
+                key={min}
+                type="button"
+                onClick={() => commit(h12, min, isPM)}
+                className={`min-h-[36px] rounded-lg text-xs font-semibold tabular-nums cursor-pointer tactile-focus ${
+                  min === mRaw - (mRaw % 5)
+                    ? 'bg-action-bg text-action-fg'
+                    : 'text-foreground hover:bg-surface-muted'
+                }`}
+              >
+                {String(min).padStart(2, '0')}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            {(['AM', 'PM'] as const).map((period) => {
+              const active = period === 'PM' ? isPM : !isPM;
+              return (
+                <button
+                  key={period}
+                  type="button"
+                  onClick={() => commit(h12, mRaw, period === 'PM')}
+                  className={`flex-1 min-h-[44px] rounded-lg text-xs font-semibold cursor-pointer tactile-focus ${
+                    active
+                      ? 'bg-action-bg text-action-fg'
+                      : 'bg-surface-recessed text-text-muted hover:text-foreground'
+                  }`}
+                >
+                  {period}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PracticeReminderCard({
+  title,
+  description,
+  schedule,
+  titlePlaceholder,
+  messagePlaceholder,
+  timeAriaLabel,
+  statusNote,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  schedule: PracticeReminderSchedule;
+  titlePlaceholder: string;
+  messagePlaceholder: string;
+  timeAriaLabel: string;
+  statusNote?: React.ReactNode;
+  onChange: (next: PracticeReminderSchedule) => void;
+}) {
+  const { strings } = useLocalizedStrings();
+  const copy = strings.settings.remindersSection;
+
+  const toggleDay = (day: ReminderWeekday) => {
+    const exists = schedule.days.includes(day);
+    const nextDays = exists
+      ? schedule.days.filter((d) => d !== day)
+      : ALL_REMINDER_WEEKDAYS.filter(
+          (d) => d === day || schedule.days.includes(d)
+        );
+    onChange({ ...schedule, days: nextDays });
+  };
+
+  return (
+    <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span className="block text-xs font-semibold text-foreground">
+            {title}
+          </span>
+          <span className="block text-[11px] text-text-muted mt-0.5 leading-snug">
+            {description}
+          </span>
+        </div>
+        <SettingsToggle
+          checked={schedule.enabled}
+          label={title}
+          onToggle={() => onChange({ ...schedule, enabled: !schedule.enabled })}
+        />
+      </div>
+
+      {schedule.enabled && (
+        <div className="flex flex-col gap-3 pt-2 border-t border-divider">
+          {/* Subset Day Chips (Mon–Sun) */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-text-muted">
+              {copy.repeatOnLabel}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {ALL_REMINDER_WEEKDAYS.map((day) => {
+                const active = schedule.days.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleDay(day)}
+                    className={`min-h-[44px] min-w-[40px] px-2.5 rounded-full text-[11px] font-semibold border cursor-pointer tactile-secondary tactile-focus ${
+                      active
+                        ? 'bg-action-bg text-action-fg border-border-action'
+                        : 'bg-surface-recessed text-foreground border-border-subtle'
+                    }`}
+                  >
+                    {copy.weekdaysShort[day]}
+                  </button>
+                );
+              })}
+            </div>
+            {schedule.days.length === 0 && (
+              <p className="text-[11px] text-accent-text leading-snug">
+                {copy.repeatDaysEmptyNote}
+              </p>
+            )}
+          </div>
+
+          {/* Time Selector */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-text-muted">
+              {copy.dailyTimeLabel}
+            </span>
+            <SettingsTimePicker
+              value={schedule.time}
+              ariaLabel={timeAriaLabel}
+              onChange={(t) => onChange({ ...schedule, time: t })}
+            />
+          </div>
+
+          {statusNote}
+
+          {/* Optional Custom Notification Title & Message */}
+          <div className="flex flex-col gap-2">
+            <label className="text-[11px] font-medium text-text-muted">
+              {copy.customTitleLabel}
+              <input
+                type="text"
+                maxLength={80}
+                value={schedule.title}
+                onChange={(e) =>
+                  onChange({ ...schedule, title: e.target.value })
+                }
+                placeholder={titlePlaceholder}
+                className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-xl border border-border-subtle bg-surface-recessed text-xs text-foreground placeholder:text-text-muted outline-none focus:border-primary"
+              />
+            </label>
+            <label className="text-[11px] font-medium text-text-muted">
+              {copy.customMessageLabel}
+              <input
+                type="text"
+                maxLength={200}
+                value={schedule.message}
+                onChange={(e) =>
+                  onChange({ ...schedule, message: e.target.value })
+                }
+                placeholder={messagePlaceholder}
+                className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-xl border border-border-subtle bg-surface-recessed text-xs text-foreground placeholder:text-text-muted outline-none focus:border-primary"
+              />
+            </label>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SettingsNavRow({
+  icon,
+  iconBgClass = 'bg-surface-muted',
+  title,
+  summary,
+  onClick,
+  trailing,
+}: {
+  icon: React.ReactNode;
+  iconBgClass?: string;
+  title: string;
+  summary: string;
+  onClick: () => void;
+  trailing?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full min-h-[58px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+    >
+      <span
+        className={`w-9 h-9 rounded-full ${iconBgClass} text-foreground flex items-center justify-center shrink-0`}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 flex flex-col @[340px]:flex-row @[340px]:items-center justify-between gap-1 @[340px]:gap-2">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-foreground leading-snug">
+            {title}
+          </span>
+          <span className="block text-xs text-text-muted leading-snug">
+            {summary}
+          </span>
+        </span>
+        {trailing ?? (
+          <ChevronRight
+            size={16}
+            className="hidden @[340px]:block text-text-muted shrink-0"
+          />
+        )}
+      </span>
+      {!trailing && (
+        <ChevronRight
+          size={16}
+          className="@[340px]:hidden text-text-muted shrink-0"
+        />
+      )}
+    </button>
+  );
+}
+
+function formatHeroTarget(
+  target: SadhanaTarget | null,
+  strings: StringsDictionary = STRINGS
+): string {
+  if (!target) return strings.settings.heroNoTarget;
   if (target.unit === 'time') {
-    return STRINGS.settings.heroDailyTarget(formatDuration(target.value));
+    return strings.settings.heroDailyTarget(formatDurationHHMM(target.value));
   }
   if (target.unit === 'maala') {
     const unitWord =
       target.value === 1
-        ? STRINGS.home.unitNames.maalaSingular
-        : STRINGS.home.unitNames.maalaPlural;
-    return STRINGS.settings.heroDailyTarget(
+        ? strings.home.unitNames.maalaSingular
+        : strings.home.unitNames.maalaPlural;
+    return strings.settings.heroDailyTarget(
       `${formatNumber(target.value)} ${unitWord}`
     );
   }
-  return STRINGS.settings.heroDailyTarget(
-    `${formatNumber(target.value)} ${STRINGS.home.unitNames.naam}`
+  return strings.settings.heroDailyTarget(
+    `${formatNumber(target.value)} ${strings.home.unitNames.naam}`
   );
 }
 
@@ -142,9 +488,13 @@ export function SettingsScreen({
   onSettingsChange,
   onBack,
   onOpenTargetSheet,
+  onOpenAuth,
 }: SettingsScreenProps) {
-  const copy = STRINGS.settings;
+  const { locale, strings } = useLocalizedStrings();
+  const copy = strings.settings;
+  const scrollRef = useRef<HTMLDivElement>(null);
 
+  const [subView, setSubView] = useState<SettingsSubView>('root');
   const [selectedMantraId, setSelectedMantraId] = useState<string>(() =>
     loadSelectedMantraId()
   );
@@ -156,19 +506,37 @@ export function SettingsScreen({
       return null;
     }
   });
-  const [appLanguage, setAppLanguage] = useState<'en' | 'hi'>(() => {
-    try {
-      return localStorage.getItem('bhakti_language') === 'hi' ? 'hi' : 'en';
-    } catch {
-      return 'en';
-    }
-  });
+  const appLanguage = settings.language ?? locale;
 
-  const [expandedPanel, setExpandedPanel] = useState<
-    null | 'mantra' | 'guru' | 'motion' | 'sound' | 'completion' | 'notifications'
+  const [mantraListOpen, setMantraListOpen] = useState(false);
+  const [supportExpanded, setSupportExpanded] = useState<
+    null | 'privacy' | 'terms'
   >(null);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
-  const [checkInPreviewVisible, setCheckInPreviewVisible] = useState(false);
+  const [showFeedbackDialog, setShowFeedbackDialog] = useState(false);
+  const [feedbackTopic, setFeedbackTopic] = useState<FeedbackTopic>('general');
+  const [isTopicMenuOpen, setIsTopicMenuOpen] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [showRemindersNotice, setShowRemindersNotice] = useState(false);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [subView]);
+
+  useEffect(() => {
+    if (!showFeedbackDialog && !showRemindersNotice) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isTopicMenuOpen) {
+        setIsTopicMenuOpen(false);
+        return;
+      }
+      setShowFeedbackDialog(false);
+      setShowRemindersNotice(false);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [showFeedbackDialog, showRemindersNotice, isTopicMenuOpen]);
 
   const mantras = useMemo(() => getAllMantras(customMantraText), [customMantraText]);
   const activeMantra = useMemo(
@@ -177,7 +545,7 @@ export function SettingsScreen({
   );
 
   const activeGuruLabel = useMemo(() => {
-    if (!selectedGuruId) return copy.guruNone;
+    if (!selectedGuruId) return copy.summaries.guruNotSet;
     if (selectedGuruId === 'other') {
       try {
         const customName = localStorage.getItem('bhakti_custom_guru_name')?.trim();
@@ -187,7 +555,7 @@ export function SettingsScreen({
       }
     }
     if (selectedGuruId === 'none') return copy.guruNotInitiated;
-    return GURUS.find((g) => g.id === selectedGuruId)?.name ?? copy.guruNone;
+    return GURUS.find((g) => g.id === selectedGuruId)?.name ?? copy.summaries.guruNotSet;
   }, [selectedGuruId, copy]);
 
   const wakeLockSupported =
@@ -209,97 +577,15 @@ export function SettingsScreen({
     onSettingsChange(next);
   };
 
-  const handleSelectMantra = (id: string) => {
-    saveSelectedMantraId(id);
-    setSelectedMantraId(id);
-    window.dispatchEvent(new Event('bhakti-data-updated'));
-  };
-
-  const handleSelectGuru = (guruId: string) => {
-    try {
-      localStorage.setItem('bhakti_selected_guru', guruId);
-    } catch {
-      // Ignore storage errors
-    }
-    setSelectedGuruId(guruId);
-    setExpandedPanel(null);
-  };
-
-  const handleToggleReminderType = async (kind: 'naamJap' | 'dailyCheckIn') => {
-    const isEnabling =
-      kind === 'naamJap'
-        ? !settings.naamJapReminderEnabled
-        : !settings.dailyCheckInEnabled;
-
-    if (!isEnabling) {
-      patchSettings(
-        kind === 'naamJap'
-          ? { naamJapReminderEnabled: false }
-          : { dailyCheckInEnabled: false }
-      );
-      return;
-    }
-
-    if (!notificationsSupported) {
-      showTempMessage(copy.notificationsUnsupported);
-      return;
-    }
-    if (Notification.permission === 'default') {
-      try {
-        const res = await Notification.requestPermission();
-        if (res !== 'granted') {
-          showTempMessage(copy.notificationsBlocked);
-          return;
-        }
-      } catch {
-        showTempMessage(copy.notificationsBlocked);
-        return;
-      }
-    } else if (Notification.permission === 'denied') {
-      showTempMessage(copy.notificationsBlocked);
-      return;
-    }
-
-    patchSettings(
-      kind === 'naamJap'
-        ? { naamJapReminderEnabled: true }
-        : { dailyCheckInEnabled: true }
-    );
-  };
-
-  const handleToggleCheckInDay = (day: ReminderWeekday) => {
-    const exists = settings.dailyCheckInDays.includes(day);
-    const nextDays = exists
-      ? settings.dailyCheckInDays.filter((d) => d !== day)
-      : ALL_REMINDER_WEEKDAYS.filter(
-          (d) => d === day || settings.dailyCheckInDays.includes(d)
-        );
-    patchSettings({ dailyCheckInDays: nextDays });
-  };
-
-  const handleTryNaamJapSound = () => {
-    if (settings.naamJapSound === 'silent') {
-      showTempMessage(copy.naamJapReminders.tryNowSilentStatus);
-      return;
-    }
-    playReminderSound(settings.naamJapSound);
-    showTempMessage(
-      copy.naamJapReminders.tryNowPlayedStatus(
-        copy.naamJapReminders.sounds[settings.naamJapSound]
-      )
-    );
-  };
-
-  const handlePreviewCheckInReminder = () => {
-    const title = settings.dailyCheckInTitle.trim() || DEFAULT_CHECKIN_TITLE;
-    const body = settings.dailyCheckInMessage.trim() || DEFAULT_CHECKIN_MESSAGE;
-    setCheckInPreviewVisible(true);
-    const sentNative = dispatchBrowserNotification(title, body);
-    showTempMessage(
-      sentNative
-        ? copy.dailyCheckInReminders.previewNativeNote
-        : copy.dailyCheckInReminders.previewInAppFallback
-    );
+  const patchReminders = (
+    patch: Partial<AppSettings['reminders']>
+  ) => {
+    patchSettings({
+      reminders: {
+        ...settings.reminders,
+        ...patch,
+      },
+    });
   };
 
   const showTempMessage = (msg: string) => {
@@ -309,335 +595,931 @@ export function SettingsScreen({
     }, 3200);
   };
 
-  const handleFeedback = async () => {
-    const body = `Bhajan Tracker ${copy.versionLabel} (${settings.themePreference} theme)`;
+  const handleSelectMantra = (id: string) => {
+    saveSelectedMantraId(id);
+    setSelectedMantraId(id);
+    window.dispatchEvent(new Event('bhakti-data-updated'));
+  };
+
+  const handleSelectGuru = (guruId: string) => {
+    saveGuruSelection(guruId);
+    setSelectedGuruId(guruId);
+    setSubView('root');
+  };
+
+  const handleToggleMasterReminders = async () => {
+    const nextEnabled = !settings.reminders.masterEnabled;
+    if (nextEnabled && notificationsSupported && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        // Non-blocking fallback
+      }
+    }
+    patchReminders({ masterEnabled: nextEnabled });
+  };
+
+  const feedbackDraft = useMemo(() => {
+    const topicLabel = copy.feedbackDialog.topics[feedbackTopic];
+    const trimmedMsg = feedbackMessage.trim();
+    const lines = [
+      `Topic: ${topicLabel}`,
+      `App: Bhajan Tracker ${copy.versionLabel} (${settings.themePreference} theme)`,
+    ];
+    if (trimmedMsg) {
+      lines.push('', trimmedMsg);
+    }
+    return lines.join('\n');
+  }, [feedbackTopic, feedbackMessage, copy, settings.themePreference]);
+
+  const handleOpenFeedbackDialog = () => {
+    setIsTopicMenuOpen(false);
+    setShowFeedbackDialog(true);
+  };
+
+  const handleCopyFeedbackDraft = async () => {
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(body);
+        await navigator.clipboard.writeText(feedbackDraft);
         showTempMessage(copy.feedbackCopied);
         return;
       }
     } catch {
       // Fallback below
     }
-    window.location.href = `mailto:support@bhajantracker.app?subject=${encodeURIComponent(
-      'Bhajan Tracker Feedback'
-    )}&body=${encodeURIComponent(body)}`;
+    showTempMessage(copy.feedbackDialog.mailFallbackNote);
   };
 
-  const handleShare = async () => {
-    const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: 'Bhajan Tracker',
-          text: 'Track daily Naam Jap mindfully with Bhajan Tracker.',
-          url: shareUrl,
-        });
-        return;
+  const handleOpenMailClient = () => {
+    const subject = `Bhajan Tracker — ${copy.feedbackDialog.topics[feedbackTopic]}`;
+    window.location.href = `mailto:support@bhajantracker.app?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(feedbackDraft)}`;
+  };
+
+  const naamPracticeVisible = settings.naamJapEnabled || settings.naamLogEnabled;
+  const anyPracticeEnabled =
+    naamPracticeVisible ||
+    settings.mantraEnabled ||
+    settings.brahmacharyaEnabled ||
+    settings.sleepWakeEnabled;
+
+  const targetSuppressedToday = isNaamTargetReminderSuppressedToday(settings);
+  const nudgesPausedToday = areNudgesPausedToday(settings);
+  const nudgesActive = isKeepChantingNudgesActive(settings);
+  const todayStr = getLocalDateString();
+
+  // Live current-value summaries for root rows
+  const practicesSummary = useMemo(() => {
+    const active: string[] = [];
+    if (settings.naamJapEnabled) active.push(copy.naamJapToggleTitle);
+    if (settings.mantraEnabled) active.push(copy.mantraPracticeToggleTitle);
+    if (settings.brahmacharyaEnabled) active.push(copy.brahmacharyaToggleTitle);
+    if (settings.sleepWakeEnabled) active.push(copy.sleepWakeToggleTitle);
+    return active.length > 0 ? active.join(', ') : copy.summaries.practicesNone;
+  }, [settings, copy]);
+
+  const remindersSummary = useMemo(() => {
+    if (!settings.reminders.masterEnabled) return copy.summaries.remindersOff;
+    const parts: string[] = [];
+    if (naamPracticeVisible) {
+      if (settings.reminders.naamJapTarget.enabled) {
+        parts.push(copy.summaries.remindersTargetShort);
       }
-      if (navigator.clipboard?.writeText && shareUrl) {
-        await navigator.clipboard.writeText(shareUrl);
-        showTempMessage(copy.shareCopied);
-        return;
+      if (settings.reminders.naamJapNudges.enabled) {
+        parts.push(copy.summaries.remindersNudgesShort);
       }
-    } catch {
-      // User cancelled or clipboard unavailable
     }
-    showTempMessage(copy.shareCopied);
+    if (settings.mantraEnabled && settings.reminders.mantraDaily.enabled) {
+      parts.push(copy.mantraPracticeToggleTitle);
+    }
+    if (settings.brahmacharyaEnabled && settings.reminders.brahmacharyaDaily.enabled) {
+      parts.push(copy.brahmacharyaToggleTitle);
+    }
+    if (settings.sleepWakeEnabled && settings.reminders.wakeUpDaily.enabled) {
+      parts.push(copy.sleepWakeToggleTitle);
+    }
+    return parts.length > 0
+      ? `${copy.summaries.remindersOnPrefix} · ${parts.join(' + ')}`
+      : `${copy.summaries.remindersOnPrefix} · ${copy.summaries.remindersNoPractices}`;
+  }, [settings, naamPracticeVisible, copy]);
+
+  const appearanceSummary = useMemo(() => {
+    const themeLabel = copy.themeOptions[settings.themePreference];
+    const weekLabel = copy.weekStartOptions[settings.weekStart];
+    return `${themeLabel} · ${weekLabel}`;
+  }, [settings.themePreference, settings.weekStart, copy]);
+
+  const timerSummary = useMemo(() => {
+    const screenLabel =
+      settings.keepScreenOn && wakeLockSupported
+        ? copy.summaries.screenOnShort
+        : copy.summaries.screenAutoShort;
+    const pauseLabel = copy.summaries.pauseShort(
+      copy.pauseAtEachMalaOptions[settings.maalaPauseMode]
+    );
+    return `${screenLabel} · ${pauseLabel}`;
+  }, [settings.keepScreenOn, settings.maalaPauseMode, wakeLockSupported, copy]);
+
+  const languageSummary =
+    appLanguage === 'en' ? copy.appLanguageEnglish : copy.appLanguageHindi;
+
+  const subViewTitleMap: Record<SettingsSubView, string> = {
+    root: copy.title,
+    practices: copy.sections.practices,
+    reminders: copy.sections.reminders,
+    appearance: copy.sections.appearance,
+    timer: copy.sections.timer,
+    language: copy.sections.language,
+    account: copy.sections.account,
+    guru: copy.guruTitle,
+    support: copy.sections.support,
   };
 
   return (
-    <div className="absolute inset-0 z-50 bg-background flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="px-4 @[340px]:px-5 pt-3.5 pb-2.5 shrink-0">
-        <div className="flex items-center justify-between gap-2 h-11">
+    <div className="@container absolute inset-0 z-50 bg-background flex flex-col overflow-hidden">
+      {/* Scrollable container: header scrolls naturally with content */}
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto pb-8 flex flex-col [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {/* Header (matches Insights heading typography, spacing & border; scrolls with page) */}
+        <div className="px-4 @[340px]:px-6 pt-4 pb-3 flex items-center justify-between border-b border-divider shrink-0">
           <button
             type="button"
-            onClick={onBack}
-            aria-label={copy.backAria}
-            className="min-w-[44px] min-h-[44px] -ml-2 rounded-xl text-foreground flex items-center justify-center cursor-pointer tactile-utility tactile-focus"
+            onClick={() => (subView === 'root' ? onBack() : setSubView('root'))}
+            aria-label={
+              subView === 'root' ? copy.backAria : copy.backToSettingsAria
+            }
+            className="min-w-[44px] min-h-[44px] -ml-2 rounded-xl text-text-muted hover:text-foreground flex items-center justify-center tactile-utility tactile-focus cursor-pointer shrink-0"
           >
             <ChevronLeft size={22} />
           </button>
 
-          <h1 className="text-base font-semibold tracking-tight text-foreground">
-            {copy.title}
+          <h1 className="text-xl font-semibold text-foreground tracking-tight truncate">
+            {subViewTitleMap[subView]}
           </h1>
 
-          <div className="w-11 shrink-0" aria-hidden="true" />
+          <div className="w-11 h-11 shrink-0" aria-hidden="true" />
         </div>
-        <LotusDivider />
-      </div>
 
-      {/* Scrollable Settings Body */}
-      <div className="flex-1 overflow-y-auto px-4 @[340px]:px-5 pb-8 pt-2 flex flex-col gap-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {/* Hero Sadhana Card */}
-        <button
-          type="button"
-          onClick={onOpenTargetSheet}
-          className="w-full p-4 rounded-[24px] border border-border-subtle bg-surface shadow-card flex items-center gap-3.5 text-left tactile-row tactile-focus cursor-pointer"
-        >
-          <div className="w-14 h-14 rounded-full overflow-hidden shrink-0 border border-border-subtle">
-            <img
-              src="/logos/bhajan-tracker-mini-logo.png.png"
-              alt="Bhajan Tracker"
-              className="w-full h-full object-cover object-center scale-[1.18] origin-center"
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-text-muted">{copy.heroKicker}</p>
-            <p className="text-base font-semibold text-foreground tracking-tight truncate mt-0.5">
-              {formatHeroTarget(target)}
-            </p>
-            <p className="text-xs text-text-muted truncate mt-0.5">
-              {copy.heroNaamLine(activeMantra.name)} ·{' '}
-              <span className="text-accent-text font-medium">
-                {copy.heroEditTargetAction} →
-              </span>
-            </p>
-          </div>
-        </button>
-
-        {/* Quiet Inline Banner Toast */}
+        {/* Settings Content */}
+        <div className="px-4 @[340px]:px-5 pt-4 flex flex-col gap-5">
+        {/* Sticky Quiet Inline Feedback Toast */}
         <AnimatePresence>
           {feedbackBanner && (
             <motion.div
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              className="rounded-2xl bg-foreground text-background px-4 py-2.5 text-xs font-medium text-center"
+              role="status"
+              className="sticky top-1 z-30 shrink-0 rounded-2xl bg-action-bg text-action-fg px-4 py-2.5 text-xs font-semibold text-center shadow-lg"
             >
               {feedbackBanner}
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* 1. Sadhana & Goals */}
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-            {copy.sections.sadhana}
-          </h2>
-          <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
-            {/* Daily Target & Units */}
-            <button
-              type="button"
-              onClick={onOpenTargetSheet}
-              className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
-            >
+        {subView === 'root' && (
+          <>
+            {/* 1. Your Sadhana (Direct-open: Daily Target + Default Naam) */}
+            <section className="flex flex-col gap-2 shrink-0">
+              <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {copy.sections.sadhana}
+              </h2>
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+                <button
+                  type="button"
+                  onClick={onOpenTargetSheet}
+                  className="w-full p-4 flex items-center gap-3.5 text-left tactile-row tactile-focus cursor-pointer"
+                >
+                  <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 border border-border-subtle">
+                    <img
+                      src="/logos/bhajan-tracker-mini-logo.png.png"
+                      alt="Bhajan Tracker"
+                      className="w-full h-full object-cover object-center scale-[1.18] origin-center"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-text-muted">
+                        {copy.dailyTargetTitle}
+                      </span>
+                      <span className="text-xs text-accent-text font-semibold shrink-0">
+                        {copy.heroEditTargetAction} →
+                      </span>
+                    </div>
+                    <p className="text-[15px] font-semibold text-foreground tracking-tight mt-0.5 leading-snug">
+                      {formatHeroTarget(target, strings)}
+                    </p>
+                    <p className="text-[11px] text-text-muted mt-0.5 leading-snug">
+                      {copy.dailyTargetSubtitle}
+                    </p>
+                  </div>
+                </button>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setMantraListOpen((o) => !o)}
+                    aria-expanded={mantraListOpen}
+                    className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-secondary/20 text-foreground flex items-center justify-center shrink-0">
+                      <Sparkles size={17} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-foreground">
+                        {copy.defaultNaamTitle}
+                      </span>
+                      <span className="block text-xs text-text-muted truncate">
+                        {normalizeNaamDisplayText(activeMantra.name)}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
+                        mantraListOpen ? 'rotate-90' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {mantraListOpen && (
+                    <div className="px-4 pb-3 pt-1 flex flex-col gap-1 bg-surface-recessed border-t border-divider max-h-56 overflow-y-auto">
+                      {mantras.map((m) => {
+                        const isSelected = m.id === selectedMantraId;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => handleSelectMantra(m.id)}
+                            className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-xs font-medium cursor-pointer tactile-focus ${
+                              isSelected
+                                ? 'bg-action-bg text-action-fg font-semibold'
+                                : 'text-foreground hover:bg-surface-muted/60'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {normalizeNaamDisplayText(m.name)}
+                            </span>
+                            {isSelected && <Check size={14} className="shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* 2. Core Tap-to-Open Rows */}
+            <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+              <SettingsNavRow
+                icon={<Compass size={17} />}
+                title={copy.sections.practices}
+                summary={practicesSummary}
+                onClick={() => setSubView('practices')}
+              />
+              <SettingsNavRow
+                icon={<Bell size={17} />}
+                iconBgClass="bg-secondary/20"
+                title={copy.sections.reminders}
+                summary={remindersSummary}
+                onClick={() => setSubView('reminders')}
+              />
+              <SettingsNavRow
+                icon={<Palette size={17} />}
+                title={copy.sections.appearance}
+                summary={appearanceSummary}
+                onClick={() => setSubView('appearance')}
+              />
+              <SettingsNavRow
+                icon={<Sliders size={17} />}
+                title={copy.sections.timer}
+                summary={timerSummary}
+                onClick={() => setSubView('timer')}
+              />
+              <SettingsNavRow
+                icon={<Globe size={17} />}
+                title={copy.sections.language}
+                summary={languageSummary}
+                onClick={() => setSubView('language')}
+              />
+            </div>
+
+            {/* 3. Account & Guru */}
+            <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+              <SettingsNavRow
+                icon={<User size={17} />}
+                title={copy.sections.account}
+                summary={copy.accountSubtitle}
+                onClick={() => setSubView('account')}
+              />
+
+              <div>
+                <SettingsNavRow
+                  icon={<BookOpen size={17} />}
+                  title={copy.guruTitle}
+                  summary={activeGuruLabel}
+                  onClick={() => setSubView('guru')}
+                />
+                <p className="px-4 pb-3 -mt-1 text-[11px] text-text-muted leading-snug">
+                  {copy.guruPrivacyNote}
+                </p>
+              </div>
+            </div>
+
+            {/* 4. About & Support */}
+            <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card overflow-hidden">
+              <SettingsNavRow
+                icon={<Info size={17} />}
+                title={copy.sections.support}
+                summary={copy.summaries.supportSubtitle(copy.versionLabel)}
+                onClick={() => setSubView('support')}
+              />
+            </div>
+
+            {/* Quiet Footer */}
+            <footer className="shrink-0 pt-1 pb-2 flex items-center justify-center gap-1.5 text-xs text-text-muted">
+              <BrandTitle />
+              <span>· {copy.versionLabel}</span>
+            </footer>
+          </>
+        )}
+
+        {/* Sub-view 1: Practices */}
+        {subView === 'practices' && (
+          <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+            <div className="px-4 py-2.5 flex items-center gap-2.5 bg-surface-recessed/60">
+              <Compass size={14} className="text-accent-text shrink-0" />
+              <span className="text-[11px] text-text-muted">
+                {copy.practicesSubtitle}
+              </span>
+            </div>
+
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">
+                  {copy.naamJapToggleTitle}
+                </span>
+                <span className="block text-xs text-text-muted">
+                  {copy.naamJapToggleSubtitle}
+                </span>
+              </span>
+              <SettingsToggle
+                checked={settings.naamJapEnabled}
+                label={copy.naamJapToggleTitle}
+                onToggle={() => {
+                  const nextVal = !settings.naamJapEnabled;
+                  patchSettings({
+                    naamJapEnabled: nextVal,
+                    naamLogEnabled: nextVal,
+                    naamJapMerged: true,
+                    activeHomePractice:
+                      !nextVal && settings.mantraEnabled ? 'mantra' : 'naam',
+                  });
+                }}
+              />
+            </div>
+
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">
+                  {copy.mantraPracticeToggleTitle}
+                </span>
+                <span className="block text-xs text-text-muted leading-snug">
+                  {selectedGuruId === 'none'
+                    ? copy.mantraPracticeUninitiatedNote
+                    : copy.mantraPracticeToggleSubtitle}
+                </span>
+              </span>
+              <SettingsToggle
+                checked={settings.mantraEnabled}
+                label={copy.mantraPracticeToggleTitle}
+                onToggle={() =>
+                  patchSettings({
+                    mantraEnabled: !settings.mantraEnabled,
+                    activeHomePractice: !settings.mantraEnabled
+                      ? settings.activeHomePractice
+                      : 'naam',
+                  })
+                }
+              />
+            </div>
+
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">
+                  {copy.brahmacharyaToggleTitle}
+                </span>
+                <span className="block text-xs text-text-muted">
+                  {copy.brahmacharyaToggleSubtitle}
+                </span>
+              </span>
+              <SettingsToggle
+                checked={settings.brahmacharyaEnabled}
+                label={copy.brahmacharyaToggleTitle}
+                onToggle={() =>
+                  patchSettings({
+                    brahmacharyaEnabled: !settings.brahmacharyaEnabled,
+                  })
+                }
+              />
+            </div>
+
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">
+                  {copy.sleepWakeToggleTitle}
+                </span>
+                <span className="block text-xs text-text-muted">
+                  {copy.sleepWakeToggleSubtitle}
+                </span>
+              </span>
+              <SettingsToggle
+                checked={settings.sleepWakeEnabled}
+                label={copy.sleepWakeToggleTitle}
+                onToggle={() =>
+                  patchSettings({
+                    sleepWakeEnabled: !settings.sleepWakeEnabled,
+                  })
+                }
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Sub-view 2: Reminders */}
+        {subView === 'reminders' && (
+          <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+            <div className="px-4 py-3 flex items-center gap-3">
               <span className="w-9 h-9 rounded-full bg-secondary/20 text-foreground flex items-center justify-center shrink-0">
-                <Target size={17} />
+                <Bell size={17} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-foreground">
-                  {copy.dailyTargetTitle}
+                  {copy.remindersSection.masterTitle}
                 </span>
-                <span className="block text-xs text-text-muted truncate">
-                  {copy.dailyTargetSubtitle}
+                <span className="block text-xs text-text-muted leading-snug">
+                  {notificationPermission === 'unsupported'
+                    ? copy.notificationsUnsupported
+                    : notificationPermission === 'denied'
+                      ? copy.notificationsBlocked
+                      : copy.remindersSection.masterSubtitle}
                 </span>
               </span>
-              <span className="text-xs font-medium text-text-muted shrink-0">
-                {target ? STRINGS.onboarding3.units[target.unit] : copy.heroNoTarget}
+              <SettingsToggle
+                checked={settings.reminders.masterEnabled}
+                label={copy.remindersSection.masterTitle}
+                onToggle={handleToggleMasterReminders}
+              />
+            </div>
+
+            {!settings.reminders.masterEnabled ? (
+              <p className="px-4 py-3 text-xs text-text-muted leading-relaxed bg-surface-recessed/50">
+                {copy.remindersSection.masterOffNote}
+              </p>
+            ) : (
+              <>
+                <div className="px-4 py-3 flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Moon size={16} className="text-accent-text shrink-0" />
+                      <div className="min-w-0">
+                        <span className="block text-sm font-semibold text-foreground">
+                          {copy.remindersSection.quietHoursTitle}
+                        </span>
+                        <span className="block text-xs text-text-muted">
+                          {copy.remindersSection.quietHoursSubtitle}
+                        </span>
+                      </div>
+                    </div>
+                    <SettingsToggle
+                      checked={settings.reminders.quietHoursEnabled}
+                      label={copy.remindersSection.quietHoursTitle}
+                      onToggle={() =>
+                        patchReminders({
+                          quietHoursEnabled: !settings.reminders.quietHoursEnabled,
+                        })
+                      }
+                    />
+                  </div>
+
+                  {settings.reminders.quietHoursEnabled && (
+                    <div className="grid grid-cols-1 @[340px]:grid-cols-2 gap-2">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[11px] font-medium text-text-muted">
+                          {copy.remindersSection.quietStartLabel}
+                        </span>
+                        <SettingsTimePicker
+                          value={settings.reminders.quietStart}
+                          ariaLabel={copy.remindersSection.quietStartLabel}
+                          onChange={(t) => patchReminders({ quietStart: t })}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[11px] font-medium text-text-muted">
+                          {copy.remindersSection.quietEndLabel}
+                        </span>
+                        <SettingsTimePicker
+                          value={settings.reminders.quietEnd}
+                          ariaLabel={copy.remindersSection.quietEndLabel}
+                          onChange={(t) => patchReminders({ quietEnd: t })}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="block text-xs font-semibold text-foreground">
+                      {copy.remindersSection.vibrationLabel}
+                    </span>
+                    {!vibrationSupported && (
+                      <span className="block text-[11px] text-text-muted">
+                        {copy.remindersSection.vibrationUnsupported}
+                      </span>
+                    )}
+                  </div>
+                  <SettingsToggle
+                    checked={
+                      settings.reminders.vibrationEnabled && vibrationSupported
+                    }
+                    disabled={!vibrationSupported}
+                    label={copy.remindersSection.vibrationLabel}
+                    onToggle={() =>
+                      patchReminders({
+                        vibrationEnabled: !settings.reminders.vibrationEnabled,
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="px-4 py-3 flex flex-col gap-3 bg-surface-recessed/45">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    {copy.remindersSection.perPracticeHeading}
+                  </span>
+
+                  {!anyPracticeEnabled && (
+                    <p className="text-xs text-text-muted">
+                      {copy.remindersSection.allPracticesOffNote}
+                    </p>
+                  )}
+
+                  {naamPracticeVisible && (
+                    <>
+                      <PracticeReminderCard
+                        title={copy.remindersSection.naamTargetTitle}
+                        description={copy.remindersSection.naamTargetDescription}
+                        schedule={settings.reminders.naamJapTarget}
+                        titlePlaceholder={
+                          copy.remindersSection.customTitlePlaceholders.naamJap
+                        }
+                        messagePlaceholder={
+                          copy.remindersSection.customMessagePlaceholders.naamJap
+                        }
+                        timeAriaLabel={copy.remindersSection.naamTargetTimeLabel}
+                        statusNote={
+                          <p
+                            className={`text-[11px] font-medium leading-snug ${
+                              targetSuppressedToday
+                                ? 'text-accent-text'
+                                : 'text-text-muted'
+                            }`}
+                          >
+                            {targetSuppressedToday
+                              ? copy.remindersSection.naamTargetSuppressedNote
+                              : copy.remindersSection.naamTargetArmedNote(
+                                  formatTime12Hour(
+                                    settings.reminders.naamJapTarget.time
+                                  )
+                                )}
+                          </p>
+                        }
+                        onChange={(next) =>
+                          patchReminders({ naamJapTarget: next })
+                        }
+                      />
+
+                      <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 flex flex-col gap-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="block text-xs font-semibold text-foreground">
+                              {copy.remindersSection.naamNudgesTitle}
+                            </span>
+                            <span className="block text-[11px] text-text-muted mt-0.5 leading-snug">
+                              {copy.remindersSection.naamNudgesDescription}
+                            </span>
+                          </div>
+                          <SettingsToggle
+                            checked={settings.reminders.naamJapNudges.enabled}
+                            label={copy.remindersSection.naamNudgesTitle}
+                            onToggle={() =>
+                              patchReminders({
+                                naamJapNudges: {
+                                  ...settings.reminders.naamJapNudges,
+                                  enabled:
+                                    !settings.reminders.naamJapNudges.enabled,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+
+                        {settings.reminders.naamJapNudges.enabled && (
+                          <div className="flex flex-col gap-3 pt-1 border-t border-divider">
+                            <div className="flex flex-col gap-1.5">
+                              <span className="text-[11px] font-medium text-text-muted">
+                                {copy.remindersSection.naamNudgesIntervalLabel}
+                              </span>
+                              <div className="grid grid-cols-2 @[340px]:grid-cols-4 gap-1.5">
+                                {(
+                                  [
+                                    '30m',
+                                    '1h',
+                                    '2h',
+                                    'custom',
+                                  ] as KeepChantingInterval[]
+                                ).map((interval) => {
+                                  const active =
+                                    settings.reminders.naamJapNudges.interval ===
+                                    interval;
+                                  return (
+                                    <button
+                                      key={interval}
+                                      type="button"
+                                      aria-pressed={active}
+                                      onClick={() =>
+                                        patchReminders({
+                                          naamJapNudges: {
+                                            ...settings.reminders.naamJapNudges,
+                                            interval,
+                                          },
+                                        })
+                                      }
+                                      className={`min-h-[44px] px-1 rounded-xl text-[11px] font-semibold border tactile-secondary tactile-focus cursor-pointer whitespace-nowrap ${
+                                        active
+                                          ? 'bg-action-bg text-action-fg border-border-action'
+                                          : 'bg-surface-recessed text-foreground border-border-subtle'
+                                      }`}
+                                    >
+                                      {
+                                        copy.remindersSection.naamNudgesIntervals[
+                                          interval
+                                        ]
+                                      }
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 @[340px]:grid-cols-2 gap-2">
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[11px] font-medium text-text-muted">
+                                  {
+                                    copy.remindersSection
+                                      .naamNudgesWindowStartLabel
+                                  }
+                                </span>
+                                <SettingsTimePicker
+                                  value={
+                                    settings.reminders.naamJapNudges.windowStart
+                                  }
+                                  ariaLabel={
+                                    copy.remindersSection
+                                      .naamNudgesWindowStartLabel
+                                  }
+                                  onChange={(t) =>
+                                    patchReminders({
+                                      naamJapNudges: {
+                                        ...settings.reminders.naamJapNudges,
+                                        windowStart: t,
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[11px] font-medium text-text-muted">
+                                  {
+                                    copy.remindersSection
+                                      .naamNudgesWindowEndLabel
+                                  }
+                                </span>
+                                <SettingsTimePicker
+                                  value={
+                                    settings.reminders.naamJapNudges.windowEnd
+                                  }
+                                  ariaLabel={
+                                    copy.remindersSection
+                                      .naamNudgesWindowEndLabel
+                                  }
+                                  onChange={(t) =>
+                                    patchReminders({
+                                      naamJapNudges: {
+                                        ...settings.reminders.naamJapNudges,
+                                        windowEnd: t,
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="block text-[11px] font-medium text-text-muted">
+                                  {copy.remindersSection.naamNudgesCapLabel}
+                                </span>
+                                <span className="block text-xs font-semibold text-foreground tabular-nums">
+                                  {copy.remindersSection.naamNudgesCapValue(
+                                    formatNumber(
+                                      settings.reminders.naamJapNudges.dailyCap
+                                    )
+                                  )}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  aria-label={
+                                    copy.remindersSection
+                                      .naamNudgesCapDecreaseAria
+                                  }
+                                  onClick={() =>
+                                    patchReminders({
+                                      naamJapNudges: {
+                                        ...settings.reminders.naamJapNudges,
+                                        dailyCap: Math.max(
+                                          1,
+                                          settings.reminders.naamJapNudges
+                                            .dailyCap - 1
+                                        ),
+                                      },
+                                    })
+                                  }
+                                  className="w-11 h-11 rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
+                                >
+                                  <Minus size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={
+                                    copy.remindersSection
+                                      .naamNudgesCapIncreaseAria
+                                  }
+                                  onClick={() =>
+                                    patchReminders({
+                                      naamJapNudges: {
+                                        ...settings.reminders.naamJapNudges,
+                                        dailyCap: Math.min(
+                                          24,
+                                          settings.reminders.naamJapNudges
+                                            .dailyCap + 1
+                                        ),
+                                      },
+                                    })
+                                  }
+                                  className="w-11 h-11 rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
+                                >
+                                  <Plus size={14} />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-divider">
+                              <span
+                                className={`text-[11px] font-medium flex-1 min-w-[140px] ${
+                                  nudgesActive
+                                    ? 'text-foreground'
+                                    : 'text-text-muted'
+                                }`}
+                              >
+                                {nudgesPausedToday
+                                  ? copy.remindersSection.naamNudgesPausedNote
+                                  : copy.remindersSection.naamNudgesActiveNote}
+                              </span>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  patchReminders({
+                                    naamJapNudges: {
+                                      ...settings.reminders.naamJapNudges,
+                                      pausedDate: nudgesPausedToday
+                                        ? null
+                                        : todayStr,
+                                    },
+                                  })
+                                }
+                                className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 tactile-secondary tactile-focus cursor-pointer shrink-0 ${
+                                  nudgesPausedToday
+                                    ? 'bg-action-bg text-action-fg border-border-action'
+                                    : 'bg-surface-recessed text-foreground border-border-subtle'
+                                }`}
+                              >
+                                <PauseCircle size={14} />
+                                <span>
+                                  {nudgesPausedToday
+                                    ? copy.remindersSection.resumeNudgesButton
+                                    : copy.remindersSection.pauseForTodayButton}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+
+                  {settings.mantraEnabled && (
+                    <PracticeReminderCard
+                      title={copy.remindersSection.mantraDailyTitle}
+                      description={copy.remindersSection.mantraDailyDescription}
+                      schedule={settings.reminders.mantraDaily}
+                      titlePlaceholder={
+                        copy.remindersSection.customTitlePlaceholders.mantra
+                      }
+                      messagePlaceholder={
+                        copy.remindersSection.customMessagePlaceholders.mantra
+                      }
+                      timeAriaLabel={copy.remindersSection.mantraDailyTitle}
+                      onChange={(next) => patchReminders({ mantraDaily: next })}
+                    />
+                  )}
+
+                  {settings.brahmacharyaEnabled && (
+                    <PracticeReminderCard
+                      title={copy.remindersSection.brahmacharyaDailyTitle}
+                      description={
+                        copy.remindersSection.brahmacharyaDailyDescription
+                      }
+                      schedule={settings.reminders.brahmacharyaDaily}
+                      titlePlaceholder={
+                        copy.remindersSection.customTitlePlaceholders.brahmacharya
+                      }
+                      messagePlaceholder={
+                        copy.remindersSection.customMessagePlaceholders
+                          .brahmacharya
+                      }
+                      timeAriaLabel={
+                        copy.remindersSection.brahmacharyaDailyTitle
+                      }
+                      onChange={(next) =>
+                        patchReminders({ brahmacharyaDaily: next })
+                      }
+                    />
+                  )}
+
+                  {settings.sleepWakeEnabled && (
+                    <PracticeReminderCard
+                      title={copy.remindersSection.wakeUpDailyTitle}
+                      description={copy.remindersSection.wakeUpDailyDescription}
+                      schedule={settings.reminders.wakeUpDaily}
+                      titlePlaceholder={
+                        copy.remindersSection.customTitlePlaceholders.wakeUp
+                      }
+                      messagePlaceholder={
+                        copy.remindersSection.customMessagePlaceholders.wakeUp
+                      }
+                      timeAriaLabel={copy.remindersSection.wakeUpDailyTitle}
+                      onChange={(next) => patchReminders({ wakeUpDaily: next })}
+                    />
+                  )}
+
+                  <p className="text-[11px] text-text-muted leading-relaxed px-0.5">
+                    {copy.notificationsHonestNote}
+                  </p>
+                </div>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowRemindersNotice(true)}
+              className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+            >
+              <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                <BellOff size={17} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground leading-snug">
+                  {copy.remindersTroubleRow.title}
+                </span>
+                <span className="block text-xs text-text-muted leading-snug">
+                  {copy.remindersTroubleRow.subtitle}
+                </span>
               </span>
               <ChevronRight size={16} className="text-text-muted shrink-0" />
             </button>
-
-            {/* Your Current Practices — Centralized Visibility Toggles */}
-            <div className="px-4 py-3 flex flex-col gap-3">
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
-                  <Compass size={17} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {copy.currentPracticesTitle}
-                  </span>
-                  <span className="block text-xs text-text-muted">
-                    {copy.currentPracticesSubtitle}
-                  </span>
-                </span>
-              </div>
-
-              <div className="rounded-2xl border border-border-subtle bg-surface-recessed divide-y divide-divider">
-                {/* 1. Naam Jap Section */}
-                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold text-foreground">
-                      {copy.naamJapToggleTitle}
-                    </span>
-                    <span className="block text-[11px] text-text-muted">
-                      {copy.naamJapToggleSubtitle}
-                    </span>
-                  </span>
-                  <SettingsToggle
-                    checked={settings.naamJapEnabled}
-                    label={copy.naamJapToggleTitle}
-                    onToggle={() =>
-                      patchSettings({
-                        naamJapEnabled: !settings.naamJapEnabled,
-                      })
-                    }
-                  />
-                </div>
-
-                {/* 2. Naam Log */}
-                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold text-foreground">
-                      {copy.naamLogToggleTitle}
-                    </span>
-                    <span className="block text-[11px] text-text-muted">
-                      {copy.naamLogToggleSubtitle}
-                    </span>
-                  </span>
-                  <SettingsToggle
-                    checked={settings.naamLogEnabled}
-                    label={copy.naamLogToggleTitle}
-                    onToggle={() =>
-                      patchSettings({
-                        naamLogEnabled: !settings.naamLogEnabled,
-                        activeHomePractice: !settings.naamLogEnabled
-                          ? settings.activeHomePractice
-                          : settings.mantraEnabled
-                            ? 'mantra'
-                            : 'naam',
-                      })
-                    }
-                  />
-                </div>
-
-                {/* 3. Mantra Practice */}
-                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold text-foreground">
-                      {copy.mantraPracticeToggleTitle}
-                    </span>
-                    <span className="block text-[11px] text-text-muted">
-                      {selectedGuruId === 'none'
-                        ? copy.mantraPracticeUninitiatedNote
-                        : copy.mantraPracticeToggleSubtitle}
-                    </span>
-                  </span>
-                  <SettingsToggle
-                    checked={settings.mantraEnabled}
-                    label={copy.mantraPracticeToggleTitle}
-                    onToggle={() =>
-                      patchSettings({
-                        mantraEnabled: !settings.mantraEnabled,
-                        activeHomePractice: !settings.mantraEnabled
-                          ? settings.activeHomePractice
-                          : 'naam',
-                      })
-                    }
-                  />
-                </div>
-
-                {/* 4. Brahmacharya */}
-                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold text-foreground">
-                      {copy.brahmacharyaToggleTitle}
-                    </span>
-                    <span className="block text-[11px] text-text-muted">
-                      {copy.brahmacharyaToggleSubtitle}
-                    </span>
-                  </span>
-                  <SettingsToggle
-                    checked={settings.brahmacharyaEnabled}
-                    label={copy.brahmacharyaToggleTitle}
-                    onToggle={() =>
-                      patchSettings({
-                        brahmacharyaEnabled: !settings.brahmacharyaEnabled,
-                      })
-                    }
-                  />
-                </div>
-
-                {/* 5. Sleep & Wake-up */}
-                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold text-foreground">
-                      {copy.sleepWakeToggleTitle}
-                    </span>
-                    <span className="block text-[11px] text-text-muted">
-                      {copy.sleepWakeToggleSubtitle}
-                    </span>
-                  </span>
-                  <SettingsToggle
-                    checked={settings.sleepWakeEnabled}
-                    label={copy.sleepWakeToggleTitle}
-                    onToggle={() =>
-                      patchSettings({
-                        sleepWakeEnabled: !settings.sleepWakeEnabled,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Default Naam */}
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedPanel((p) => (p === 'mantra' ? null : 'mantra'))
-                }
-                aria-expanded={expandedPanel === 'mantra'}
-                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
-              >
-                <span className="w-9 h-9 rounded-full bg-secondary/20 text-foreground flex items-center justify-center shrink-0">
-                  <Sparkles size={17} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {copy.defaultNaamTitle}
-                  </span>
-                  <span className="block text-xs text-text-muted truncate">
-                    {activeMantra.name}
-                  </span>
-                </span>
-                <ChevronRight
-                  size={16}
-                  className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
-                    expandedPanel === 'mantra' ? 'rotate-90' : ''
-                  }`}
-                />
-              </button>
-
-              {expandedPanel === 'mantra' && (
-                <div className="px-4 pb-3 pt-1 flex flex-col gap-1 bg-surface-recessed border-t border-divider max-h-56 overflow-y-auto">
-                  {mantras.map((m) => {
-                    const isSelected = m.id === selectedMantraId;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => handleSelectMantra(m.id)}
-                        className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-xs font-medium cursor-pointer tactile-focus ${
-                          isSelected
-                            ? 'bg-action-bg text-action-fg font-semibold'
-                            : 'text-foreground hover:bg-surface-muted/60'
-                        }`}
-                      >
-                        <span className="truncate">{m.name}</span>
-                        {isSelected && <Check size={14} className="shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </div>
-        </section>
+        )}
 
-        {/* 2. Appearance & Display */}
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-            {copy.sections.appearance}
-          </h2>
-          <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
-            {/* Theme: Light | Dark | System */}
+        {/* Sub-view 3: Appearance & Feel */}
+        {subView === 'appearance' && (
+          <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
             <div className="px-4 py-3 flex flex-col gap-2.5">
               <div className="flex items-center gap-3">
                 <span className="w-9 h-9 rounded-full bg-secondary/20 text-foreground flex items-center justify-center shrink-0">
@@ -655,7 +1537,7 @@ export function SettingsScreen({
                       key={opt}
                       type="button"
                       onClick={() => patchSettings({ themePreference: opt })}
-                      className={`flex-1 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer tactile-focus transition-colors ${
+                      className={`flex-1 min-h-[40px] rounded-lg text-[11px] @[340px]:text-xs font-semibold cursor-pointer tactile-focus transition-colors motion-reduce:transition-none ${
                         active
                           ? 'bg-action-bg text-action-fg'
                           : 'text-text-muted hover:text-foreground'
@@ -668,74 +1550,6 @@ export function SettingsScreen({
               </div>
             </div>
 
-            {/* Motion & Feedback */}
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedPanel((p) => (p === 'motion' ? null : 'motion'))
-                }
-                aria-expanded={expandedPanel === 'motion'}
-                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
-              >
-                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
-                  <Sparkles size={17} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {copy.motionTitle}
-                  </span>
-                  <span className="block text-xs text-text-muted truncate">
-                    {osReducedMotion
-                      ? copy.motionOsReduced
-                      : settings.alwaysReduceMotion
-                        ? copy.motionAlwaysReduce
-                        : copy.tactileFeedbackLabel}
-                  </span>
-                </span>
-                <ChevronRight
-                  size={16}
-                  className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
-                    expandedPanel === 'motion' ? 'rotate-90' : ''
-                  }`}
-                />
-              </button>
-
-              {expandedPanel === 'motion' && (
-                <div className="px-4 py-2.5 bg-surface-recessed border-t border-divider flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-foreground">
-                      {copy.motionAlwaysReduce}
-                    </span>
-                    <SettingsToggle
-                      checked={settings.alwaysReduceMotion}
-                      label={copy.motionAlwaysReduce}
-                      onToggle={() =>
-                        patchSettings({
-                          alwaysReduceMotion: !settings.alwaysReduceMotion,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-foreground">
-                      {copy.tactileFeedbackLabel}
-                    </span>
-                    <SettingsToggle
-                      checked={settings.tactileFeedback}
-                      label={copy.tactileFeedbackLabel}
-                      onToggle={() =>
-                        patchSettings({
-                          tactileFeedback: !settings.tactileFeedback,
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Week Start: Monday | Sunday */}
             <div className="px-4 py-3 flex flex-col gap-2.5">
               <div className="flex items-center gap-3">
                 <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
@@ -753,7 +1567,7 @@ export function SettingsScreen({
                       key={opt}
                       type="button"
                       onClick={() => patchSettings({ weekStart: opt })}
-                      className={`flex-1 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer tactile-focus transition-colors ${
+                      className={`flex-1 min-h-[40px] rounded-lg text-[11px] @[340px]:text-xs font-semibold cursor-pointer tactile-focus transition-colors motion-reduce:transition-none ${
                         active
                           ? 'bg-action-bg text-action-fg'
                           : 'text-text-muted hover:text-foreground'
@@ -765,16 +1579,107 @@ export function SettingsScreen({
                 })}
               </div>
             </div>
-          </div>
-        </section>
 
-        {/* 3. Timer & Session Controls */}
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-            {copy.sections.timer}
-          </h2>
-          <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
-            {/* Keep Screen On */}
+            <div className="px-4 py-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                    <Sparkles size={17} />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-sm font-semibold text-foreground">
+                      {copy.pressAnimationTitle}
+                    </span>
+                    <span className="block text-xs text-text-muted leading-snug">
+                      {osReducedMotion
+                        ? copy.motionOsReducedNote
+                        : copy.pressAnimationSubtitle}
+                    </span>
+                  </div>
+                </div>
+                <SettingsToggle
+                  checked={settings.tactileFeedback}
+                  label={copy.pressAnimationTitle}
+                  onToggle={() =>
+                    patchSettings({
+                      tactileFeedback: !settings.tactileFeedback,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="pl-12 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-text-muted">
+                  {copy.alwaysReduceMotionLabel}
+                </span>
+                <SettingsToggle
+                  checked={settings.alwaysReduceMotion}
+                  label={copy.alwaysReduceMotionLabel}
+                  onToggle={() =>
+                    patchSettings({
+                      alwaysReduceMotion: !settings.alwaysReduceMotion,
+                    })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                  <Smartphone size={17} />
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-sm font-semibold text-foreground">
+                    {copy.hapticVibrationTitle}
+                  </span>
+                  <span className="block text-xs text-text-muted leading-snug">
+                    {vibrationSupported
+                      ? copy.hapticVibrationSubtitle
+                      : copy.vibrationUnsupported}
+                  </span>
+                </div>
+              </div>
+              <SettingsToggle
+                checked={settings.vibrationFeedback && vibrationSupported}
+                disabled={!vibrationSupported}
+                label={copy.hapticVibrationTitle}
+                onToggle={() =>
+                  patchSettings({
+                    vibrationFeedback: !settings.vibrationFeedback,
+                  })
+                }
+              />
+            </div>
+
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                  <Volume2 size={17} />
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-sm font-semibold text-foreground">
+                    {copy.soundTitle}
+                  </span>
+                  <span className="block text-xs text-text-muted leading-snug">
+                    {copy.soundSubtitle}
+                  </span>
+                </div>
+              </div>
+              <SettingsToggle
+                checked={settings.soundCues}
+                label={copy.soundTitle}
+                onToggle={() =>
+                  patchSettings({ soundCues: !settings.soundCues })
+                }
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Sub-view 4: Timer & Sessions */}
+        {subView === 'timer' && (
+          <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
             <div className="px-4 py-3 flex items-center gap-3">
               <span className="w-9 h-9 rounded-full bg-secondary/20 text-foreground flex items-center justify-center shrink-0">
                 <SunMoon size={17} />
@@ -799,149 +1704,61 @@ export function SettingsScreen({
               />
             </div>
 
-            {/* Sound & Vibration */}
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedPanel((p) => (p === 'sound' ? null : 'sound'))
-                }
-                aria-expanded={expandedPanel === 'sound'}
-                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
-              >
-                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
-                  <Volume2 size={17} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {copy.soundVibrationTitle}
-                  </span>
-                  <span className="block text-xs text-text-muted truncate">
-                    {vibrationSupported
-                      ? copy.vibrationLabel
-                      : copy.vibrationUnsupported}
-                  </span>
-                </span>
-                <ChevronRight
-                  size={16}
-                  className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
-                    expandedPanel === 'sound' ? 'rotate-90' : ''
-                  }`}
-                />
-              </button>
-
-              {expandedPanel === 'sound' && (
-                <div className="px-4 py-2.5 bg-surface-recessed border-t border-divider flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="block text-xs font-medium text-foreground">
-                        {copy.soundCuesLabel}
-                      </span>
-                      <span className="block text-[11px] text-text-muted">
-                        {copy.soundCuesNote}
-                      </span>
-                    </div>
-                    <SettingsToggle
-                      checked={settings.soundCues}
-                      label={copy.soundCuesLabel}
-                      onToggle={() =>
-                        patchSettings({ soundCues: !settings.soundCues })
-                      }
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="block text-xs font-medium text-foreground">
-                        {copy.vibrationLabel}
-                      </span>
-                      {!vibrationSupported && (
-                        <span className="block text-[11px] text-text-muted">
-                          {copy.vibrationUnsupported}
-                        </span>
-                      )}
-                    </div>
-                    <SettingsToggle
-                      checked={settings.vibrationFeedback && vibrationSupported}
-                      disabled={!vibrationSupported}
-                      label={copy.vibrationLabel}
-                      onToggle={() =>
-                        patchSettings({
-                          vibrationFeedback: !settings.vibrationFeedback,
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Completion Behaviour */}
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedPanel((p) =>
-                    p === 'completion' ? null : 'completion'
-                  )
-                }
-                aria-expanded={expandedPanel === 'completion'}
-                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
-              >
+            <div className="px-4 py-3 flex flex-col gap-2.5">
+              <div className="flex items-center gap-3">
                 <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
                   <Sliders size={17} />
                 </span>
-                <span className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <span className="block text-sm font-semibold text-foreground">
-                    {copy.completionTitle}
+                    {copy.pauseAtEachMalaTitle}
                   </span>
-                  <span className="block text-xs text-text-muted truncate">
-                    {copy.maalaHoldLabel}
+                  <span className="block text-xs text-text-muted">
+                    {copy.pauseAtEachMalaSubtitle}
                   </span>
-                </span>
-                <ChevronRight
-                  size={16}
-                  className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
-                    expandedPanel === 'completion' ? 'rotate-90' : ''
-                  }`}
-                />
-              </button>
-
-              {expandedPanel === 'completion' && (
-                <div className="px-4 py-2.5 bg-surface-recessed border-t border-divider flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-foreground">
-                      {copy.maalaHoldLabel}
-                    </span>
-                    <SettingsToggle
-                      checked={settings.maalaCompletionHold}
-                      label={copy.maalaHoldLabel}
-                      onToggle={() =>
-                        patchSettings({
-                          maalaCompletionHold: !settings.maalaCompletionHold,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-foreground">
-                      {copy.timerAutoModalLabel}
-                    </span>
-                    <SettingsToggle
-                      checked={settings.timerCompletionAutoModal}
-                      label={copy.timerAutoModalLabel}
-                      onToggle={() =>
-                        patchSettings({
-                          timerCompletionAutoModal:
-                            !settings.timerCompletionAutoModal,
-                        })
-                      }
-                    />
-                  </div>
                 </div>
-              )}
+              </div>
+              <div className="flex p-1 rounded-xl bg-surface-muted border border-border-subtle gap-1">
+                {(['off', 'short', 'long'] as MaalaPauseMode[]).map((mode) => {
+                  const active = settings.maalaPauseMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() =>
+                        patchSettings({
+                          maalaPauseMode: mode,
+                          maalaCompletionHold: mode !== 'off',
+                        })
+                      }
+                      className={`flex-1 min-h-[40px] rounded-lg text-[11px] @[340px]:text-xs font-semibold cursor-pointer tactile-focus transition-colors motion-reduce:transition-none ${
+                        active
+                          ? 'bg-action-bg text-action-fg'
+                          : 'text-text-muted hover:text-foreground'
+                      }`}
+                    >
+                      {copy.pauseAtEachMalaOptions[mode]}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Reset / Rollover Info (Read-only) */}
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-foreground">
+                {copy.timerAutoModalLabel}
+              </span>
+              <SettingsToggle
+                checked={settings.timerCompletionAutoModal}
+                label={copy.timerAutoModalLabel}
+                onToggle={() =>
+                  patchSettings({
+                    timerCompletionAutoModal: !settings.timerCompletionAutoModal,
+                  })
+                }
+              />
+            </div>
+
             <div className="px-4 py-3 flex items-start gap-3">
               <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
                 <RotateCcw size={17} />
@@ -956,476 +1773,145 @@ export function SettingsScreen({
               </span>
             </div>
           </div>
-        </section>
+        )}
 
-        {/* 4. Language & Guidance */}
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-            {copy.sections.language}
-          </h2>
-          <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
-            {/* App Language */}
-            <div className="px-4 py-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
-                  <Globe size={17} />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {copy.appLanguageTitle}
-                  </span>
-                  <span className="block text-xs text-text-muted truncate">
-                    {appLanguage === 'en'
-                      ? copy.appLanguageEnglish
-                      : copy.appLanguageHindiHint}
-                  </span>
-                </div>
-              </div>
-              <div className="flex p-1 rounded-xl bg-surface-muted border border-border-subtle gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAppLanguage('en');
-                    try {
-                      localStorage.setItem('bhakti_language', 'en');
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold cursor-pointer tactile-focus ${
-                    appLanguage === 'en'
-                      ? 'bg-action-bg text-action-fg'
-                      : 'text-text-muted'
-                  }`}
-                >
-                  EN
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  title={copy.appLanguageHindiHint}
-                  className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-text-muted/50 cursor-not-allowed"
-                >
-                  HI
-                </button>
-              </div>
-            </div>
-
-            {/* Notifications & Alarms */}
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedPanel((p) =>
-                    p === 'notifications' ? null : 'notifications'
-                  )
-                }
-                aria-expanded={expandedPanel === 'notifications'}
-                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+        {/* Sub-view 5: Language */}
+        {subView === 'language' && (
+          <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+            <button
+              type="button"
+              onClick={() => patchSettings({ language: 'en' })}
+              className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+            >
+              <span
+                className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                  appLanguage === 'en'
+                    ? 'bg-secondary/20 text-foreground'
+                    : 'bg-surface-muted text-foreground'
+                }`}
               >
-                <span className="w-9 h-9 rounded-full bg-secondary/20 text-foreground flex items-center justify-center shrink-0">
-                  <Bell size={17} />
+                <Globe size={17} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground leading-snug">
+                  {copy.appLanguageEnglish}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {copy.notificationsTitle}
-                  </span>
-                  <span className="block text-xs text-text-muted truncate">
-                    {notificationPermission === 'unsupported'
-                      ? copy.notificationsUnsupported
-                      : notificationPermission === 'denied'
-                        ? copy.notificationsBlocked
-                        : copy.notificationsSubtitle}
-                  </span>
-                </span>
-                <ChevronRight
-                  size={16}
-                  className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
-                    expandedPanel === 'notifications' ? 'rotate-90' : ''
-                  }`}
-                />
-              </button>
-
-              {expandedPanel === 'notifications' && (
-                <div className="px-4 py-3.5 bg-surface-recessed border-t border-divider flex flex-col gap-4">
-                  {/* Feature 1: Enable Naam Jap Reminders */}
-                  <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 flex flex-col gap-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="block text-xs font-semibold text-foreground">
-                          {copy.naamJapReminders.title}
-                        </span>
-                        <span className="block text-[11px] text-text-muted mt-0.5">
-                          {copy.naamJapReminders.description}
-                        </span>
-                      </div>
-                      <SettingsToggle
-                        checked={
-                          settings.naamJapReminderEnabled &&
-                          notificationsSupported &&
-                          notificationPermission !== 'denied'
-                        }
-                        label={copy.naamJapReminders.title}
-                        onToggle={() => handleToggleReminderType('naamJap')}
-                      />
-                    </div>
-
-                    {/* Reminder Frequency */}
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[11px] font-medium text-text-muted">
-                        {copy.naamJapReminders.frequencyLabel}
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(
-                          ['1h', '2h', '3h', '4h', 'custom'] as NaamJapReminderFrequency[]
-                        ).map((freq) => {
-                          const active = settings.naamJapFrequency === freq;
-                          return (
-                            <button
-                              key={freq}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() =>
-                                patchSettings({ naamJapFrequency: freq })
-                              }
-                              className={`min-h-[40px] px-3 py-1.5 rounded-full text-xs font-semibold border tactile-secondary tactile-focus cursor-pointer ${
-                                active
-                                  ? 'bg-action-bg text-action-fg border-border-action'
-                                  : 'bg-surface-recessed text-foreground border-border-subtle'
-                              }`}
-                            >
-                              {copy.naamJapReminders.frequencies[freq]}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Conditional Custom Reminder Window */}
-                    {settings.naamJapFrequency === 'custom' && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-medium text-text-muted">
-                            {copy.naamJapReminders.startTimeLabel}
-                          </span>
-                          <input
-                            type="time"
-                            value={settings.naamJapCustomStart}
-                            onChange={(e) =>
-                              patchSettings({
-                                naamJapCustomStart: e.target.value,
-                              })
-                            }
-                            className="w-full min-h-[42px] px-2.5 rounded-xl bg-surface-recessed border border-border-subtle text-xs text-foreground outline-none focus:border-primary"
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-medium text-text-muted">
-                            {copy.naamJapReminders.endTimeLabel}
-                          </span>
-                          <input
-                            type="time"
-                            value={settings.naamJapCustomEnd}
-                            onChange={(e) =>
-                              patchSettings({
-                                naamJapCustomEnd: e.target.value,
-                              })
-                            }
-                            className="w-full min-h-[42px] px-2.5 rounded-xl bg-surface-recessed border border-border-subtle text-xs text-foreground outline-none focus:border-primary"
-                          />
-                        </label>
-                      </div>
-                    )}
-
-                    {/* Notification Sound + Try Now */}
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[11px] font-medium text-text-muted">
-                        {copy.naamJapReminders.soundLabel}
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(
-                          [
-                            'tune1',
-                            'tune2',
-                            'tune3',
-                            'tune4',
-                            'tune5',
-                            'silent',
-                          ] as NaamJapReminderSound[]
-                        ).map((sound) => {
-                          const active = settings.naamJapSound === sound;
-                          return (
-                            <button
-                              key={sound}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => patchSettings({ naamJapSound: sound })}
-                              className={`min-h-[38px] px-2.5 py-1 rounded-full text-xs font-semibold border tactile-secondary tactile-focus cursor-pointer ${
-                                active
-                                  ? 'bg-action-bg text-action-fg border-border-action'
-                                  : 'bg-surface-recessed text-foreground border-border-subtle'
-                              }`}
-                            >
-                              {copy.naamJapReminders.sounds[sound]}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleTryNaamJapSound}
-                        className="mt-1 self-start min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground tactile-secondary tactile-focus cursor-pointer flex items-center gap-1.5"
-                      >
-                        <Volume2 size={14} />
-                        <span>{copy.naamJapReminders.tryNowButton}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Feature 2: Enable Daily Check-In Reminders */}
-                  <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 flex flex-col gap-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="block text-xs font-semibold text-foreground">
-                          {copy.dailyCheckInReminders.title}
-                        </span>
-                        <span className="block text-[11px] text-text-muted mt-0.5">
-                          {copy.dailyCheckInReminders.description}
-                        </span>
-                      </div>
-                      <SettingsToggle
-                        checked={
-                          settings.dailyCheckInEnabled &&
-                          notificationsSupported &&
-                          notificationPermission !== 'denied'
-                        }
-                        label={copy.dailyCheckInReminders.title}
-                        onToggle={() => handleToggleReminderType('dailyCheckIn')}
-                      />
-                    </div>
-
-                    {/* Repeat On (Mon-Sun multi-select) */}
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[11px] font-medium text-text-muted">
-                        {copy.dailyCheckInReminders.repeatOnLabel}
-                      </span>
-                      <div className="grid grid-cols-7 gap-1">
-                        {ALL_REMINDER_WEEKDAYS.map((day) => {
-                          const active = settings.dailyCheckInDays.includes(day);
-                          return (
-                            <button
-                              key={day}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => handleToggleCheckInDay(day)}
-                              className={`min-h-[40px] rounded-xl text-[10px] @[340px]:text-[11px] font-semibold border tactile-secondary tactile-focus cursor-pointer flex items-center justify-center ${
-                                active
-                                  ? 'bg-action-bg text-action-fg border-border-action'
-                                  : 'bg-surface-recessed text-text-muted border-border-subtle'
-                              }`}
-                            >
-                              {day}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Reminder Time + Dynamic 12h Helper */}
-                    <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor="daily-checkin-time"
-                        className="text-[11px] font-medium text-text-muted"
-                      >
-                        {copy.dailyCheckInReminders.timeLabel}
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <Clock size={14} className="text-text-muted shrink-0" />
-                        <input
-                          id="daily-checkin-time"
-                          type="time"
-                          value={settings.dailyCheckInTime}
-                          onChange={(e) => {
-                            if (e.target.value) {
-                              patchSettings({ dailyCheckInTime: e.target.value });
-                            }
-                          }}
-                          className="min-h-[42px] px-3 rounded-xl bg-surface-recessed border border-border-subtle text-xs text-foreground outline-none focus:border-primary"
-                        />
-                      </div>
-                      <p className="text-[11px] font-medium text-accent-text mt-0.5">
-                        {copy.dailyCheckInReminders.timeHelper(
-                          formatTime12Hour(settings.dailyCheckInTime)
-                        )}
-                      </p>
-                    </div>
-
-                    {/* Notification Title & Message */}
-                    <div className="flex flex-col gap-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[11px] font-medium text-text-muted">
-                          {copy.dailyCheckInReminders.notifTitleLabel}
-                        </span>
-                        <input
-                          type="text"
-                          value={settings.dailyCheckInTitle}
-                          onChange={(e) =>
-                            patchSettings({ dailyCheckInTitle: e.target.value })
-                          }
-                          placeholder={DEFAULT_CHECKIN_TITLE}
-                          className="w-full min-h-[42px] px-3 rounded-xl bg-surface-recessed border border-border-subtle text-xs text-foreground placeholder:text-text-muted outline-none focus:border-primary"
-                        />
-                      </label>
-
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[11px] font-medium text-text-muted">
-                          {copy.dailyCheckInReminders.notifMessageLabel}
-                        </span>
-                        <textarea
-                          rows={2}
-                          value={settings.dailyCheckInMessage}
-                          onChange={(e) =>
-                            patchSettings({ dailyCheckInMessage: e.target.value })
-                          }
-                          placeholder={DEFAULT_CHECKIN_MESSAGE}
-                          className="w-full px-3 py-2 rounded-xl bg-surface-recessed border border-border-subtle text-xs text-foreground placeholder:text-text-muted outline-none focus:border-primary resize-none"
-                        />
-                      </label>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handlePreviewCheckInReminder}
-                      className="self-start min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground tactile-secondary tactile-focus cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Bell size={14} />
-                      <span>{copy.dailyCheckInReminders.previewButton}</span>
-                    </button>
-
-                    {checkInPreviewVisible && (
-                      <div className="rounded-xl border border-border-subtle bg-surface-recessed p-3 flex items-start gap-2.5">
-                        <span className="w-8 h-8 rounded-full bg-secondary/25 text-foreground flex items-center justify-center shrink-0">
-                          <Bell size={14} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold text-foreground break-words">
-                            {settings.dailyCheckInTitle.trim() ||
-                              DEFAULT_CHECKIN_TITLE}
-                          </p>
-                          <p className="text-[11px] text-text-muted mt-0.5 break-words">
-                            {settings.dailyCheckInMessage.trim() ||
-                              DEFAULT_CHECKIN_MESSAGE}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <p className="text-[11px] text-text-muted leading-relaxed">
-                    {copy.notificationsHonestNote}
-                  </p>
-                </div>
+              </span>
+              {appLanguage === 'en' && (
+                <Check size={16} className="text-accent-text shrink-0" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => patchSettings({ language: 'hi' })}
+              className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+            >
+              <span
+                className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                  appLanguage === 'hi'
+                    ? 'bg-secondary/20 text-foreground'
+                    : 'bg-surface-muted text-foreground'
+                }`}
+              >
+                <Globe size={17} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground leading-snug">
+                  {copy.appLanguageHindi}
+                </span>
+              </span>
+              {appLanguage === 'hi' && (
+                <Check size={16} className="text-accent-text shrink-0" />
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Sub-view 6: Your Guru (optional) */}
+        {subView === 'guru' && (
+          <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card overflow-hidden">
+            <div className="px-4 py-3 bg-surface-recessed/60 border-b border-divider flex flex-col gap-1">
+              <p className="text-xs text-foreground font-medium leading-snug">
+                {copy.guruPrivacyNote}
+              </p>
+              <p className="text-[11px] text-text-muted leading-snug">
+                {copy.guruChangeHint}
+              </p>
             </div>
 
-            {/* Guru / Lineage Reference */}
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedPanel((p) => (p === 'guru' ? null : 'guru'))
-                }
-                aria-expanded={expandedPanel === 'guru'}
-                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
-              >
-                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
-                  <BookOpen size={17} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {copy.guruTitle}
-                  </span>
-                  <span className="block text-xs text-text-muted truncate">
-                    {activeGuruLabel}
-                  </span>
-                </span>
-                <ChevronRight
-                  size={16}
-                  className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
-                    expandedPanel === 'guru' ? 'rotate-90' : ''
-                  }`}
-                />
-              </button>
-
-              {expandedPanel === 'guru' && (
-                <div className="px-4 pb-3 pt-2 bg-surface-recessed border-t border-divider flex flex-col gap-1.5 max-h-60 overflow-y-auto">
-                  <p className="text-[11px] text-text-muted mb-1">
-                    {copy.guruChangeHint}
-                  </p>
-                  {GURUS.map((g) => {
-                    const active = selectedGuruId === g.id;
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        onClick={() => handleSelectGuru(g.id)}
-                        className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-xs cursor-pointer tactile-focus ${
-                          active
-                            ? 'bg-action-bg text-action-fg font-semibold'
-                            : 'text-foreground hover:bg-surface-muted/60'
-                        }`}
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate">{g.name}</span>
-                          <span
-                            className={`block text-[11px] truncate ${
-                              active ? 'opacity-80' : 'text-text-muted'
-                            }`}
-                          >
-                            {g.location}
-                          </span>
-                        </span>
-                        {active && <Check size={14} className="shrink-0" />}
-                      </button>
-                    );
-                  })}
+            <div className="p-3 flex flex-col gap-1.5">
+              {GURUS.map((g) => {
+                const active = selectedGuruId === g.id;
+                return (
                   <button
+                    key={g.id}
                     type="button"
-                    onClick={() => handleSelectGuru('none')}
-                    className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-xs cursor-pointer tactile-focus ${
-                      selectedGuruId === 'none'
+                    onClick={() => handleSelectGuru(g.id)}
+                    className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left text-xs cursor-pointer tactile-row tactile-focus ${
+                      active
                         ? 'bg-action-bg text-action-fg font-semibold'
                         : 'text-foreground hover:bg-surface-muted/60'
                     }`}
                   >
-                    <span>{copy.guruNotInitiated}</span>
-                    {selectedGuruId === 'none' && <Check size={14} />}
+                    <span className="min-w-0">
+                      <span className="block truncate">{g.name}</span>
+                      <span
+                        className={`block text-[11px] truncate ${
+                          active ? 'opacity-80' : 'text-text-muted'
+                        }`}
+                      >
+                        {g.location}
+                      </span>
+                    </span>
+                    {active && <Check size={14} className="shrink-0" />}
                   </button>
-                </div>
-              )}
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => handleSelectGuru('none')}
+                className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left text-xs cursor-pointer tactile-row tactile-focus ${
+                  selectedGuruId === 'none'
+                    ? 'bg-action-bg text-action-fg font-semibold'
+                    : 'text-foreground hover:bg-surface-muted/60'
+                }`}
+              >
+                <span>{copy.guruNotInitiated}</span>
+                {selectedGuruId === 'none' && <Check size={14} className="shrink-0" />}
+              </button>
             </div>
           </div>
-        </section>
+        )}
 
-        {/* 5. Support */}
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-            {copy.sections.support}
-          </h2>
-          <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+        {/* Sub-view 6b: Account & Cloud Sync */}
+        {subView === 'account' && (
+          <CloudAccountSubView
+            onStatus={showTempMessage}
+            onOpenAuth={onOpenAuth}
+          />
+        )}
+
+        {/* Sub-view 7: About & Support */}
+        {subView === 'support' && (
+          <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+            {/* Local JSON Backup (Export / Import / Revert) */}
+            <LocalBackupRows onStatus={showTempMessage} />
+
             <button
               type="button"
-              onClick={handleFeedback}
+              onClick={handleOpenFeedbackDialog}
               className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
             >
               <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
                 <MessageSquare size={17} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">
+                <span className="block text-sm font-semibold text-foreground leading-snug">
                   {copy.feedbackTitle}
                 </span>
-                <span className="block text-xs text-text-muted truncate">
+                <span className="block text-xs text-text-muted leading-snug">
                   {copy.feedbackSubtitle}
                 </span>
               </span>
@@ -1434,50 +1920,824 @@ export function SettingsScreen({
 
             <button
               type="button"
-              onClick={() => showTempMessage(copy.rateSubtitle)}
+              onClick={() => showTempMessage(copy.rateArrivingSoonToast)}
               className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
             >
               <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
                 <Star size={17} />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">
-                  {copy.rateTitle}
+              <span className="min-w-0 flex-1 flex flex-col @[340px]:flex-row @[340px]:items-center justify-between gap-1.5 @[340px]:gap-2">
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-foreground leading-snug">
+                    {copy.rateTitle}
+                  </span>
+                  <span className="block text-xs text-text-muted leading-snug">
+                    {copy.rateSubtitle}
+                  </span>
                 </span>
-                <span className="block text-xs text-text-muted truncate">
-                  {copy.rateSubtitle}
-                </span>
+                <ArrivingSoonPill label={copy.arrivingSoonBadge} />
               </span>
-              <ChevronRight size={16} className="text-text-muted shrink-0" />
             </button>
 
             <button
               type="button"
-              onClick={handleShare}
+              onClick={() => showTempMessage(copy.shareArrivingSoonToast)}
               className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
             >
               <span className="w-9 h-9 rounded-full bg-secondary/20 text-foreground flex items-center justify-center shrink-0">
                 <Heart size={17} />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">
-                  {copy.shareTitle}
+              <span className="min-w-0 flex-1 flex flex-col @[340px]:flex-row @[340px]:items-center justify-between gap-1.5 @[340px]:gap-2">
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-foreground leading-snug">
+                    {copy.shareTitle}
+                  </span>
+                  <span className="block text-xs text-text-muted leading-snug">
+                    {copy.shareSubtitle}
+                  </span>
                 </span>
-                <span className="block text-xs text-text-muted truncate">
-                  {copy.shareSubtitle}
-                </span>
+                <ArrivingSoonPill label={copy.arrivingSoonBadge} />
               </span>
-              <ChevronRight size={16} className="text-text-muted shrink-0" />
             </button>
-          </div>
-        </section>
 
-        {/* Quiet Footer */}
-        <footer className="pt-2 pb-2 flex items-center justify-center gap-1.5 text-xs text-text-muted">
-          <BrandTitle />
-          <span>· {copy.versionLabel}</span>
-        </footer>
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  setSupportExpanded((p) => (p === 'privacy' ? null : 'privacy'))
+                }
+                aria-expanded={supportExpanded === 'privacy'}
+                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+              >
+                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                  <ShieldCheck size={17} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-foreground">
+                    {copy.privacyPolicyTitle}
+                  </span>
+                </span>
+                <ChevronRight
+                  size={16}
+                  className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
+                    supportExpanded === 'privacy' ? 'rotate-90' : ''
+                  }`}
+                />
+              </button>
+              {supportExpanded === 'privacy' && (
+                <p className="px-4 py-3 bg-surface-recessed border-t border-divider text-xs text-text-muted leading-relaxed">
+                  {copy.privacyPolicySummary}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  setSupportExpanded((p) => (p === 'terms' ? null : 'terms'))
+                }
+                aria-expanded={supportExpanded === 'terms'}
+                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+              >
+                <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                  <FileText size={17} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-foreground">
+                    {copy.termsTitle}
+                  </span>
+                </span>
+                <ChevronRight
+                  size={16}
+                  className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
+                    supportExpanded === 'terms' ? 'rotate-90' : ''
+                  }`}
+                />
+              </button>
+              {supportExpanded === 'terms' && (
+                <p className="px-4 py-3 bg-surface-recessed border-t border-divider text-xs text-text-muted leading-relaxed">
+                  {copy.termsSummary}
+                </p>
+              )}
+            </div>
+
+            <div className="min-h-[52px] px-4 py-3 flex items-center gap-3">
+              <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                <Info size={17} />
+              </span>
+              <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+                {copy.versionTitle}
+              </span>
+              <span className="text-xs font-medium text-text-muted tabular-nums shrink-0">
+                {copy.versionLabel}
+              </span>
+            </div>
+          </div>
+        )}
+        </div>
       </div>
+
+      {/* Send Feedback Topic & Draft Dialog */}
+      <AnimatePresence>
+        {showFeedbackDialog && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => {
+              setIsTopicMenuOpen(false);
+              setShowFeedbackDialog(false);
+            }}
+            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end @[360px]:items-center justify-center p-3 @[360px]:p-4"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="settings-feedback-dialog-title"
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-h-[88%] overflow-y-auto rounded-[28px] border border-border-subtle bg-surface p-5 flex flex-col gap-3.5 shadow-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2
+                    id="settings-feedback-dialog-title"
+                    className="text-base font-semibold tracking-tight text-foreground"
+                  >
+                    {copy.feedbackDialog.title}
+                  </h2>
+                  <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                    {copy.feedbackDialog.subtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsTopicMenuOpen(false);
+                    setShowFeedbackDialog(false);
+                  }}
+                  aria-label={copy.feedbackDialog.closeAria}
+                  className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus shrink-0"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Topic Dropdown */}
+              <div className="relative flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  {copy.feedbackDialog.topicLabel}
+                </span>
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={isTopicMenuOpen}
+                  aria-label={copy.feedbackDialog.topicLabel}
+                  onClick={() => setIsTopicMenuOpen((o) => !o)}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl border border-border-subtle bg-surface-recessed flex items-center justify-between gap-2 text-left text-sm font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
+                >
+                  <span className="truncate">
+                    {copy.feedbackDialog.topics[feedbackTopic]}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    className={`text-text-muted shrink-0 transition-transform motion-reduce:transition-none ${
+                      isTopicMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {isTopicMenuOpen && (
+                  <div
+                    role="listbox"
+                    aria-label={copy.feedbackDialog.topicListAria}
+                    className="rounded-2xl border border-border-subtle bg-surface shadow-card p-1.5 flex flex-col gap-1"
+                  >
+                    {(
+                      ['general', 'bug', 'feature'] as FeedbackTopic[]
+                    ).map((topicKey) => {
+                      const active = feedbackTopic === topicKey;
+                      return (
+                        <button
+                          key={topicKey}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setFeedbackTopic(topicKey);
+                            setIsTopicMenuOpen(false);
+                          }}
+                          className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-xs font-semibold cursor-pointer tactile-focus ${
+                            active
+                              ? 'bg-action-bg text-action-fg'
+                              : 'text-foreground hover:bg-surface-muted/60'
+                          }`}
+                        >
+                          <span>{copy.feedbackDialog.topics[topicKey]}</span>
+                          {active && <Check size={14} className="shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Message Input */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="settings-feedback-message"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+                >
+                  {copy.feedbackDialog.messageLabel}
+                </label>
+                <textarea
+                  id="settings-feedback-message"
+                  rows={3}
+                  value={feedbackMessage}
+                  onChange={(e) => setFeedbackMessage(e.target.value)}
+                  placeholder={copy.feedbackDialog.messagePlaceholder}
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-border-subtle bg-surface-recessed text-xs text-foreground placeholder:text-text-muted outline-none focus:border-primary resize-none"
+                />
+              </div>
+
+              {/* Draft Preview */}
+              <div className="rounded-2xl border border-border-subtle bg-surface-recessed px-3.5 py-2.5 flex flex-col gap-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                  {copy.feedbackDialog.draftPreviewLabel}
+                </span>
+                <pre className="text-[11px] text-foreground/90 whitespace-pre-wrap break-words font-sans leading-relaxed">
+                  {feedbackDraft}
+                </pre>
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-col @[320px]:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyFeedbackDraft}
+                  className="flex-1 min-h-[46px] px-4 py-2.5 rounded-full bg-action-bg text-action-fg text-xs font-semibold flex items-center justify-center gap-1.5 tactile-primary tactile-focus cursor-pointer"
+                >
+                  <Copy size={14} />
+                  <span>{copy.feedbackDialog.copyDraftButton}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenMailClient}
+                  className="flex-1 min-h-[46px] px-4 py-2.5 rounded-full bg-surface-recessed border border-border-subtle text-foreground text-xs font-semibold flex items-center justify-center gap-1.5 tactile-secondary tactile-focus cursor-pointer"
+                >
+                  <Mail size={14} />
+                  <span>{copy.feedbackDialog.openMailButton}</span>
+                </button>
+              </div>
+
+              <p className="text-[11px] text-text-muted text-center leading-snug">
+                {copy.feedbackDialog.mailFallbackNote}
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Notice About Reminders Modal */}
+      <AnimatePresence>
+        {showRemindersNotice && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowRemindersNotice(false)}
+            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end @[360px]:items-center justify-center p-3 @[360px]:p-4"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="settings-reminders-notice-title"
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-h-[88%] overflow-y-auto rounded-[28px] border border-border-subtle bg-surface p-5 flex flex-col gap-4 shadow-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="w-11 h-11 rounded-2xl bg-saffron/15 border border-border-subtle text-saffron flex items-center justify-center shrink-0">
+                  <Bell size={20} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRemindersNotice(false)}
+                  aria-label={copy.remindersNoticeDialog.closeAria}
+                  className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus shrink-0"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <h2
+                  id="settings-reminders-notice-title"
+                  className="text-lg font-semibold tracking-tight text-foreground"
+                >
+                  {copy.remindersNoticeDialog.title}
+                </h2>
+                {copy.remindersNoticeDialog.paragraphs.map((para, idx) => (
+                  <p
+                    key={idx}
+                    className="text-xs text-text-muted leading-relaxed"
+                  >
+                    {para}
+                  </p>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowRemindersNotice(false)}
+                className="w-full min-h-[48px] py-3 px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus cursor-pointer"
+              >
+                {copy.remindersNoticeDialog.dismissButton}
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function CloudAccountSubView({
+  onStatus,
+  onOpenAuth,
+}: {
+  onStatus: (msg: string) => void;
+  onOpenAuth?: () => void;
+}) {
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() =>
+    getCloudSyncStatus()
+  );
+  const [busy, setBusy] = useState(false);
+  const [exportedBeforeDelete, setExportedBeforeDelete] = useState(false);
+  const [confirmDeleteMode, setConfirmDeleteMode] = useState<
+    'cloud' | 'account' | null
+  >(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadUser = async () => {
+      const user = await getCurrentUser();
+      if (mounted) {
+        setUserEmail(user?.email ?? null);
+      }
+    };
+    void loadUser();
+
+    const syncMeta = () => {
+      setSyncStatus(getCloudSyncStatus());
+    };
+    window.addEventListener(BHAKTI_SYNC_UPDATED_EVENT, syncMeta);
+    return () => {
+      mounted = false;
+      window.removeEventListener(BHAKTI_SYNC_UPDATED_EVENT, syncMeta);
+    };
+  }, []);
+
+  const handleToggleSync = () => {
+    const next = !syncStatus.enabled;
+    setCloudSyncEnabled(next);
+    setSyncStatus(getCloudSyncStatus());
+    onStatus(next ? 'Cloud sync enabled.' : 'Cloud sync paused (local-only).');
+    if (next && isSupabaseConfigured && userEmail) {
+      setBusy(true);
+      void syncWithCloud({ savePreMergeSnapshot: true }).then((res) => {
+        setBusy(false);
+        setSyncStatus(getCloudSyncStatus());
+        if (!('summary' in res)) {
+          onStatus(res.error);
+        } else {
+          onStatus(
+            `Synced ${res.summary.entriesMerged} naam, ${res.summary.mantraEntriesMerged} mantra, ${res.summary.brahmacharyaMerged} brahmacharya, ${res.summary.wakeUpMerged} wake-up.`
+          );
+        }
+      });
+    }
+  };
+
+  const handleSyncNow = async () => {
+    setBusy(true);
+    const res = await syncWithCloud({ savePreMergeSnapshot: true, force: true });
+    setBusy(false);
+    setSyncStatus(getCloudSyncStatus());
+    if (!('summary' in res)) {
+      onStatus(res.error);
+      return;
+    }
+    onStatus(
+      `Synced ${res.summary.entriesMerged} naam, ${res.summary.mantraEntriesMerged} mantra, ${res.summary.brahmacharyaMerged} brahmacharya, ${res.summary.wakeUpMerged} wake-up.`
+    );
+  };
+
+  const handleSignOut = async () => {
+    setBusy(true);
+    await signOutCloud();
+    setUserEmail(null);
+    setCloudSyncEnabled(false);
+    setSyncStatus(getCloudSyncStatus());
+    setBusy(false);
+    onStatus('Signed out. Local records remain on this device.');
+  };
+
+  const handleExportFirst = () => {
+    try {
+      downloadBackupJson();
+      setExportedBeforeDelete(true);
+      onStatus('Backup exported. You can now delete cloud data if desired.');
+    } catch {
+      onStatus('Could not export backup.');
+    }
+  };
+
+  const handleDeleteCloudData = async () => {
+    if (!exportedBeforeDelete) {
+      onStatus('Please export a JSON backup before deleting.');
+      return;
+    }
+    const mode = confirmDeleteMode;
+    setBusy(true);
+    const res = await deleteCloudAccountData();
+    setBusy(false);
+    if (!('ok' in res) || !res.ok) {
+      onStatus('error' in res ? res.error : 'Could not delete cloud data.');
+      return;
+    }
+    setConfirmDeleteMode(null);
+    setExportedBeforeDelete(false);
+    setUserEmail(null);
+    setSyncStatus(getCloudSyncStatus());
+    onStatus(
+      mode === 'account'
+        ? 'Account cloud data deleted and signed out. Ready for local-only use.'
+        : 'Cloud data cleared and signed out. Ready for local-only use.'
+    );
+  };
+
+  const handleRequestDelete = (mode: 'cloud' | 'account') => {
+    if (!isSupabaseConfigured) {
+      onStatus('Cloud sync is not configured in this build.');
+      return;
+    }
+    if (!userEmail) {
+      onStatus(
+        mode === 'account'
+          ? 'Sign in first to delete your account.'
+          : 'Sign in first to delete cloud data.'
+      );
+      return;
+    }
+    setConfirmDeleteMode((prev) => (prev === mode ? null : mode));
+  };
+
+  const formattedLastSynced = syncStatus.lastSyncedAt
+    ? new Date(syncStatus.lastSyncedAt).toLocaleString()
+    : 'Never';
+  const isBusyOrSyncing = busy || syncStatus.syncing;
+
+  return (
+    <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+      <div className="px-4 py-3.5 flex flex-col gap-1">
+        <span className="text-sm font-semibold text-foreground">
+          {!isSupabaseConfigured
+            ? 'Local-only mode (Cloud unconfigured)'
+            : userEmail
+              ? userEmail
+              : 'Guest (Not signed in)'}
+        </span>
+        <span className="text-xs text-text-muted">
+          {!isSupabaseConfigured
+            ? 'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable cloud sync.'
+            : `Last synced: ${formattedLastSynced}${
+                syncStatus.dirtyTables.length > 0
+                  ? ` · ${syncStatus.dirtyTables.length} pending`
+                  : ''
+              }`}
+        </span>
+      </div>
+
+      {syncStatus.error && (
+        <div className="px-4 py-3 bg-surface-recessed flex items-center justify-between gap-2">
+          <p className="text-xs text-destructive leading-snug">
+            {syncStatus.error}
+          </p>
+          {syncStatus.paused && (
+            <button
+              type="button"
+              onClick={() => {
+                resumeCloudSync();
+                setSyncStatus(getCloudSyncStatus());
+              }}
+              className="min-h-[36px] px-3 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground shrink-0 cursor-pointer"
+            >
+              Resume
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="px-4 py-3 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span className="block text-sm font-semibold text-foreground">
+            Cloud Sync / Backup
+          </span>
+          <span className="block text-xs text-text-muted">
+            Opt-in batch sync (foreground, reconnect, debounced, every 5 min)
+          </span>
+        </div>
+        <SettingsToggle
+          checked={syncStatus.enabled}
+          disabled={!isSupabaseConfigured || !userEmail}
+          label="Cloud Sync / Backup"
+          onToggle={handleToggleSync}
+        />
+      </div>
+
+      <div className="px-4 py-3 flex flex-wrap gap-2">
+        {isSupabaseConfigured && !userEmail && onOpenAuth && (
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
+          >
+            Sign In to Sync
+          </button>
+        )}
+
+        <button
+          type="button"
+          disabled={
+            isBusyOrSyncing ||
+            !isSupabaseConfigured ||
+            !userEmail ||
+            !syncStatus.enabled
+          }
+          onClick={handleSyncNow}
+          className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer disabled:opacity-50"
+        >
+          {isBusyOrSyncing ? 'Syncing...' : 'Sync Now'}
+        </button>
+
+        {userEmail && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleSignOut}
+            className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
+          >
+            Sign Out
+          </button>
+        )}
+      </div>
+
+      <div className="px-4 py-3.5 bg-surface-recessed/50 flex flex-col gap-2.5">
+        <span className="text-xs font-semibold text-foreground">
+          Delete Account &amp; Cloud Data
+        </span>
+        <p className="text-xs text-text-muted leading-relaxed">
+          Export a local JSON backup first so you never lose your records.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleExportFirst}
+            className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
+          >
+            {exportedBeforeDelete ? 'Backup Exported' : 'Export JSON Backup'}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleRequestDelete('cloud')}
+            className={`min-h-[44px] px-4 rounded-full border border-destructive/40 bg-surface text-xs font-semibold text-destructive tactile-row tactile-focus cursor-pointer ${
+              !isSupabaseConfigured || !userEmail ? 'opacity-60' : ''
+            }`}
+          >
+            Delete Cloud Data
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleRequestDelete('account')}
+            className={`min-h-[44px] px-4 rounded-full border border-destructive/40 bg-surface text-xs font-semibold text-destructive tactile-row tactile-focus cursor-pointer ${
+              !isSupabaseConfigured || !userEmail ? 'opacity-60' : ''
+            }`}
+          >
+            Delete Account
+          </button>
+        </div>
+
+        {confirmDeleteMode && (
+          <div className="pt-2 flex flex-col gap-2">
+            {!exportedBeforeDelete && (
+              <p className="text-xs text-text-muted leading-snug">
+                Export a JSON backup above to enable confirmation.
+              </p>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={busy || !exportedBeforeDelete}
+                onClick={handleDeleteCloudData}
+                className="flex-1 min-h-[44px] px-4 rounded-full bg-destructive text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {confirmDeleteMode === 'account'
+                  ? 'Confirm Delete Account'
+                  : 'Confirm Delete Cloud Data'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteMode(null)}
+                className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LocalBackupRows({ onStatus }: { onStatus: (msg: string) => void }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    payload: BhajanBackupPayload;
+    summary: BackupSummary;
+  } | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [canRevert, setCanRevert] = useState<boolean>(() =>
+    hasPreImportSnapshot()
+  );
+
+  const handleExport = () => {
+    try {
+      downloadBackupJson();
+      onStatus('Backup downloaded as JSON.');
+    } catch {
+      onStatus('Could not export backup.');
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportError(null);
+    try {
+      const text = await file.text();
+      const result = parseAndValidateBackup(text);
+      if (!('payload' in result)) {
+        setPendingImport(null);
+        setImportError(result.error);
+        return;
+      }
+      setPendingImport({ payload: result.payload, summary: result.summary });
+    } catch {
+      setPendingImport(null);
+      setImportError('Could not read the selected file.');
+    }
+  };
+
+  const handleConfirmImport = () => {
+    if (!pendingImport) return;
+    const summary = applyBackupImport(pendingImport.payload);
+    setPendingImport(null);
+    setImportError(null);
+    setCanRevert(hasPreImportSnapshot());
+    onStatus(
+      `Imported ${summary.naamEntries} naam, ${summary.mantraEntries} mantra, ${summary.brahmacharyaDates} brahmacharya, ${summary.wakeUpEntries} wake-up records.`
+    );
+  };
+
+  const handleRevert = () => {
+    if (revertLastBackupImport()) {
+      setCanRevert(hasPreImportSnapshot());
+      onStatus('Reverted to pre-import snapshot.');
+    } else {
+      onStatus('No pre-import snapshot found.');
+    }
+  };
+
+  return (
+    <div className="flex flex-col divide-y divide-divider">
+      <button
+        type="button"
+        onClick={handleExport}
+        className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+      >
+        <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+          <Copy size={17} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-foreground leading-snug">
+            Export Backup (JSON)
+          </span>
+          <span className="block text-xs text-text-muted leading-snug">
+            Save all local records before changing devices or clearing data
+          </span>
+        </span>
+        <ChevronRight size={16} className="text-text-muted shrink-0" />
+      </button>
+
+      <div className="flex flex-col">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+        >
+          <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+            <FileText size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-foreground leading-snug">
+              Import Backup (JSON)
+            </span>
+            <span className="block text-xs text-text-muted leading-snug">
+              Validate and restore with an automatic safety snapshot
+            </span>
+          </span>
+          <ChevronRight size={16} className="text-text-muted shrink-0" />
+        </button>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={handleFileChange}
+          className="hidden"
+          aria-label="Import backup JSON file"
+        />
+
+        {importError && (
+          <p className="px-4 py-2.5 bg-surface-recessed border-t border-divider text-xs text-destructive">
+            {importError}
+          </p>
+        )}
+
+        {pendingImport && (
+          <div className="px-4 py-3 bg-surface-recessed border-t border-divider flex flex-col gap-2.5">
+            <p className="text-xs font-semibold text-foreground">
+              Ready to restore ({pendingImport.summary.keysCount} keys):
+            </p>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Naam: {pendingImport.summary.naamEntries} · Mantra:{' '}
+              {pendingImport.summary.mantraEntries} · Target history:{' '}
+              {pendingImport.summary.targetHistory} · Brahmacharya:{' '}
+              {pendingImport.summary.brahmacharyaDates} · Wake Up:{' '}
+              {pendingImport.summary.wakeUpEntries}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleConfirmImport}
+                className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
+              >
+                Restore Backup
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingImport(null)}
+                className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {canRevert && (
+        <button
+          type="button"
+          onClick={handleRevert}
+          className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left tactile-row tactile-focus cursor-pointer"
+        >
+          <span className="w-9 h-9 rounded-full bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+            <RotateCcw size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-foreground leading-snug">
+              Revert Last Import
+            </span>
+            <span className="block text-xs text-text-muted leading-snug">
+              Restore your pre-import safety snapshot
+            </span>
+          </span>
+        </button>
+      )}
     </div>
   );
 }

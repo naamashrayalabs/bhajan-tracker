@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { ChevronRight, Sun, Moon } from 'lucide-react';
 import { Theme } from '../types';
+import { useLocalizedStrings } from '../strings';
+import { updateAppSettings } from '../settings';
 
 interface LanguageScreenProps {
   theme: Theme;
@@ -15,12 +17,14 @@ export function LanguageScreen({
   currentTheme,
   onThemeToggle,
 }: LanguageScreenProps) {
-  const [selectedLang, setSelectedLang] = useState<'en' | 'hi' | null>(null);
+  const { locale, strings } = useLocalizedStrings();
+  const copy = strings.languageScreen;
+  const [selectedLang, setSelectedLang] = useState<'en' | 'hi' | null>(locale);
 
   const handleSelectLanguage = (lang: 'en' | 'hi') => {
     setSelectedLang(lang);
+    updateAppSettings({ language: lang });
     setTimeout(() => {
-      localStorage.setItem('bhakti_language', lang);
       onNext();
     }, 250);
   };
@@ -77,7 +81,7 @@ export function LanguageScreen({
         <button
           type="button"
           onClick={onThemeToggle}
-          aria-label="Light mode"
+          aria-label={copy.lightModeAria}
           className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center tactile-utility tactile-focus cursor-pointer ${
             currentTheme === 'light' ? 'bg-background shadow-sm' : 'bg-transparent'
           }`}
@@ -91,7 +95,7 @@ export function LanguageScreen({
         <button
           type="button"
           onClick={onThemeToggle}
-          aria-label="Dark mode"
+          aria-label={copy.darkModeAria}
           className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center tactile-utility tactile-focus cursor-pointer ${
             currentTheme === 'dark' ? 'bg-background shadow-sm' : 'bg-transparent'
           }`}
@@ -112,11 +116,11 @@ export function LanguageScreen({
           />
         </div>
 
-        <h2 className="text-2xl font-semibold text-foreground text-center mt-5">
-          Choose Your Language
+        <h2 className="text-2xl font-semibold text-foreground text-center mt-5 leading-snug">
+          {copy.title}
         </h2>
-        <p className="text-sm text-text-muted text-center mt-1">
-          You can change this anytime in Settings
+        <p className="text-sm text-text-muted text-center mt-1 leading-relaxed">
+          {copy.subtitle}
         </p>
 
         <div className="flex flex-col gap-[20px] w-full mt-8">
@@ -129,9 +133,9 @@ export function LanguageScreen({
             <div className={getIconBoxClass('en')}>
               <span className={getIconTextClass('en')}>EN</span>
             </div>
-            <div className="flex flex-col">
-              <span className={getTitleClass('en')}>English</span>
-              <span className={getSubtitleClass('en')}>Continue in English</span>
+            <div className="flex flex-col min-w-0">
+              <span className={getTitleClass('en')}>{copy.englishTitle}</span>
+              <span className={getSubtitleClass('en')}>{copy.englishSubtitle}</span>
             </div>
             <ChevronRight size={20} className={getChevronClass('en')} />
           </button>
@@ -145,9 +149,9 @@ export function LanguageScreen({
             <div className={getIconBoxClass('hi')}>
               <span className={getIconTextClass('hi')}>हि</span>
             </div>
-            <div className="flex flex-col">
-              <span className={getTitleClass('hi')}>हिंदी</span>
-              <span className={getSubtitleClass('hi')}>हिंदी में जारी रखें</span>
+            <div className="flex flex-col min-w-0">
+              <span className={getTitleClass('hi')}>{copy.hindiTitle}</span>
+              <span className={getSubtitleClass('hi')}>{copy.hindiSubtitle}</span>
             </div>
             <ChevronRight size={20} className={getChevronClass('hi')} />
           </button>
@@ -156,7 +160,7 @@ export function LanguageScreen({
 
       <div className="absolute bottom-8 left-0 right-0 text-center">
         <span className="text-xs text-text-muted/50 font-medium tracking-wide">
-          Bhajan Tracker
+          {copy.brandFooter}
         </span>
       </div>
     </div>

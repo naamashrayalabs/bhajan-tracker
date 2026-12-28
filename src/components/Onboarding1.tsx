@@ -3,6 +3,8 @@ import { Search, CheckCircle, Sparkles, HelpCircle } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Theme } from '../types';
 import { BrandTitle } from './BrandTitle';
+import { useLocalizedStrings } from '../strings';
+import { saveGuruSelection } from '../backup';
 
 interface Onboarding1Props {
   theme: Theme;
@@ -23,7 +25,9 @@ export const GURUS = [
   { id: 'swami-nishchalananda', name: 'Swami Nishchalananda Saraswati Ji', location: 'Govardhan Math, Puri', image: '/gurus/swami-nishchalananda-saraswati-ji.jpg' },
 ];
 
-export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
+export function Onboarding1({ theme, onNext, language: _language }: Onboarding1Props) {
+  const { strings } = useLocalizedStrings();
+  const copy = strings.onboarding1;
   const [selectedGuru, setSelectedGuru] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [customGuruName, setCustomGuruName] = useState('');
@@ -38,11 +42,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
 
   const handleContinue = () => {
     if (selectedGuru) {
-      localStorage.setItem('bhakti_selected_guru', selectedGuru);
-      if (selectedGuru === 'other') {
-        localStorage.setItem('bhakti_custom_guru_name', customGuruName.trim());
-        localStorage.setItem('bhakti_custom_sampradaya', customSampradaya.trim());
-      }
+      saveGuruSelection(selectedGuru, customGuruName, customSampradaya);
       onNext();
     }
   };
@@ -78,35 +78,37 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
   return (
     <MotionConfig reducedMotion="user">
     <div className="h-full flex flex-col bg-background">
-      <div className="px-6 pt-4 pb-2 flex items-center justify-between">
-        <span className="text-xs font-semibold text-text-muted uppercase tracking-widest">
-          STEP 1 OF 3
-        </span>
-        <div />
-      </div>
-
-      <div className="mx-6 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden bg-progress-track">
+      <div className="mx-6 mt-5 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden bg-progress-track">
         <div className="h-full rounded-full transition-all duration-500 motion-reduce:transition-none bg-action-bg" style={{ width: '33.33%' }} />
       </div>
 
       <div className="px-6 mb-6">
-        <h1 className="text-2xl font-semibold text-foreground tracking-tight leading-tight">
-          Welcome to <BrandTitle />
+        <h1 className="text-2xl font-semibold text-foreground tracking-tight leading-snug">
+          {(() => {
+            const [before, after = ''] = copy.welcomeHeading.split('{brand}');
+            return (
+              <>
+                {before}
+                <BrandTitle />
+                {after}
+              </>
+            );
+          })()}
         </h1>
         <p className="text-sm text-text-muted mt-2 leading-relaxed">
-          {"Let's personalize your daily sadhana and chanting journey"}
+          {copy.subtitle}
         </p>
       </div>
 
-      <h2 className="px-6 mb-3 text-base font-semibold text-foreground">
-        Are you initiated by a Guru?
+      <h2 className="px-6 mb-3 text-base font-semibold text-foreground leading-snug">
+        {copy.question}
       </h2>
 
       <div className="mx-6 mb-4 flex items-center gap-2 bg-surface border border-border-subtle rounded-xl px-4 py-3">
         <Search size={16} className="text-text-muted shrink-0" />
         <input
           type="text"
-          placeholder="Search Gurudev..."
+          placeholder={copy.searchPlaceholder}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-text-muted"
@@ -155,8 +157,8 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
             <Sparkles size={20} className={getIconColorClass(selectedGuru === 'other')} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className={getTitleClass(selectedGuru === 'other')}>Other Gurudev</p>
-            <p className={getSubtitleClass(selectedGuru === 'other')}>{"Custom spiritual master"}</p>
+            <p className={getTitleClass(selectedGuru === 'other')}>{copy.otherGuruTitle}</p>
+            <p className={getSubtitleClass(selectedGuru === 'other')}>{copy.otherGuruSubtitle}</p>
           </div>
           <CheckCircle
             size={16}
@@ -176,7 +178,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
               <div>
                 <input
                   type="text"
-                  placeholder="Enter your Guru's name"
+                  placeholder={copy.otherGuruNamePlaceholder}
                   value={customGuruName}
                   onChange={(e) => {
                     setCustomGuruName(e.target.value);
@@ -191,14 +193,14 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
                 />
                 {customGuruName.trim() === '' && customGuruTouched && (
                   <p className="text-xs text-destructive mt-1.5 ml-3 font-medium">
-                    * Please enter the Guru's name to continue
+                    {copy.otherGuruNameError}
                   </p>
                 )}
               </div>
 
               <input
                 type="text"
-                placeholder="Sampradaya (Optional)"
+                placeholder={copy.otherGuruSampradayaPlaceholder}
                 value={customSampradaya}
                 onChange={(e) => setCustomSampradaya(e.target.value)}
                 className="w-full px-5 py-4 rounded-[20px] bg-surface border-2 text-sm text-foreground placeholder:text-text-muted outline-none transition-all duration-200 border-border-tactile focus:border-primary"
@@ -217,8 +219,8 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
             <HelpCircle size={20} className={getIconColorClass(selectedGuru === 'not-initiated')} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className={getTitleClass(selectedGuru === 'not-initiated')}>Not yet initiated</p>
-            <p className={getSubtitleClass(selectedGuru === 'not-initiated')}>{"I'm exploring my path"}</p>
+            <p className={getTitleClass(selectedGuru === 'not-initiated')}>{copy.notInitiatedTitle}</p>
+            <p className={getSubtitleClass(selectedGuru === 'not-initiated')}>{copy.notInitiatedSubtitle}</p>
           </div>
           <CheckCircle
             size={16}
@@ -238,7 +240,7 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
               : 'bg-action-bg text-action-fg cursor-pointer'
           }`}
         >
-          CONTINUE
+          {copy.continueButton}
         </button>
       </div>
     </div>

@@ -29,7 +29,7 @@ import {
 } from '../brahmacharya';
 import { formatNumber, getLocalDateString } from '../sadhana';
 import { WeekStartDay } from '../settings';
-import { STRINGS } from '../strings';
+import { StringsDictionary, useLocalizedStrings } from '../strings';
 import { WakeUpView } from './WakeUpView';
 
 interface LifestyleScreenProps {
@@ -79,21 +79,6 @@ function LotusMark({ size = 18, className = '' }: { size?: number; className?: s
       <path d="M4.5 14.2C7.2 13.8 9.8 14.6 12 17C9.2 17.8 6.2 16.8 4.5 14.2Z" />
       <path d="M19.5 14.2C16.8 13.8 14.2 14.6 12 17C14.8 17.8 17.8 16.8 19.5 14.2Z" />
       <path d="M7.5 19.2H16.5" />
-    </svg>
-  );
-}
-
-function SparkleFourPoint({ size = 14, className = '' }: { size?: number; className?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
     </svg>
   );
 }
@@ -217,9 +202,9 @@ function SanyamMilestoneIcon({
   );
 }
 
-function formatDisplayDate(dateStr: string): string {
+function formatDisplayDate(dateStr: string, dateLocale: string): string {
   const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-US', {
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(dateLocale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -230,11 +215,13 @@ function formatDisplayDate(dateStr: string): string {
 function formatBrahmacharyaPeriodTitle(
   range: BrahmacharyaProgressRange,
   anchorDate: Date,
-  bars: ReadonlyArray<{ label: string }>
+  bars: ReadonlyArray<{ label: string }>,
+  dateLocale: string,
+  strings: StringsDictionary
 ): string {
   if (range === 'year') {
     if (bars.length >= 2) {
-      return STRINGS.lifestyle.brahmacharya.progressYearRangeLabel(
+      return strings.lifestyle.brahmacharya.progressYearRangeLabel(
         Number(bars[0].label),
         Number(bars[bars.length - 1].label)
       );
@@ -244,7 +231,7 @@ function formatBrahmacharyaPeriodTitle(
   if (range === 'month') {
     return String(anchorDate.getFullYear());
   }
-  return anchorDate.toLocaleDateString('en-US', {
+  return anchorDate.toLocaleDateString(dateLocale, {
     month: 'long',
     year: 'numeric',
   });
@@ -282,10 +269,26 @@ function buildSmoothLinePath(
   return d;
 }
 
+const MONTH_SHORT_KEYS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
 function buildTwoShadeYearGrid(
   year: number,
   completedSet: Set<string>,
-  todayDate: Date
+  todayDate: Date,
+  shortMonths: StringsDictionary['insights']['shortMonths']
 ) {
   const todayStr = getLocalDateString(todayDate);
   const jan1 = new Date(year, 0, 1);
@@ -328,9 +331,10 @@ function buildTwoShadeYearGrid(
         const mIdx = cellDate.getMonth();
         if (cellDate.getDate() <= 7 && !seenMonths.has(mIdx)) {
           seenMonths.add(mIdx);
+          const monthKey = MONTH_SHORT_KEYS[mIdx];
           monthHeaders.push({
             monthIndex: mIdx,
-            label: cellDate.toLocaleDateString('en-US', { month: 'short' }),
+            label: monthKey ? shortMonths[monthKey] : cellDate.toLocaleDateString('en-US', { month: 'short' }),
             weekIndex: weeks.length,
           });
         }
@@ -374,6 +378,8 @@ export function LifestyleScreen({
   onOpenNaamJap,
 }: LifestyleScreenProps) {
   const instanceId = useId();
+  const { locale, strings } = useLocalizedStrings();
+  const dateLocale = locale === 'hi' ? 'hi-IN' : 'en-US';
   const [completedDates, setCompletedDates] = useState<string[]>(() =>
     loadBrahmacharyaDates()
   );
@@ -477,8 +483,14 @@ export function LifestyleScreen({
     activeMonthIdx !== null ? monthlyCompletions[activeMonthIdx] ?? null : null;
 
   const heatmap = useMemo(
-    () => buildTwoShadeYearGrid(selectedYear, completedSet, today),
-    [selectedYear, completedSet, today]
+    () =>
+      buildTwoShadeYearGrid(
+        selectedYear,
+        completedSet,
+        today,
+        strings.insights.shortMonths
+      ),
+    [selectedYear, completedSet, today, strings.insights.shortMonths]
   );
 
   useEffect(() => {
@@ -582,9 +594,9 @@ export function LifestyleScreen({
   const weekdayLabels = useMemo(
     () =>
       weekStart === 'monday'
-        ? [...STRINGS.monthlyCalendar.weekdays.slice(1), STRINGS.monthlyCalendar.weekdays[0]]
-        : STRINGS.monthlyCalendar.weekdays,
-    [weekStart]
+        ? [...strings.monthlyCalendar.weekdays.slice(1), strings.monthlyCalendar.weekdays[0]]
+        : strings.monthlyCalendar.weekdays,
+    [weekStart, strings]
   );
 
   const [activeLifestyleTab, setActiveLifestyleTab] = useState<'brahmacharya' | 'wake_up'>(() =>
@@ -599,7 +611,32 @@ export function LifestyleScreen({
     }
   }, [activeLifestyleTab, brahmacharyaEnabled, sleepWakeEnabled]);
 
-  const copy = STRINGS.lifestyle;
+  const copy = strings.lifestyle;
+  const localizedTierName =
+    milestoneProgress.currentTierDays === 0
+      ? copy.brahmacharya.freshStartTierName
+      : (copy.brahmacharya.tiers[
+          milestoneProgress.currentTierDays as keyof typeof copy.brahmacharya.tiers
+        ]?.title ?? milestoneProgress.currentTierName);
+  const localizedNextTierName =
+    copy.brahmacharya.tiers[
+      milestoneProgress.nextTierDays as keyof typeof copy.brahmacharya.tiers
+    ]?.title ?? milestoneProgress.nextTierName;
+  const localizedProgressLeft =
+    milestoneProgress.daysRemaining === 0
+      ? copy.brahmacharya.milestoneAttained(localizedTierName)
+      : copy.brahmacharya.milestoneDaysToTier(
+          formatNumber(milestoneProgress.daysRemaining),
+          milestoneProgress.daysRemaining === 1,
+          localizedNextTierName
+        );
+  const localizedProgressRight =
+    milestoneProgress.daysRemaining === 0
+      ? copy.brahmacharya.milestoneMaxRight(formatNumber(streak))
+      : copy.brahmacharya.milestoneFractionRight(
+          formatNumber(streak),
+          formatNumber(milestoneProgress.nextTierDays)
+        );
 
   return (
     <div className="h-full bg-background flex flex-col relative overflow-hidden">
@@ -707,7 +744,7 @@ export function LifestyleScreen({
                     {/* Stage Pill: <Tier Name> */}
                     <div className="flex">
                       <span className="px-2.5 py-0.5 rounded-full bg-brahma-pill-bg text-foreground text-[11px] font-semibold whitespace-nowrap">
-                        {milestoneProgress.currentTierName}
+                        {localizedTierName}
                       </span>
                     </div>
 
@@ -728,13 +765,13 @@ export function LifestyleScreen({
                   <div className="w-[104px] @[340px]:w-[144px] aspect-[4/3] shrink-0 flex items-center justify-center overflow-hidden -my-1">
                     <img
                       src="/logos/brahmacharya-card-light.png"
-                      alt="Brahmacharya devotional meditation illustration"
+                      alt={copy.brahmacharya.heroAlt}
                       className="brand-logo-light w-full h-full object-contain object-center select-none pointer-events-none"
                       draggable={false}
                     />
                     <img
                       src="/logos/brahmacharya-card-dark.png"
-                      alt="Brahmacharya devotional meditation illustration"
+                      alt={copy.brahmacharya.heroAlt}
                       className="brand-logo-dark w-full h-full object-contain object-center select-none pointer-events-none"
                       style={{
                         WebkitMaskImage:
@@ -751,10 +788,10 @@ export function LifestyleScreen({
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-baseline justify-between gap-2 text-[10.5px] @[340px]:text-xs min-w-0">
                     <span className="font-medium text-text-muted truncate">
-                      {milestoneProgress.textLeft}
+                      {localizedProgressLeft}
                     </span>
                     <span className="font-semibold text-foreground tabular-nums whitespace-nowrap shrink-0">
-                      {milestoneProgress.textRight}
+                      {localizedProgressRight}
                     </span>
                   </div>
 
@@ -767,7 +804,7 @@ export function LifestyleScreen({
                         aria-valuenow={pct}
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        aria-label={`${milestoneProgress.textLeft} (${milestoneProgress.textRight})`}
+                        aria-label={`${localizedProgressLeft} (${localizedProgressRight})`}
                       >
                         <div
                           className="h-full rounded-full bg-secondary transition-all duration-500 motion-reduce:transition-none"
@@ -787,7 +824,6 @@ export function LifestyleScreen({
 
                 {/* Bottom Status Strip */}
                 <div className="w-full px-2.5 @[340px]:px-3 py-1.5 rounded-2xl bg-surface-recessed border border-border-subtle flex items-center gap-2">
-                  <SparkleFourPoint size={12} className="text-saffron shrink-0" />
                   <p className="text-[10px] @[340px]:text-[10.5px] tracking-tight font-medium text-foreground/90 leading-snug flex-1 min-w-0">
                     {streak === 0
                       ? copy.brahmacharya.zeroCopy
@@ -839,7 +875,7 @@ export function LifestyleScreen({
                   <button
                     type="button"
                     onClick={() => setSelectedYear((y) => y - 1)}
-                    aria-label={STRINGS.yearHeatmap.prevYearAria}
+                    aria-label={strings.yearHeatmap.prevYearAria}
                     className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                   >
                     <ChevronLeft size={16} />
@@ -850,7 +886,7 @@ export function LifestyleScreen({
                   <button
                     type="button"
                     onClick={() => setSelectedYear((y) => y + 1)}
-                    aria-label={STRINGS.yearHeatmap.nextYearAria}
+                    aria-label={strings.yearHeatmap.nextYearAria}
                     className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                   >
                     <ChevronRight size={16} />
@@ -865,7 +901,7 @@ export function LifestyleScreen({
                   className="absolute top-14 z-20 rounded-xl bg-foreground text-background px-3 py-2 shadow-lg pointer-events-none"
                 >
                   <p className="text-[11px] font-semibold">
-                    {formatDisplayDate(activeTooltipCell.date)}
+                    {formatDisplayDate(activeTooltipCell.date, dateLocale)}
                   </p>
                   <p className="text-[11px] opacity-90 mt-0.5">
                     {activeTooltipCell.isFuture
@@ -879,11 +915,11 @@ export function LifestyleScreen({
 
               <div className="flex items-start gap-2">
                 <div className="pt-[20px] flex flex-col gap-[3px] shrink-0 select-none">
-                  {STRINGS.yearHeatmap.weekdays.map((dayChar, idx) => (
+                  {strings.yearHeatmap.weekdays.map((dayChar, idx) => (
                     <span
                       key={idx}
-                      style={{ height: `${CELL_SIZE}px`, lineHeight: `${CELL_SIZE}px` }}
-                      className="text-[9px] font-medium text-text-muted text-right w-3"
+                      style={{ height: `${CELL_SIZE}px` }}
+                      className="text-[9.5px] leading-none font-medium text-text-muted text-right min-w-[18px] pr-0.5 flex items-center justify-end"
                     >
                       {dayChar}
                     </span>
@@ -940,7 +976,7 @@ export function LifestyleScreen({
                               <button
                                 key={cell.date}
                                 type="button"
-                                aria-label={`${formatDisplayDate(cell.date)} — ${
+                                aria-label={`${formatDisplayDate(cell.date, dateLocale)} — ${
                                   cell.isFuture
                                     ? copy.brahmacharya.upcomingLabel
                                     : cell.completed
@@ -1067,7 +1103,14 @@ export function LifestyleScreen({
                       <>
                         <span className="font-semibold text-foreground">
                           {copy.brahmacharya.monthlyChartTooltip(
-                            activeMonthData.fullLabel,
+                            new Date(
+                              selectedYear,
+                              activeMonthData.monthIndex,
+                              1
+                            ).toLocaleDateString(dateLocale, {
+                              month: 'long',
+                              year: 'numeric',
+                            }),
                             formatNumber(activeMonthData.count),
                             activeMonthData.count === 1
                           )}
@@ -1076,7 +1119,7 @@ export function LifestyleScreen({
                           <button
                             type="button"
                             onClick={() => setPinnedMonthIdx(null)}
-                            aria-label={STRINGS.monthlyCalendar.closeAria}
+                            aria-label={strings.monthlyCalendar.closeAria}
                             className="text-text-muted hover:text-foreground cursor-pointer p-0.5"
                           >
                             <X size={12} />
@@ -1204,12 +1247,20 @@ export function LifestyleScreen({
                     <div className="absolute inset-0 grid grid-cols-12">
                       {monthlyCompletions.map((m, idx) => {
                         const isSelected = activeMonthIdx === idx;
+                        const monthYearLabel = new Date(
+                          selectedYear,
+                          m.monthIndex,
+                          1
+                        ).toLocaleDateString(dateLocale, {
+                          month: 'long',
+                          year: 'numeric',
+                        });
                         return (
                           <button
                             key={m.monthIndex}
                             type="button"
                             aria-label={copy.brahmacharya.monthlyChartTooltip(
-                              m.fullLabel,
+                              monthYearLabel,
                               formatNumber(m.count),
                               m.count === 1
                             )}
@@ -1245,7 +1296,9 @@ export function LifestyleScreen({
                               : 'text-text-muted'
                           }`}
                         >
-                          {m.shortLabel}
+                          {strings.insights.shortMonths[
+                            m.shortLabel as keyof typeof strings.insights.shortMonths
+                          ] ?? m.shortLabel}
                         </span>
                       ))}
                     </div>
@@ -1305,7 +1358,7 @@ export function LifestyleScreen({
                             />
                           )}
                           <span className="relative z-10">
-                            {STRINGS.insights.ranges[r]}
+                            {strings.insights.ranges[r]}
                           </span>
                         </button>
                       );
@@ -1318,7 +1371,7 @@ export function LifestyleScreen({
                     <button
                       type="button"
                       onClick={() => handleStepProgress(-1)}
-                      aria-label={STRINGS.insights.prevPeriodAria}
+                      aria-label={strings.insights.prevPeriodAria}
                       className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                     >
                       <ChevronLeft size={16} />
@@ -1331,7 +1384,9 @@ export function LifestyleScreen({
                     {formatBrahmacharyaPeriodTitle(
                       progressRange,
                       progressAnchor,
-                      progressData.bars
+                      progressData.bars,
+                      dateLocale,
+                      strings
                     )}
                   </span>
 
@@ -1340,7 +1395,7 @@ export function LifestyleScreen({
                       type="button"
                       onClick={() => handleStepProgress(1)}
                       disabled={!canGoNextProgress}
-                      aria-label={STRINGS.insights.nextPeriodAria}
+                      aria-label={strings.insights.nextPeriodAria}
                       className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle flex items-center justify-center tactile-focus ${
                         canGoNextProgress
                           ? 'bg-surface-recessed text-foreground tactile-stepper cursor-pointer'
@@ -1398,7 +1453,7 @@ export function LifestyleScreen({
                             >
                               {bar.value > 0
                                 ? formatNumber(bar.value)
-                                : STRINGS.insights.zeroDash}
+                                : strings.insights.zeroDash}
                             </span>
                             {barHeight > 0 ? (
                               <div
@@ -1423,7 +1478,15 @@ export function LifestyleScreen({
                                   : 'text-[9.5px] @[340px]:text-[10px]'
                               }`}
                             >
-                              {bar.label}
+                              {progressRange === 'week'
+                                ? (copy.brahmacharya.weekBucketLabels[
+                                    bar.label as keyof typeof copy.brahmacharya.weekBucketLabels
+                                  ] ?? bar.label)
+                                : progressRange === 'month'
+                                  ? (strings.insights.shortMonths[
+                                      bar.label as keyof typeof strings.insights.shortMonths
+                                    ] ?? bar.label)
+                                  : bar.label}
                             </span>
                           </div>
                         </div>
@@ -1501,6 +1564,12 @@ export function LifestyleScreen({
                   const activePct = isNext
                     ? Math.max(0, Math.min(100, Math.round((bestStreak / m.days) * 100)))
                     : 0;
+                  const tierCopy =
+                    copy.brahmacharya.tiers[
+                      m.days as keyof typeof copy.brahmacharya.tiers
+                    ];
+                  const mTitle = tierCopy?.title ?? m.title;
+                  const mDesc = tierCopy?.supportingLine ?? m.supportingLine;
 
                   return (
                     <div
@@ -1557,12 +1626,12 @@ export function LifestyleScreen({
                                 : 'text-text-muted'
                             }`}
                           >
-                            {m.title}
+                            {mTitle}
                           </span>
                         </div>
 
                         <p className="text-[11px] leading-snug text-text-muted">
-                          {m.supportingLine}
+                          {mDesc}
                         </p>
                       </div>
 
@@ -1574,7 +1643,7 @@ export function LifestyleScreen({
                           aria-valuenow={activePct}
                           aria-valuemin={0}
                           aria-valuemax={100}
-                          aria-label={`${m.title} (${activePct}%)`}
+                          aria-label={`${mTitle} (${activePct}%)`}
                         >
                           <div
                             className="h-full rounded-full bg-secondary transition-all duration-500 motion-reduce:transition-none"
@@ -1611,7 +1680,7 @@ export function LifestyleScreen({
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-brahma-pill-bg text-accent-text text-[10px] font-semibold tabular-nums">
                             <Flame size={11} className="shrink-0" />
                             <span>
-                              {STRINGS.insights.milestoneToGo(
+                              {strings.insights.milestoneToGo(
                                 formatNumber(m.remainingDays)
                               )}
                             </span>
@@ -1666,14 +1735,14 @@ export function LifestyleScreen({
                       setCalYear(ny);
                       setCalMonth(nm);
                     }}
-                    aria-label={STRINGS.monthlyCalendar.prevMonthAria}
+                    aria-label={strings.monthlyCalendar.prevMonthAria}
                     className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
                   >
                     <ChevronLeft size={18} />
                   </button>
 
                   <h2 className="px-1.5 text-sm @[340px]:text-base font-semibold tracking-tight text-foreground truncate">
-                    {new Date(calYear, calMonth, 1).toLocaleDateString('en-US', {
+                    {new Date(calYear, calMonth, 1).toLocaleDateString(dateLocale, {
                       month: 'long',
                       year: 'numeric',
                     })}
@@ -1689,7 +1758,7 @@ export function LifestyleScreen({
                       setCalYear(ny);
                       setCalMonth(nm);
                     }}
-                    aria-label={STRINGS.monthlyCalendar.nextMonthAria}
+                    aria-label={strings.monthlyCalendar.nextMonthAria}
                     className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center shrink-0 tactile-focus ${
                       canGoNextMonth
                         ? 'tactile-stepper cursor-pointer'
@@ -1703,7 +1772,7 @@ export function LifestyleScreen({
                 <button
                   type="button"
                   onClick={() => setCalendarOpen(false)}
-                  aria-label={STRINGS.monthlyCalendar.closeAria}
+                  aria-label={strings.monthlyCalendar.closeAria}
                   className="min-w-[44px] min-h-[44px] -mr-1 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus shrink-0"
                 >
                   <X size={20} />
@@ -1751,7 +1820,7 @@ export function LifestyleScreen({
                       type="button"
                       disabled={cell.isFuture}
                       aria-pressed={cell.completed}
-                      aria-label={`${formatDisplayDate(cell.dateStr)} — ${
+                      aria-label={`${formatDisplayDate(cell.dateStr, dateLocale)} — ${
                         cell.isFuture
                           ? copy.brahmacharya.upcomingLabel
                           : cell.completed

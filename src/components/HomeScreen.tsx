@@ -15,7 +15,6 @@ import {
 } from '../types';
 import {
   endSession,
-  formatDuration,
   formatNumber,
   getHeatmapLevel,
   getLastEntry,
@@ -37,7 +36,11 @@ import {
   todayBreakdown,
   weekDots,
 } from '../sadhana';
-import { STRINGS } from '../strings';
+import {
+  STRINGS,
+  StringsDictionary,
+  useLocalizedStrings,
+} from '../strings';
 import {
   clearTimerSession,
   elapsedMs,
@@ -48,6 +51,11 @@ import {
   remainingMs,
 } from '../timer';
 import { YearlyGrid } from './YearGrid';
+import {
+  DurationWheelPicker,
+  formatDurationHHMM,
+  getEntryOriginLabel,
+} from './DurationWheelPicker';
 import { BrandTitle } from './BrandTitle';
 import { MonthlyCalendarSheet } from './MonthlyCalendarSheet';
 import { InsightsScreen } from './InsightsScreen';
@@ -57,6 +65,9 @@ import { SettingsScreen } from './SettingsScreen';
 import {
   AppSettings,
   BHAKTI_SETTINGS_UPDATED_EVENT,
+  getLandingTab,
+  getSilentDefaultMantraTarget,
+  getSilentDefaultNaamTarget,
   loadAppSettings,
   updateAppSettings,
 } from '../settings';
@@ -110,13 +121,14 @@ function AppHeader({
   onSettingsClick: () => void;
   rightSlot?: React.ReactNode;
 }) {
+  const { strings } = useLocalizedStrings();
   return (
     <div className="px-4 @[340px]:px-5 pt-3.5 pb-2.5 shrink-0">
       <div className="flex items-center justify-between gap-2 h-11">
         <button
           type="button"
           onClick={onSettingsClick}
-          aria-label={STRINGS.home.settingsLabel}
+          aria-label={strings.home.settingsLabel}
           className="min-w-[44px] min-h-[44px] -ml-2.5 rounded-xl text-foreground/75 hover:text-foreground flex items-center justify-center cursor-pointer shrink-0 tactile-utility tactile-focus"
         >
           <SlidersHorizontal size={19} />
@@ -206,30 +218,91 @@ const RosaryIcon = ({
 function formatMethodValue(
   method: LogMethod,
   value: number,
-  practice: PracticeKind = 'naam'
+  practice: PracticeKind = 'naam',
+  strings: StringsDictionary = STRINGS
 ): string {
   if (method === 'maala') {
     const unit =
       value === 1
-        ? STRINGS.home.unitNames.maalaSingular
-        : STRINGS.home.unitNames.maalaPlural;
+        ? strings.home.unitNames.maalaSingular
+        : strings.home.unitNames.maalaPlural;
     return `${formatNumber(value)} ${unit}`;
   }
   if (method === 'counter') {
     const unit =
       practice === 'mantra'
-        ? STRINGS.home.unitNames.mantra
-        : STRINGS.home.unitNames.naam;
+        ? strings.home.unitNames.mantra
+        : strings.home.unitNames.naam;
     return `${formatNumber(value)} ${unit}`;
   }
-  return formatDuration(value);
+  return formatDurationHHMM(value);
+}
+
+function resolveUnitTargetDefaults(
+  activeTarget: SadhanaTarget | null,
+  targetHistory: TargetHistoryItem[],
+  practice: PracticeKind
+): Record<TargetUnit, string> {
+  let os2Level: string | null = null;
+  let os3Targets: Partial<Record<'maala' | 'counter' | 'time' | 'inapp', number>> = {};
+  try {
+    os2Level = localStorage.getItem('bhakti_naam_jap_level');
+    const rawOs3 = localStorage.getItem('bhakti_onboarding_practice');
+    if (rawOs3) {
+      const parsed = JSON.parse(rawOs3) as {
+        targets?: Partial<Record<'maala' | 'counter' | 'time' | 'inapp', number>>;
+      };
+      if (parsed?.targets) os3Targets = parsed.targets;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  const levelFallback: Record<TargetUnit, number> =
+    practice === 'mantra'
+      ? { naam: 108, maala: 1, time: 15 }
+      : os2Level === 'new'
+        ? { naam: 100, maala: 1, time: 5 }
+        : os2Level === 'sometimes'
+          ? { naam: 200, maala: 2, time: 10 }
+          : { naam: 108, maala: 1, time: 15 };
+
+  const pickForUnit = (u: TargetUnit): string => {
+    if (activeTarget?.unit === u && activeTarget.value > 0) {
+      return String(activeTarget.value);
+    }
+    for (let i = targetHistory.length - 1; i >= 0; i -= 1) {
+      if (targetHistory[i]?.target.unit === u && targetHistory[i].target.value > 0) {
+        return String(targetHistory[i].target.value);
+      }
+    }
+    if (practice === 'naam') {
+      const os3Val =
+        u === 'naam'
+          ? os3Targets.counter ?? os3Targets.inapp
+          : u === 'maala'
+            ? os3Targets.maala
+            : os3Targets.time;
+      if (typeof os3Val === 'number' && os3Val > 0) {
+        return String(os3Val);
+      }
+    }
+    return String(levelFallback[u]);
+  };
+
+  return {
+    naam: pickForUnit('naam'),
+    maala: pickForUnit('maala'),
+    time: pickForUnit('time'),
+  };
 }
 
 function formatEntrySummary(
   entry: Pick<BhaktiEntry, 'method' | 'value'>,
-  practice: PracticeKind = 'naam'
+  practice: PracticeKind = 'naam',
+  strings: StringsDictionary = STRINGS
 ): string {
-  return formatMethodValue(entry.method, entry.value, practice);
+  return formatMethodValue(entry.method, entry.value, practice, strings);
 }
 
 function createEntryId(): string {
@@ -239,9 +312,18 @@ function createEntryId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-export function HomeScreen({ theme: _theme }: { theme: Theme }) {
+export function HomeScreen({
+  theme: _theme,
+  onOpenAuth,
+}: {
+  theme: Theme;
+  onOpenAuth?: () => void;
+}) {
   const instanceId = useId();
-  const [activeMainTab, setActiveMainTab] = useState<'home' | 'naam_jap' | 'lifestyle'>('home');
+  const { strings } = useLocalizedStrings();
+  const [activeMainTab, setActiveMainTab] = useState<'home' | 'naam_jap' | 'lifestyle'>(() =>
+    getLandingTab(loadAppSettings())
+  );
   const [showSettings, setShowSettings] = useState(false);
   const [showInsights, setShowInsights] = useState(false);
 
@@ -262,7 +344,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const [appSettings, setAppSettings] = useState<AppSettings>(() =>
     loadAppSettings()
   );
-  const naamHomeVisible = appSettings.naamLogEnabled;
+  const naamHomeVisible = appSettings.naamJapEnabled;
   const mantraHomeVisible = appSettings.mantraEnabled;
   const showHomePracticeSlider = naamHomeVisible && mantraHomeVisible;
   const hasAnyHomePractice = naamHomeVisible || mantraHomeVisible;
@@ -278,17 +360,26 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const activeEntries = activePractice === 'mantra' ? mantraEntries : entries;
   const countUnitWord =
     activePractice === 'mantra'
-      ? STRINGS.home.unitNames.mantra
-      : STRINGS.home.unitNames.naam;
+      ? strings.home.unitNames.mantra
+      : strings.home.unitNames.naam;
   const methodLabels =
     activePractice === 'mantra'
-      ? STRINGS.logging.mantraMethods
-      : STRINGS.logging.methods;
+      ? strings.logging.mantraMethods
+      : strings.logging.methods;
 
   // Edit Target Sheet
   const [showTargetSheet, setShowTargetSheet] = useState(false);
+  const autoPromptedTargetRef = useRef<Record<PracticeKind, boolean>>({
+    naam: false,
+    mantra: false,
+  });
   const [draftUnit, setDraftUnit] = useState<TargetUnit>('naam');
   const [draftValue, setDraftValue] = useState<string>('');
+  const targetUnitDraftsRef = useRef<Record<TargetUnit, string>>({
+    naam: '108',
+    maala: '1',
+    time: '15',
+  });
 
   // Log Naam Jap Sheet
   const [showLogSheet, setShowLogSheet] = useState(false);
@@ -346,12 +437,60 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   }, []);
 
   useEffect(() => {
+    if (appSettings.naamJapEnabled && loadTarget() === null) {
+      let level: string | null = null;
+      try {
+        level = localStorage.getItem('bhakti_naam_jap_level');
+      } catch {
+        // Ignore storage errors
+      }
+      const seeded = getSilentDefaultNaamTarget(level);
+      saveTarget(seeded);
+      setTarget(seeded);
+      setTargetHistory(loadTargetHistory());
+    }
+    if (appSettings.mantraEnabled && loadMantraTarget() === null) {
+      const seededMantra = getSilentDefaultMantraTarget();
+      saveMantraTarget({
+        unit: seededMantra.unit === 'maala' ? 'maala' : 'naam',
+        value: seededMantra.value,
+      });
+      setMantraTarget(loadMantraTarget());
+      setMantraTargetHistory(loadMantraTargetHistory());
+    }
+  }, [appSettings.naamJapEnabled, appSettings.mantraEnabled]);
+
+  useEffect(() => {
     if (!appSettings.naamJapEnabled && activeMainTab === 'naam_jap') {
       endSession();
       setTimerLaunchIntent(null);
-      setActiveMainTab('home');
+      setActiveMainTab(appSettings.mantraEnabled ? 'home' : 'lifestyle');
+      return;
     }
-  }, [appSettings.naamJapEnabled, activeMainTab]);
+    if (
+      !appSettings.naamJapEnabled &&
+      !appSettings.mantraEnabled &&
+      (appSettings.brahmacharyaEnabled || appSettings.sleepWakeEnabled) &&
+      activeMainTab === 'home'
+    ) {
+      setActiveMainTab('lifestyle');
+      return;
+    }
+    if (
+      !appSettings.naamJapEnabled &&
+      appSettings.mantraEnabled &&
+      appSettings.activeHomePractice !== 'mantra'
+    ) {
+      updateAppSettings({ activeHomePractice: 'mantra' });
+    }
+  }, [
+    appSettings.naamJapEnabled,
+    appSettings.mantraEnabled,
+    appSettings.brahmacharyaEnabled,
+    appSettings.sleepWakeEnabled,
+    appSettings.activeHomePractice,
+    activeMainTab,
+  ]);
 
   // Foreground reminder evaluator (single deduped minute check while tab is open)
   useEffect(() => {
@@ -406,9 +545,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         ? formatCountdownMs(remainingMs(activeTimerSession, timerBannerNowMs))
         : formatClockMs(elapsedMs(activeTimerSession, timerBannerNowMs), false);
     return activeTimerSession.pausedAt === null
-      ? STRINGS.home.timerRunningBanner(clock)
-      : STRINGS.home.timerPausedBanner(clock);
-  }, [activeTimerSession, timerBannerNowMs]);
+      ? strings.home.timerRunningBanner(clock)
+      : strings.home.timerPausedBanner(clock);
+  }, [activeTimerSession, timerBannerNowMs, strings]);
 
   const progress = progressToday(activeTarget, activeEntries);
   const breakdown = todayBreakdown(activeEntries);
@@ -433,7 +572,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               today.getMonth(),
               today.getDate() - dow
             );
-            const sundayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const sundayLabels = strings.home.weekdaysSundayFirst;
             return Array.from({ length: 7 }, (_, i) => {
               const d = new Date(
                 sunday.getFullYear(),
@@ -443,12 +582,15 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               const dateStr = getLocalDateString(d);
               return {
                 date: dateStr,
-                label: sundayLabels[i],
+                label: sundayLabels?.[i] ?? '',
                 isToday: dateStr === todayStr,
               };
             });
           })()
-        : week;
+        : week.map((day, i) => ({
+            ...day,
+            label: strings.home.weekdaysMondayFirst?.[i] ?? day.label,
+          }));
 
     return orderedWeekDays.map((day) => {
       const dayNumber = Number(day.date.split('-')[2]);
@@ -477,7 +619,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         level,
       };
     });
-  }, [week, activeEntries, activeTarget, activeTargetHistory, appSettings.weekStart]);
+  }, [week, activeEntries, activeTarget, activeTargetHistory, appSettings.weekStart, strings]);
   const lifetime = lifetimeTotals(activeEntries);
 
   const formatTargetSummaryForState = (
@@ -489,13 +631,13 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     const p = progressToday(targetVal, entryList);
 
     if (targetVal.unit === 'time') {
-      const currentText = formatDuration(p.completedMinutes);
-      const targetText = formatDuration(targetVal.value);
-      let message = STRINGS.home.progressZero(currentText, targetText);
+      const currentText = formatDurationHHMM(p.completedMinutes);
+      const targetText = formatDurationHHMM(targetVal.value);
+      let message = strings.home.progressZero(currentText, targetText);
       if (p.completedMinutes >= targetVal.value) {
-        message = STRINGS.home.progressComplete(currentText, targetText);
+        message = strings.home.progressComplete(currentText, targetText);
       } else if (p.completedMinutes > 0) {
-        message = STRINGS.home.progressPartialTime(currentText, targetText);
+        message = strings.home.progressPartialTime(currentText, targetText);
       }
       return {
         bigCurrent: currentText,
@@ -507,24 +649,24 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
     const partialMsg =
       practice === 'mantra'
-        ? STRINGS.home.progressPartialMantra
-        : STRINGS.home.progressPartialNaam;
+        ? strings.home.progressPartialMantra
+        : strings.home.progressPartialNaam;
     const countUnitLabel =
       practice === 'mantra'
-        ? STRINGS.home.unitNames.mantra
-        : STRINGS.home.unitNames.naam;
+        ? strings.home.unitNames.mantra
+        : strings.home.unitNames.naam;
 
     if (targetVal.unit === 'maala') {
       const currentText = formatNumber(p.completedMaalas);
       const unitWord =
         targetVal.value === 1
-          ? STRINGS.home.unitNames.maalaSingular
-          : STRINGS.home.unitNames.maalaPlural;
+          ? strings.home.unitNames.maalaSingular
+          : strings.home.unitNames.maalaPlural;
       const targetText = `${formatNumber(targetVal.value)} ${unitWord}`;
 
-      let message = STRINGS.home.progressZero(currentText, targetText);
+      let message = strings.home.progressZero(currentText, targetText);
       if (p.percent >= 100) {
-        message = STRINGS.home.progressComplete(currentText, targetText);
+        message = strings.home.progressComplete(currentText, targetText);
       } else if (p.completedNaam > 0) {
         message = partialMsg(currentText, targetText);
       }
@@ -545,9 +687,9 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     const currentText = formatNumber(p.completedNaam);
     const targetText = formatNumber(targetVal.value);
 
-    let message = STRINGS.home.progressZero(currentText, targetText);
+    let message = strings.home.progressZero(currentText, targetText);
     if (p.completedNaam >= targetVal.value) {
-      message = STRINGS.home.progressComplete(currentText, targetText);
+      message = strings.home.progressComplete(currentText, targetText);
     } else if (p.completedNaam > 0) {
       message = partialMsg(currentText, targetText);
     }
@@ -565,27 +707,115 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     activeEntries,
     activePractice
   );
+  const showHeroTimeLine =
+    breakdown.groups.some((g) => g.method === 'time') &&
+    breakdown.totalMinutes > 0 &&
+    activeTarget?.unit !== 'time';
 
   // Target Sheet Handlers
-  const openTargetSheet = () => {
-    if (activeTarget) {
-      setDraftUnit(
-        activePractice === 'mantra' && activeTarget.unit === 'time'
-          ? 'naam'
-          : activeTarget.unit
-      );
-      setDraftValue(String(activeTarget.value));
-    } else {
-      setDraftUnit('naam');
-      setDraftValue('');
-    }
+  const openTargetSheet = useCallback(() => {
+    const unitDefaults = resolveUnitTargetDefaults(
+      activeTarget,
+      activeTargetHistory,
+      activePractice
+    );
+    targetUnitDraftsRef.current = unitDefaults;
+    const initialUnit: TargetUnit = activeTarget
+      ? activePractice === 'mantra' && activeTarget.unit === 'time'
+        ? 'naam'
+        : activeTarget.unit
+      : 'naam';
+    setDraftUnit(initialUnit);
+    setDraftValue(unitDefaults[initialUnit]);
     setShowTargetSheet(true);
+  }, [activeTarget, activeTargetHistory, activePractice]);
+
+  const isActiveTargetConfirmed =
+    activePractice === 'mantra'
+      ? appSettings.mantraTargetConfirmed
+      : appSettings.naamTargetConfirmed;
+
+  useEffect(() => {
+    if (
+      activeMainTab === 'home' &&
+      hasAnyHomePractice &&
+      !isActiveTargetConfirmed &&
+      !showTargetSheet &&
+      !showSettings &&
+      !showInsights &&
+      !showLogSheet &&
+      !calendarInitial &&
+      !editingEntry &&
+      !autoPromptedTargetRef.current[activePractice]
+    ) {
+      autoPromptedTargetRef.current[activePractice] = true;
+      openTargetSheet();
+    }
+  }, [
+    activeMainTab,
+    hasAnyHomePractice,
+    isActiveTargetConfirmed,
+    showTargetSheet,
+    showSettings,
+    showInsights,
+    showLogSheet,
+    calendarInitial,
+    editingEntry,
+    activePractice,
+    openTargetSheet,
+  ]);
+
+  const handleConfirmDefaultOrSkipTarget = () => {
+    if (activePractice === 'mantra') {
+      if (loadMantraTarget() === null) {
+        const seededMantra = getSilentDefaultMantraTarget();
+        saveMantraTarget({
+          unit: seededMantra.unit === 'maala' ? 'maala' : 'naam',
+          value: seededMantra.value,
+        });
+        setMantraTarget(loadMantraTarget());
+        setMantraTargetHistory(loadMantraTargetHistory());
+      }
+      if (!appSettings.mantraTargetConfirmed) {
+        updateAppSettings({ mantraTargetConfirmed: true });
+      }
+    } else {
+      if (loadTarget() === null) {
+        let level: string | null = null;
+        try {
+          level = localStorage.getItem('bhakti_naam_jap_level');
+        } catch {
+          // Ignore storage errors
+        }
+        const seeded = getSilentDefaultNaamTarget(level);
+        saveTarget(seeded);
+        setTarget(seeded);
+        setTargetHistory(loadTargetHistory());
+      }
+      if (!appSettings.naamTargetConfirmed) {
+        updateAppSettings({ naamTargetConfirmed: true });
+      }
+    }
+    setShowTargetSheet(false);
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+  };
+
+  const handleUpdateDraftValue = (nextValue: string) => {
+    targetUnitDraftsRef.current[draftUnit] = nextValue;
+    setDraftValue(nextValue);
+  };
+
+  const handleSelectTargetUnit = (nextUnit: TargetUnit) => {
+    if (nextUnit === draftUnit) return;
+    targetUnitDraftsRef.current[draftUnit] = draftValue;
+    setDraftUnit(nextUnit);
+    setDraftValue(targetUnitDraftsRef.current[nextUnit] ?? '');
   };
 
   const handleSheetStep = (deltaSign: 1 | -1) => {
     const current = parseInt(draftValue, 10) || 0;
     const next = Math.max(0, current + deltaSign * TARGET_UNIT_STEPS[draftUnit]);
-    setDraftValue(next === 0 ? '' : String(next));
+    handleUpdateDraftValue(next === 0 ? '' : String(next));
   };
 
   const handleSaveTarget = () => {
@@ -600,10 +830,16 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
       });
       setMantraTarget(loadMantraTarget());
       setMantraTargetHistory(loadMantraTargetHistory());
+      if (!appSettings.mantraTargetConfirmed) {
+        updateAppSettings({ mantraTargetConfirmed: true });
+      }
     } else {
       saveTarget(updated);
       setTarget(updated);
       setTargetHistory(loadTargetHistory());
+      if (!appSettings.naamTargetConfirmed) {
+        updateAppSettings({ naamTargetConfirmed: true });
+      }
     }
     setShowTargetSheet(false);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
@@ -613,7 +849,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const getSheetConversionLine = () => {
     if (draftNumeric <= 0) return null;
     if (draftUnit === 'maala') {
-      return STRINGS.onboarding3.conversionMaala(
+      return strings.onboarding3.conversionMaala(
         formatNumber(draftNumeric),
         formatNumber(maalaToNaam(draftNumeric)),
         draftNumeric === 1,
@@ -622,14 +858,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     }
     if (draftUnit === 'naam') {
       const maalas = naamToMaala(draftNumeric);
-      return STRINGS.onboarding3.conversionNaam(
+      return strings.onboarding3.conversionNaam(
         formatNumber(draftNumeric),
         formatNumber(maalas),
         maalas === 1,
         countUnitWord
       );
     }
-    return STRINGS.onboarding3.conversionTime(formatDuration(draftNumeric));
+    return strings.onboarding3.conversionTime(formatDurationHHMM(draftNumeric));
   };
   const sheetConversionText = getSheetConversionLine();
 
@@ -746,12 +982,12 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
     setShowLogSheet(false);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
 
-    const entryText = formatEntrySummary(newEntry, targetPractice);
+    const entryText = formatEntrySummary(newEntry, targetPractice, strings);
     const dateLabel =
       logDate === todayStr
         ? undefined
         : logDate === yesterdayStr
-          ? STRINGS.logging.yesterday
+          ? strings.logging.yesterday
           : logDate;
     const nextSummary = formatTargetSummaryForState(
       targetPractice === 'mantra' ? mantraTarget : target,
@@ -761,7 +997,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setUndoToast({
-      headline: STRINGS.logging.loggedToast(entryText, dateLabel),
+      headline: strings.logging.loggedToast(entryText, dateLabel),
       progressLine: nextSummary ? nextSummary.message : null,
       previousEntries,
       practice: targetPractice,
@@ -806,8 +1042,21 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
   const handleSaveEditedEntry = () => {
     if (!editingEntry || editNumeric <= 0) return;
 
-    const mapFn = (item: BhaktiEntry) =>
-      item.id !== editingEntry.id ? item : { ...item, value: editNumeric };
+    const mapFn = (item: BhaktiEntry) => {
+      if (item.id !== editingEntry.id) return item;
+      if (typeof item.chants === 'number' && editingEntry.value > 0) {
+        const scaledChants = Math.max(
+          1,
+          Math.round((editNumeric / editingEntry.value) * item.chants)
+        );
+        return {
+          ...item,
+          value: editNumeric,
+          ...(scaledChants !== editNumeric ? { chants: scaledChants } : { chants: undefined }),
+        };
+      }
+      return { ...item, value: editNumeric };
+    };
 
     if (activePractice === 'mantra') {
       const nextEntries = mantraEntries.map(mapFn);
@@ -911,6 +1160,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               onSettingsChange={setAppSettings}
               onBack={() => setShowSettings(false)}
               onOpenTargetSheet={openTargetSheet}
+              onOpenAuth={onOpenAuth}
             />
           </motion.div>
         )}
@@ -954,11 +1204,11 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             <button
               type="button"
               onClick={() => setShowInsights(true)}
-              aria-label={STRINGS.insights.entryAria}
+              aria-label={strings.insights.entryAria}
               className="min-w-[44px] min-h-[44px] -mr-2 px-1.5 rounded-xl text-xs font-medium text-foreground/85 hover:text-foreground flex items-center justify-end gap-1.5 cursor-pointer shrink-0 tactile-utility tactile-focus"
             >
               <InsightsBarsIcon size={14} />
-              <span>{STRINGS.insights.entryButton}</span>
+              <span>{strings.insights.entryButton}</span>
             </button>
           }
         />
@@ -968,7 +1218,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           <div className="mx-5 mb-3 shrink-0">
             <div
               role="tablist"
-              aria-label={STRINGS.home.practiceSlider.ariaLabel}
+              aria-label={strings.home.practiceSlider.ariaLabel}
               className="flex p-1 rounded-full bg-surface-muted border border-border-subtle gap-1"
             >
               {(['naam', 'mantra'] as PracticeKind[]).map((kind) => {
@@ -1001,7 +1251,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       />
                     )}
                     <span className="relative z-10">
-                      {STRINGS.home.practiceSlider[kind]}
+                      {strings.home.practiceSlider[kind]}
                     </span>
                   </button>
                 );
@@ -1015,7 +1265,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           <button
             type="button"
             onClick={handleOpenActiveTimerFromBanner}
-            aria-label={STRINGS.home.timerBannerAria}
+            aria-label={strings.home.timerBannerAria}
             className="mx-5 mb-3 px-4 py-2.5 min-h-[44px] rounded-[20px] border border-border-subtle bg-surface shadow-card flex items-center justify-between gap-3 text-left tactile-row tactile-focus cursor-pointer shrink-0"
           >
             <span className="text-xs font-medium text-foreground tabular-nums">
@@ -1029,10 +1279,10 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           <div className="mx-5 mt-2 p-6 rounded-[28px] border border-border-subtle bg-surface shadow-card flex flex-col items-center text-center gap-4">
             <div className="flex flex-col gap-1.5">
               <h2 className="text-base font-semibold text-foreground tracking-tight">
-                {STRINGS.home.allHiddenCard.title}
+                {strings.home.allHiddenCard.title}
               </h2>
               <p className="text-xs text-text-muted leading-relaxed">
-                {STRINGS.home.allHiddenCard.description}
+                {strings.home.allHiddenCard.description}
               </p>
             </div>
             <button
@@ -1040,7 +1290,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               onClick={() => setShowSettings(true)}
               className="w-full min-h-[48px] px-6 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus cursor-pointer"
             >
-              {STRINGS.home.allHiddenCard.openSettingsButton}
+              {strings.home.allHiddenCard.openSettingsButton}
             </button>
           </div>
         ) : (
@@ -1057,19 +1307,19 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              {STRINGS.home.progressTitle}
+              {strings.home.progressTitle}
             </span>
             <button
               type="button"
               onClick={openTargetSheet}
-              aria-label={STRINGS.home.editTargetAria}
+              aria-label={strings.home.editTargetAria}
               className="min-h-[44px] -my-2.5 px-1.5 -mr-1.5 rounded-xl text-xs font-medium text-accent-text flex items-center gap-1 hover:opacity-80 tactile-utility tactile-focus cursor-pointer"
             >
               <Edit3 size={12} />
               <span>
                 {target
-                  ? STRINGS.home.editTargetAction
-                  : STRINGS.home.noTargetAction}
+                  ? strings.home.editTargetAction
+                  : strings.home.noTargetAction}
               </span>
             </button>
           </div>
@@ -1112,6 +1362,13 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               <p className="mt-2.5 text-xs font-normal text-text-muted leading-relaxed">
                 {summary.message}
               </p>
+              {showHeroTimeLine && (
+                <p className="mt-1.5 text-xs font-medium text-text-muted tabular-nums">
+                  {strings.home.timeLoggedToday(
+                    formatDurationHHMM(breakdown.totalMinutes)
+                  )}
+                </p>
+              )}
             </button>
           ) : (
             <button
@@ -1120,11 +1377,18 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               className="w-full min-h-[48px] rounded-xl text-left cursor-pointer py-1 transition-opacity active:opacity-85 tactile-focus"
             >
               <p className="text-base font-semibold text-foreground">
-                {STRINGS.home.noTargetTitle}
+                {strings.home.noTargetTitle}
               </p>
               <p className="text-xs text-text-muted mt-1">
-                {STRINGS.home.breakdownEmpty}
+                {strings.home.breakdownEmpty}
               </p>
+              {showHeroTimeLine && (
+                <p className="mt-1.5 text-xs font-medium text-text-muted tabular-nums">
+                  {strings.home.timeLoggedToday(
+                    formatDurationHHMM(breakdown.totalMinutes)
+                  )}
+                </p>
+              )}
             </button>
           )}
         </div>
@@ -1139,8 +1403,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             <RosaryIcon size={18} />
             <span>
               {activePractice === 'mantra'
-                ? STRINGS.home.logMantraButton
-                : STRINGS.home.logButton}
+                ? strings.home.logMantraButton
+                : strings.home.logButton}
             </span>
           </button>
         </div>
@@ -1148,63 +1412,122 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         {/* 4. Today's Breakdown */}
         <div className="mx-5 mb-3.5 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
           <div className="flex items-start justify-between gap-3 mb-2.5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-snug max-w-[115px]">
-              {STRINGS.home.breakdownTitle}
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-snug min-w-0">
+              {strings.home.breakdownTitle}
             </h2>
             {breakdown.groups.length > 0 && (
               <span className="text-[11px] text-text-muted text-right leading-snug max-w-[165px]">
-                {STRINGS.logging.breakdownTapHint}
+                {strings.logging.breakdownTapHint}
               </span>
             )}
           </div>
 
           {breakdown.groups.length === 0 ? (
             <p className="text-sm text-text-muted">
-              {STRINGS.home.breakdownEmpty}
+              {strings.home.breakdownEmpty}
             </p>
           ) : (
             <div className="flex flex-col gap-3.5">
               {breakdown.groups.map((group) => {
+                const groupHeading =
+                  activePractice === 'naam' && group.method === 'counter'
+                    ? (() => {
+                        const labels = Array.from(
+                          new Set(
+                            group.entries.map(
+                              (e) =>
+                                getEntryOriginLabel(
+                                  e,
+                                  activePractice,
+                                  strings.logging.sourceLabels
+                                ) ?? methodLabels.counter
+                            )
+                          )
+                        );
+                        if (
+                          labels.includes(strings.logging.sourceLabels.tap) &&
+                          labels.includes(strings.logging.sourceLabels.type)
+                        ) {
+                          return labels
+                            .filter(
+                              (l) =>
+                                l !== strings.logging.sourceLabels.tap &&
+                                l !== strings.logging.sourceLabels.type
+                            )
+                            .concat(strings.logging.inAppCombinedLabel)
+                            .join(' · ');
+                        }
+                        return labels.join(' · ');
+                      })()
+                    : methodLabels[group.method];
+
                 const subtotalText =
                   group.method === 'counter'
-                    ? `${formatNumber(group.subtotalValue)} ${countUnitWord}`
+                    ? group.subtotalChants !== group.subtotalValue
+                      ? `${formatNumber(group.subtotalValue)} ${countUnitWord} (${strings.logging.chantsLabel(
+                          formatNumber(group.subtotalChants),
+                          group.subtotalChants === 1
+                        )})`
+                      : `${formatNumber(group.subtotalValue)} ${countUnitWord}`
                     : group.method === 'maala'
-                      ? `${formatMethodValue('maala', group.subtotalValue, activePractice)} (${formatNumber(group.subtotalNaam)} ${countUnitWord})`
-                      : formatDuration(group.subtotalValue);
+                      ? `${formatMethodValue('maala', group.subtotalValue, activePractice, strings)} (${formatNumber(group.subtotalNaam)} ${countUnitWord})`
+                      : formatDurationHHMM(group.subtotalValue);
 
                 return (
                   <div key={group.method} className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap text-[13px]">
                       <span className="font-semibold text-foreground">
-                        {methodLabels[group.method]}
+                        {groupHeading}
                       </span>
                       <span className="text-xs text-text-muted font-normal">
-                        {STRINGS.logging.breakdownSubtotal}: {subtotalText}
+                        {strings.logging.breakdownSubtotal}: {subtotalText}
                       </span>
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      {group.entries.map((entry) => (
-                        <button
-                          key={entry.id}
-                          type="button"
-                          onClick={() => openEditEntry(entry)}
-                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-surface-recessed border border-border-subtle flex items-center justify-between gap-3 text-left hover:border-accent-text/50 tactile-row tactile-focus cursor-pointer"
-                        >
-                          <span className="text-[13px] font-semibold text-foreground">
-                            {formatEntrySummary(entry, activePractice)}
-                          </span>
-                          <span className="flex items-center gap-2 text-xs text-text-muted">
-                            {entry.method === 'maala' && (
-                              <span>
-                                {formatNumber(naamEquivalent(entry))}{' '}
-                                {countUnitWord}
-                              </span>
-                            )}
-                            <Edit3 size={14} />
-                          </span>
-                        </button>
-                      ))}
+                      {group.entries.map((entry) => {
+                        const originLabel = getEntryOriginLabel(
+                          entry,
+                          activePractice,
+                          strings.logging.sourceLabels
+                        );
+                        return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            onClick={() => openEditEntry(entry)}
+                            className="w-full min-h-[44px] px-3 @[340px]:px-3.5 py-2.5 rounded-xl bg-surface-recessed border border-border-subtle flex items-center justify-between gap-2 @[340px]:gap-3 text-left hover:border-accent-text/50 tactile-row tactile-focus cursor-pointer"
+                          >
+                            <span className="text-[13px] font-semibold text-foreground whitespace-nowrap">
+                              {formatEntrySummary(entry, activePractice, strings)}
+                            </span>
+                            <span className="flex items-center gap-1.5 @[340px]:gap-2 text-xs text-text-muted shrink-0">
+                              {originLabel && (
+                                <span className="px-2 py-0.5 rounded-full bg-surface border border-border-subtle text-[10px] font-semibold text-text-muted whitespace-nowrap">
+                                  {originLabel}
+                                </span>
+                              )}
+                              {entry.method === 'maala' && (
+                                <span>
+                                  {formatNumber(naamEquivalent(entry))}{' '}
+                                  {countUnitWord}
+                                </span>
+                              )}
+                              {entry.method === 'counter' &&
+                                typeof entry.chants === 'number' &&
+                                entry.chants !== entry.value && (
+                                  <span className="whitespace-nowrap">
+                                    {strings.logging.chantsLabel(
+                                      formatNumber(entry.chants),
+                                      entry.chants === 1
+                                    )}
+                                  </span>
+                                )}
+                              <Edit3 size={14} />
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -1212,17 +1535,23 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
 
               <div className="pt-3 border-t border-divider flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                  {STRINGS.logging.breakdownTotal}
+                  {strings.logging.breakdownTotal}
                 </span>
-                <span className="text-[13px] font-semibold text-foreground">
+                <span className="text-[13px] font-semibold text-foreground text-right">
                   {formatNumber(breakdown.totalMaalas)}{' '}
                   {breakdown.totalMaalas === 1
-                    ? STRINGS.home.unitNames.maalaSingular
-                    : STRINGS.home.unitNames.maalaPlural}{' '}
+                    ? strings.home.unitNames.maalaSingular
+                    : strings.home.unitNames.maalaPlural}
+                  {breakdown.totalChants !== breakdown.totalNaam
+                    ? ` (${strings.logging.chantsLabel(
+                        formatNumber(breakdown.totalChants),
+                        breakdown.totalChants === 1
+                      )})`
+                    : ''}{' '}
                   · {formatNumber(breakdown.totalNaam)}{' '}
                   {countUnitWord}
                   {breakdown.totalMinutes > 0
-                    ? ` · ${formatDuration(breakdown.totalMinutes)}`
+                    ? ` · ${formatDurationHHMM(breakdown.totalMinutes)}`
                     : ''}
                 </span>
               </div>
@@ -1233,17 +1562,17 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         {/* 5. This Week (Seven Circular Mon-Sun Indicators) */}
         <div className="mx-4 @[340px]:mx-5 mb-3.5 p-3.5 @[340px]:p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted mb-3">
-            {STRINGS.home.weekTitle}
+            {strings.home.weekTitle}
           </h2>
           <div className="grid grid-cols-7 gap-1 @[310px]:gap-1.5 @[355px]:gap-2 justify-items-center">
             {weekCells.map((day) => (
               <div
                 key={day.date}
-                title={`${day.label} ${day.dayNumber} — ${STRINGS.yearHeatmap.levels[day.level]}`}
-                aria-label={`${day.label} ${day.dayNumber}: ${STRINGS.yearHeatmap.levels[day.level]}`}
+                title={`${day.label} ${day.dayNumber} — ${strings.yearHeatmap.levels[day.level]}`}
+                aria-label={`${day.label} ${day.dayNumber}: ${strings.yearHeatmap.levels[day.level]}`}
                 className="flex flex-col items-center gap-1.5 min-w-0"
               >
-                <span className="text-[10px] @[355px]:text-[11px] font-medium text-text-muted leading-none whitespace-nowrap">
+                <span className="text-[9.5px] @[355px]:text-[11px] font-medium text-text-muted leading-none whitespace-nowrap">
                   {day.label}
                 </span>
                 <div
@@ -1276,7 +1605,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
         {/* 7. Lifetime Total */}
         <div className="mx-5 mb-4 p-4 rounded-[20px] border border-border-subtle bg-surface shadow-card shrink-0">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted mb-3">
-            {STRINGS.home.lifetimeTitle}
+            {strings.home.lifetimeTitle}
           </h2>
           <div className="flex items-baseline gap-6 flex-wrap">
             <div>
@@ -1284,7 +1613,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 {formatNumber(lifetime.maalas)}
               </div>
               <div className="text-xs font-normal text-text-muted mt-1.5">
-                {STRINGS.home.lifetimeMaalasLabel}
+                {strings.home.lifetimeMaalasLabel}
               </div>
             </div>
             <div>
@@ -1293,17 +1622,17 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               </div>
               <div className="text-xs font-normal text-text-muted mt-1.5">
                 {activePractice === 'mantra'
-                  ? STRINGS.home.lifetimeMantrasLabel
-                  : STRINGS.home.lifetimeNaamLabel}
+                  ? strings.home.lifetimeMantrasLabel
+                  : strings.home.lifetimeNaamLabel}
               </div>
             </div>
             {lifetime.timeMinutes > 0 && (
               <div>
-                <div className="text-2xl font-semibold tracking-tight text-foreground leading-none">
-                  {formatDuration(lifetime.timeMinutes)}
+                <div className="text-2xl font-semibold tracking-tight text-foreground leading-none tabular-nums">
+                  {formatDurationHHMM(lifetime.timeMinutes)}
                 </div>
                 <div className="text-xs font-normal text-text-muted mt-1.5">
-                  {STRINGS.home.lifetimeTimeLabel}
+                  {strings.home.lifetimeTimeLabel}
                 </div>
               </div>
             )}
@@ -1338,7 +1667,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               onClick={handleUndoLog}
               className="min-h-[44px] px-3 rounded-xl bg-background/15 text-background text-xs font-bold shrink-0 cursor-pointer tactile-utility tactile-focus"
             >
-              {STRINGS.logging.undoButton}
+              {strings.logging.undoButton}
             </button>
           </motion.div>
         )}
@@ -1356,8 +1685,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           }`}
         >
           <Home size={19} />
-          <span className="text-[11px] font-medium">
-            {STRINGS.home.navHome}
+          <span className="text-[11px] font-medium leading-tight">
+            {strings.home.navHome}
           </span>
         </button>
 
@@ -1372,8 +1701,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             }`}
           >
             <RosaryIcon size={19} />
-            <span className="text-[11px] font-medium">
-              {STRINGS.home.navNaamJap}
+            <span className="text-[11px] font-medium leading-tight">
+              {strings.home.navNaamJap}
             </span>
           </button>
         )}
@@ -1388,8 +1717,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
           }`}
         >
           <Sprout size={19} />
-          <span className="text-[11px] font-medium">
-            {STRINGS.home.navLifestyle}
+          <span className="text-[11px] font-medium leading-tight">
+            {strings.home.navLifestyle}
           </span>
         </button>
       </div>
@@ -1433,13 +1762,13 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold tracking-tight text-foreground">
                   {activePractice === 'mantra'
-                    ? STRINGS.logging.mantraSheetTitle
-                    : STRINGS.logging.sheetTitle}
+                    ? strings.logging.mantraSheetTitle
+                    : strings.logging.sheetTitle}
                 </h2>
                 <button
                   type="button"
                   onClick={closeLogSheet}
-                  aria-label={STRINGS.home.targetSheet.cancelButton}
+                  aria-label={strings.home.targetSheet.cancelButton}
                   className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus"
                 >
                   <X size={20} />
@@ -1479,8 +1808,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground hover:border-primary/50 tactile-row tactile-focus cursor-pointer text-left flex items-center justify-between"
                   >
                     <span>
-                      {STRINGS.logging.repeatLast(
-                        formatEntrySummary(lastEntry, activePractice)
+                      {strings.logging.repeatLast(
+                        formatEntrySummary(lastEntry, activePractice, strings)
                       )}
                     </span>
                     <span className="text-primary">{methodLabels[lastEntry.method]}</span>
@@ -1490,8 +1819,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[11px] font-medium text-text-muted">
                     {recentForMethod.length > 0
-                      ? STRINGS.logging.quickPicksLabel
-                      : STRINGS.logging.startersLabel}
+                      ? strings.logging.quickPicksLabel
+                      : strings.logging.startersLabel}
                     :
                   </span>
                   {(recentForMethod.length > 0
@@ -1510,67 +1839,76 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                             : 'bg-surface-recessed text-foreground border-border-subtle'
                         }`}
                       >
-                        {formatMethodValue(logMethod, chipVal, activePractice)}
+                        {formatMethodValue(logMethod, chipVal, activePractice, strings)}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Value Input with Large +/- Steppers */}
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleLogStep(-1)}
-                  aria-label="Decrease log value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
-                >
-                  <Minus size={20} />
-                </button>
+              {/* Value Input: Wheel Picker for Time, +/- Steppers for Maala/Counter */}
+              {logMethod === 'time' ? (
+                <DurationWheelPicker
+                  valueMinutes={logNumeric}
+                  onChange={(mins) => setLogValue(mins <= 0 ? '' : String(mins))}
+                  ariaLabel={strings.logging.sheetTitle}
+                />
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleLogStep(-1)}
+                      aria-label={strings.logging.decreaseValueAria}
+                      className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                    >
+                      <Minus size={20} />
+                    </button>
 
-                <div className="flex-1 min-w-0">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={logValue}
-                    onChange={(e) =>
-                      setLogValue(e.target.value.replace(/[^0-9]/g, ''))
-                    }
-                    placeholder={STRINGS.logging.valuePlaceholder}
-                    aria-label={STRINGS.logging.sheetTitle}
-                    className="w-full text-center text-4xl font-bold text-primary bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] placeholder:text-text-muted"
-                  />
-                </div>
+                    <div className="flex-1 min-w-0">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        value={logValue}
+                        onChange={(e) =>
+                          setLogValue(e.target.value.replace(/[^0-9]/g, ''))
+                        }
+                        placeholder={strings.logging.valuePlaceholder}
+                        aria-label={strings.logging.sheetTitle}
+                        className="w-full text-center text-4xl font-bold text-primary bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] placeholder:text-text-muted"
+                      />
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleLogStep(1)}
-                  aria-label="Increase log value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
-                >
-                  <Plus size={20} />
-                </button>
-              </div>
+                    <button
+                      type="button"
+                      onClick={() => handleLogStep(1)}
+                      aria-label={strings.logging.increaseValueAria}
+                      className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                    >
+                      <Plus size={20} />
+                    </button>
+                  </div>
 
-              {logNumeric > 0 && (
-                <p className="text-center text-xs font-medium text-text-muted -mt-1">
-                  {logMethod === 'maala' &&
-                    STRINGS.onboarding3.conversionMaala(
-                      formatNumber(logNumeric),
-                      formatNumber(maalaToNaam(logNumeric)),
-                      logNumeric === 1,
-                      countUnitWord
-                    )}
-                  {logMethod === 'counter' &&
-                    STRINGS.onboarding3.conversionNaam(
-                      formatNumber(logNumeric),
-                      formatNumber(naamToMaala(logNumeric)),
-                      naamToMaala(logNumeric) === 1,
-                      countUnitWord
-                    )}
-                  {logMethod === 'time' && formatDuration(logNumeric)}
-                </p>
+                  {logNumeric > 0 && (
+                    <p className="text-center text-xs font-medium text-text-muted -mt-1">
+                      {logMethod === 'maala' &&
+                        strings.onboarding3.conversionMaala(
+                          formatNumber(logNumeric),
+                          formatNumber(maalaToNaam(logNumeric)),
+                          logNumeric === 1,
+                          countUnitWord
+                        )}
+                      {logMethod === 'counter' &&
+                        strings.onboarding3.conversionNaam(
+                          formatNumber(logNumeric),
+                          formatNumber(naamToMaala(logNumeric)),
+                          naamToMaala(logNumeric) === 1,
+                          countUnitWord
+                        )}
+                    </p>
+                  )}
+                </>
               )}
 
               {/* Quiet Text Link to In-App Timer (Time method, Today only) */}
@@ -1582,8 +1920,8 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-accent-text hover:opacity-80 tactile-utility tactile-focus cursor-pointer"
                   >
                     {activeTimerSession !== null
-                      ? STRINGS.logging.returnToTimerLink
-                      : STRINGS.logging.startTimerLink}
+                      ? strings.logging.returnToTimerLink
+                      : strings.logging.startTimerLink}
                   </button>
                 </div>
               )}
@@ -1592,7 +1930,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-medium text-text-muted flex items-center gap-1.5">
                   <Calendar size={14} />
-                  {STRINGS.logging.dateLabel}
+                  {strings.logging.dateLabel}
                 </span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
@@ -1604,7 +1942,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                         : 'bg-surface-recessed text-foreground border-border-subtle'
                     }`}
                   >
-                    {STRINGS.logging.today}
+                    {strings.logging.today}
                   </button>
                   <button
                     type="button"
@@ -1615,11 +1953,11 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                         : 'bg-surface-recessed text-foreground border-border-subtle'
                     }`}
                   >
-                    {STRINGS.logging.yesterday}
+                    {strings.logging.yesterday}
                   </button>
                   <button
                     type="button"
-                    aria-label={STRINGS.logging.pickDate}
+                    aria-label={strings.logging.pickDate}
                     onClick={() => {
                       const [yearStr, monthStr] = logDate.split('-');
                       const year = Number(yearStr) || new Date().getFullYear();
@@ -1650,7 +1988,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}
               >
-                {STRINGS.logging.saveButton}
+                {strings.logging.saveButton}
               </button>
             </motion.div>
           </motion.div>
@@ -1678,55 +2016,70 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                    {STRINGS.logging.editTitle}
+                    {strings.logging.editTitle}
                   </h2>
                   <p className="text-xs font-normal text-text-muted mt-0.5">
-                    {methodLabels[editingEntry.method]} · {editingEntry.date}
+                    {getEntryOriginLabel(
+                      editingEntry,
+                      activePractice,
+                      strings.logging.sourceLabels
+                    ) ?? methodLabels[editingEntry.method]}{' '}
+                    · {editingEntry.date}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setEditingEntry(null)}
-                  aria-label={STRINGS.home.targetSheet.cancelButton}
+                  aria-label={strings.home.targetSheet.cancelButton}
                   className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus"
                 >
                   <X size={20} />
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleEditEntryStep(-1)}
-                  aria-label="Decrease entry value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
-                >
-                  <Minus size={20} />
-                </button>
+              {editingEntry.method === 'time' ? (
+                <DurationWheelPicker
+                  valueMinutes={editNumeric}
+                  onChange={(mins) =>
+                    setEditEntryValue(mins <= 0 ? '' : String(mins))
+                  }
+                  ariaLabel={strings.logging.editTitle}
+                />
+              ) : (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleEditEntryStep(-1)}
+                    aria-label={strings.logging.decreaseValueAria}
+                    className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                  >
+                    <Minus size={20} />
+                  </button>
 
-                <div className="flex-1 min-w-0">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={editEntryValue}
-                    onChange={(e) =>
-                      setEditEntryValue(e.target.value.replace(/[^0-9]/g, ''))
-                    }
-                    aria-label={STRINGS.logging.editTitle}
-                    className="w-full text-center text-4xl font-bold text-primary bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px]"
-                  />
+                  <div className="flex-1 min-w-0">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={editEntryValue}
+                      onChange={(e) =>
+                        setEditEntryValue(e.target.value.replace(/[^0-9]/g, ''))
+                      }
+                      aria-label={strings.logging.editTitle}
+                      className="w-full text-center text-4xl font-bold text-primary bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px]"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleEditEntryStep(1)}
+                    aria-label={strings.logging.increaseValueAria}
+                    className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                  >
+                    <Plus size={20} />
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleEditEntryStep(1)}
-                  aria-label="Increase entry value"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
-                >
-                  <Plus size={20} />
-                </button>
-              </div>
+              )}
 
               <div className="flex flex-col gap-2.5 pt-1">
                 <button
@@ -1739,14 +2092,14 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                   }`}
                 >
-                  {STRINGS.logging.saveChangesButton}
+                  {strings.logging.saveChangesButton}
                 </button>
                 <button
                   type="button"
                   onClick={handleDeleteEditedEntry}
                   className="w-full min-h-[48px] py-3 px-6 rounded-full text-sm font-semibold bg-surface border tactile-destructive tactile-focus cursor-pointer"
                 >
-                  {STRINGS.logging.deleteButton}
+                  {strings.logging.deleteButton}
                 </button>
               </div>
             </motion.div>
@@ -1761,7 +2114,13 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setShowTargetSheet(false)}
+            onClick={() => {
+              if (!isActiveTargetConfirmed) {
+                handleConfirmDefaultOrSkipTarget();
+              } else {
+                setShowTargetSheet(false);
+              }
+            }}
             className="absolute inset-0 z-[60] bg-black/50 backdrop-blur-xs flex flex-col justify-end"
           >
             <motion.div
@@ -1775,13 +2134,19 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold tracking-tight text-foreground">
                   {activePractice === 'mantra'
-                    ? STRINGS.logging.mantraTargetTitle
-                    : STRINGS.home.targetSheet.title}
+                    ? strings.logging.mantraTargetTitle
+                    : strings.home.targetSheet.title}
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setShowTargetSheet(false)}
-                  aria-label={STRINGS.home.targetSheet.cancelButton}
+                  onClick={() => {
+                    if (!isActiveTargetConfirmed) {
+                      handleConfirmDefaultOrSkipTarget();
+                    } else {
+                      setShowTargetSheet(false);
+                    }
+                  }}
+                  aria-label={strings.home.targetSheet.cancelButton}
                   className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus"
                 >
                   <X size={20} />
@@ -1798,7 +2163,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     <button
                       key={u}
                       type="button"
-                      onClick={() => setDraftUnit(u)}
+                      onClick={() => handleSelectTargetUnit(u)}
                       className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all active:opacity-80 tactile-focus cursor-pointer ${
                         isSelected
                           ? 'bg-action-bg text-action-fg shadow-sm'
@@ -1806,51 +2171,63 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                       }`}
                     >
                       {activePractice === 'mantra'
-                        ? STRINGS.logging.mantraTargetUnits[u]
-                        : STRINGS.onboarding3.units[u]}
+                        ? strings.logging.mantraTargetUnits[u]
+                        : strings.onboarding3.units[u]}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleSheetStep(-1)}
-                  aria-label="Decrease target"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
-                >
-                  <Minus size={20} />
-                </button>
+              {draftUnit === 'time' ? (
+                <DurationWheelPicker
+                  valueMinutes={draftNumeric}
+                  onChange={(mins) =>
+                    handleUpdateDraftValue(mins <= 0 ? '' : String(mins))
+                  }
+                  ariaLabel={strings.home.targetSheet.title}
+                />
+              ) : (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSheetStep(-1)}
+                    aria-label={strings.logging.decreaseValueAria}
+                    className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                  >
+                    <Minus size={20} />
+                  </button>
 
-                <div className="flex-1 min-w-0">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={draftValue}
-                    onChange={(e) =>
-                      setDraftValue(e.target.value.replace(/[^0-9]/g, ''))
-                    }
-                    placeholder={STRINGS.onboarding3.inputPlaceholder}
-                    aria-label={STRINGS.home.targetSheet.title}
-                    className={`w-full text-center bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] transition-colors ${
-                      draftValue
-                        ? 'text-3xl font-bold text-primary'
-                        : 'text-xs font-medium text-foreground placeholder:text-text-muted'
-                    }`}
-                  />
+                  <div className="flex-1 min-w-0">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={draftValue}
+                      onChange={(e) =>
+                        handleUpdateDraftValue(
+                          e.target.value.replace(/[^0-9]/g, '')
+                        )
+                      }
+                      placeholder={strings.onboarding3.inputPlaceholder}
+                      aria-label={strings.home.targetSheet.title}
+                      className={`w-full text-center bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] transition-colors ${
+                        draftValue
+                          ? 'text-3xl font-bold text-primary'
+                          : 'text-xs font-medium text-foreground placeholder:text-text-muted'
+                      }`}
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSheetStep(1)}
+                    aria-label={strings.logging.increaseValueAria}
+                    className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                  >
+                    <Plus size={20} />
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleSheetStep(1)}
-                  aria-label="Increase target"
-                  className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
-                >
-                  <Plus size={20} />
-                </button>
-              </div>
+              )}
 
               {sheetConversionText && (
                 <p className="text-center text-xs font-medium text-text-muted">
@@ -1859,7 +2236,7 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
               )}
 
               <p className="text-center text-xs text-text-muted">
-                {STRINGS.onboarding3.changeAnytime}
+                {strings.onboarding3.changeAnytime}
               </p>
 
               <button
@@ -1872,8 +2249,27 @@ export function HomeScreen({ theme: _theme }: { theme: Theme }) {
                     : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}
               >
-                {STRINGS.home.targetSheet.saveButton}
+                {strings.home.targetSheet.saveButton}
               </button>
+
+              {!isActiveTargetConfirmed && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleConfirmDefaultOrSkipTarget}
+                    className="flex-1 min-h-[44px] py-2.5 px-4 rounded-full text-xs font-semibold bg-surface-recessed border border-border-subtle text-foreground tactile-secondary tactile-focus cursor-pointer"
+                  >
+                    {strings.home.firstLogPrompt.keepDefaultButton}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmDefaultOrSkipTarget}
+                    className="min-h-[44px] py-2.5 px-4 rounded-full text-xs font-medium text-text-muted hover:text-foreground tactile-utility tactile-focus cursor-pointer"
+                  >
+                    {strings.home.firstLogPrompt.skipButton}
+                  </button>
+                </div>
+              )}
             </motion.div>
           </motion.div>
         )}

@@ -7,13 +7,13 @@ import {
   ResolvedMantra,
   evaluateTypedScreen,
   getAllMantras,
+  getEffectiveNaamWeight,
   resolveMantra,
 } from '../mantras';
 import {
   addToSession,
   clearSession,
   endSession,
-  formatDuration,
   formatNumber,
   getActiveSession,
   loadCustomMantra,
@@ -27,7 +27,7 @@ import {
   startSession,
   todayBreakdown,
 } from '../sadhana';
-import { STRINGS } from '../strings';
+import { StringsDictionary, useLocalizedStrings } from '../strings';
 import {
   clearTimerSession,
   elapsedMs,
@@ -42,6 +42,7 @@ import {
   startTimer,
 } from '../timer';
 import { CustomMantraDialog } from './CustomMantraDialog';
+import { formatDurationHHMM } from './DurationWheelPicker';
 import { MaalaBeadRing } from './MaalaBeadRing';
 import { TimerProgressRing } from './TimerProgressRing';
 import {
@@ -147,48 +148,51 @@ function isCoarseTouchPointer(): boolean {
   return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
 }
 
-function buildWarmProgressLine(target: SadhanaTarget | null): string | null {
+function buildWarmProgressLine(
+  target: SadhanaTarget | null,
+  strings: StringsDictionary
+): string | null {
   if (!target) return null;
   const entries = loadEntries();
   const progress = progressToday(target, entries);
 
   if (target.unit === 'time') {
-    const currentText = formatDuration(progress.completedMinutes);
-    const targetText = formatDuration(target.value);
+    const currentText = formatDurationHHMM(progress.completedMinutes);
+    const targetText = formatDurationHHMM(target.value);
     if (progress.completedMinutes >= target.value) {
-      return STRINGS.home.progressComplete(currentText, targetText);
+      return strings.home.progressComplete(currentText, targetText);
     }
     if (progress.completedMinutes > 0) {
-      return STRINGS.home.progressPartialTime(currentText, targetText);
+      return strings.home.progressPartialTime(currentText, targetText);
     }
-    return STRINGS.home.progressZero(currentText, targetText);
+    return strings.home.progressZero(currentText, targetText);
   }
 
   if (target.unit === 'maala') {
     const currentText = formatNumber(progress.completedMaalas);
     const unitWord =
       target.value === 1
-        ? STRINGS.home.unitNames.maalaSingular
-        : STRINGS.home.unitNames.maalaPlural;
+        ? strings.home.unitNames.maalaSingular
+        : strings.home.unitNames.maalaPlural;
     const targetText = `${formatNumber(target.value)} ${unitWord}`;
     if (progress.percent >= 100) {
-      return STRINGS.home.progressComplete(currentText, targetText);
+      return strings.home.progressComplete(currentText, targetText);
     }
     if (progress.completedNaam > 0) {
-      return STRINGS.home.progressPartialNaam(currentText, targetText);
+      return strings.home.progressPartialNaam(currentText, targetText);
     }
-    return STRINGS.home.progressZero(currentText, targetText);
+    return strings.home.progressZero(currentText, targetText);
   }
 
   const currentText = formatNumber(progress.completedNaam);
-  const targetText = `${formatNumber(target.value)} ${STRINGS.home.unitNames.naam}`;
+  const targetText = `${formatNumber(target.value)} ${strings.home.unitNames.naam}`;
   if (progress.percent >= 100) {
-    return STRINGS.home.progressComplete(currentText, targetText);
+    return strings.home.progressComplete(currentText, targetText);
   }
   if (progress.completedNaam > 0) {
-    return STRINGS.home.progressPartialNaam(currentText, targetText);
+    return strings.home.progressPartialNaam(currentText, targetText);
   }
-  return STRINGS.home.progressZero(currentText, targetText);
+  return strings.home.progressZero(currentText, targetText);
 }
 
 export function NaamJapScreen({
@@ -207,6 +211,7 @@ export function NaamJapScreen({
   externalTimerIntent?: { nonce: number; subMode?: TimerMode } | null;
 }) {
   const instanceId = useId();
+  const { strings } = useLocalizedStrings();
   // Keep reference so TypeScript and Stage 4 share the single typing sensitivity toggle
   void CASE_INSENSITIVE_TYPING;
 
@@ -226,6 +231,10 @@ export function NaamJapScreen({
   const [sessionCount, setSessionCount] = useState<number>(() => {
     const existing = getActiveSession();
     return existing?.count ?? 0;
+  });
+  const [sessionChantCount, setSessionChantCount] = useState<number>(() => {
+    const existing = getActiveSession();
+    return existing?.chants ?? 0;
   });
 
   // Timer mode state (backed by bhakti_timer_session timestamps)
@@ -300,6 +309,10 @@ export function NaamJapScreen({
     () => resolveMantra(selectedMantraId, customText),
     [selectedMantraId, customText]
   );
+  const activeWeight = useMemo(
+    () => getEffectiveNaamWeight(selectedMantra, appSettings),
+    [selectedMantra, appSettings]
+  );
 
   const typedEval = useMemo(
     () => evaluateTypedScreen(typedRaw, selectedMantra),
@@ -345,6 +358,7 @@ export function NaamJapScreen({
     setCustomText(loadCustomMantra());
     const active = getActiveSession();
     setSessionCount(active?.count ?? 0);
+    setSessionChantCount(active?.chants ?? 0);
     const loadedTimer = loadTimerSession();
     setTimerSession(loadedTimer);
     if (!loadedTimer) {
@@ -363,6 +377,7 @@ export function NaamJapScreen({
     if (mode !== 'timer') {
       endSession();
       setSessionCount(0);
+      setSessionChantCount(0);
     }
     const existingTimer = loadTimerSession();
     setMode('timer');
@@ -645,6 +660,7 @@ export function NaamJapScreen({
     setMode(nextMode);
     setIsMantraOpen(false);
     setSessionCount(0);
+    setSessionChantCount(0);
     setConfirmClear(false);
     setConfirmTimerClear(false);
     setStatusMessage(null);
@@ -715,7 +731,7 @@ export function NaamJapScreen({
 
     const result = finishTimer(active, now);
     if (!result) {
-      setTimerNotice(STRINGS.naamJap.timer.underMinDuration);
+      setTimerNotice(strings.naamJap.timer.underMinDuration);
       return;
     }
 
@@ -784,15 +800,18 @@ export function NaamJapScreen({
         ? method === 'maala'
           ? ` · ${formatNumber(count)} ${
               count === 1
-                ? STRINGS.home.unitNames.maalaSingular
-                : STRINGS.home.unitNames.maalaPlural
+                ? strings.home.unitNames.maalaSingular
+                : strings.home.unitNames.maalaPlural
             }`
-          : ` · ${formatNumber(count)} ${STRINGS.home.unitNames.naam}`
+          : ` · ${formatNumber(count)} ${strings.home.unitNames.naam}`
         : '';
 
     if (timerUndoTimerRef.current) clearTimeout(timerUndoTimerRef.current);
     setTimerUndoToast({
-      headline: `Logged ${durationText}${naamPart}.`,
+      headline: strings.naamJap.timer.completionModal.loggedToast(
+        durationText,
+        naamPart
+      ),
       previousEntries,
     });
     timerUndoTimerRef.current = setTimeout(() => {
@@ -815,7 +834,7 @@ export function NaamJapScreen({
     setTimerSession(null);
     setTimerNowMs(Date.now());
     setConfirmTimerClear(false);
-    setTimerNotice(STRINGS.naamJap.timer.clearedStatus);
+    setTimerNotice(strings.naamJap.timer.clearedStatus);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
 
@@ -838,12 +857,14 @@ export function NaamJapScreen({
     endSession();
     startSession(mode);
     setSessionCount(0);
+    setSessionChantCount(0);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
 
-  const handleSaveCustomMantra = (normalizedText: string) => {
+  const handleSaveCustomMantra = (normalizedText: string, weight: number) => {
     saveCustomMantra(normalizedText);
     saveSelectedMantraId('custom');
+    updateAppSettings({ customMantraWeight: weight });
     setCustomText(normalizedText);
     setSelectedMantraId('custom');
     setIsCustomDialogOpen(false);
@@ -856,21 +877,34 @@ export function NaamJapScreen({
     endSession();
     startSession(mode);
     setSessionCount(0);
+    setSessionChantCount(0);
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
   };
 
+  const handleSetPresetWeightMode = (choice: '1' | 'prescribed') => {
+    if (selectedMantra.prescribedNaamPerCompletion <= 1) return;
+    updateAppSettings({
+      mantraWeightModes: {
+        ...appSettings.mantraWeightModes,
+        [selectedMantra.id]: choice,
+      },
+    });
+  };
+
   const handleTapCircle = () => {
-    const prevCount = getActiveSession()?.count ?? sessionCount;
-    const updated = addToSession(1, 'tap');
+    const prevChants = sessionChantCount;
+    const nextChants = prevChants + 1;
+    const updated = addToSession(activeWeight, 'tap', new Date(), 1);
     setSessionCount(updated.count);
+    setSessionChantCount(updated.chants);
     setConfirmClear(false);
     setStatusMessage(null);
 
     if (
-      Math.floor(updated.count / MALA_SIZE) > Math.floor(prevCount / MALA_SIZE)
+      Math.floor(nextChants / MALA_SIZE) > Math.floor(prevChants / MALA_SIZE)
     ) {
-      triggerMalaOverlay(updated.count);
-    } else if (updated.count % MALA_SIZE !== 0) {
+      triggerMalaOverlay(nextChants);
+    } else if (nextChants % MALA_SIZE !== 0) {
       clearMaalaCompletionHold();
     }
 
@@ -917,18 +951,21 @@ export function NaamJapScreen({
 
     const evalResult = evaluateTypedScreen(nextValue, selectedMantra);
     if (evalResult.completedNaam > maxCountedOnScreenRef.current) {
-      const delta = evalResult.completedNaam - maxCountedOnScreenRef.current;
+      const chantDelta = evalResult.completedNaam - maxCountedOnScreenRef.current;
+      const naamDelta = chantDelta * activeWeight;
       const newlyCompletedIdx = evalResult.completedNaam - 1;
       maxCountedOnScreenRef.current = evalResult.completedNaam;
 
-      const prevCount = getActiveSession()?.count ?? sessionCount;
-      const updated = addToSession(delta, 'type');
+      const prevChants = sessionChantCount;
+      const nextChants = prevChants + chantDelta;
+      const updated = addToSession(naamDelta, 'type', new Date(), chantDelta);
       setSessionCount(updated.count);
+      setSessionChantCount(updated.chants);
 
       if (
-        Math.floor(updated.count / MALA_SIZE) > Math.floor(prevCount / MALA_SIZE)
+        Math.floor(nextChants / MALA_SIZE) > Math.floor(prevChants / MALA_SIZE)
       ) {
-        triggerMalaOverlay(updated.count);
+        triggerMalaOverlay(nextChants);
       }
 
       setHighlightRep(newlyCompletedIdx);
@@ -1031,13 +1068,14 @@ export function NaamJapScreen({
     startSession(mode);
     resetTypingScreen(false);
     setSessionCount(0);
+    setSessionChantCount(0);
     setConfirmClear(false);
 
-    const progressLine = buildWarmProgressLine(loadTarget());
+    const progressLine = buildWarmProgressLine(loadTarget(), strings);
     setStatusMessage({
       headline: finished
-        ? STRINGS.naamJap.finishedStatus(formatNumber(finished.count))
-        : STRINGS.naamJap.emptyFinishStatus,
+        ? strings.naamJap.finishedStatus(formatNumber(finished.count))
+        : strings.naamJap.emptyFinishStatus,
       progressLine,
     });
 
@@ -1057,10 +1095,11 @@ export function NaamJapScreen({
     startSession(mode);
     resetTypingScreen(false);
     setSessionCount(0);
+    setSessionChantCount(0);
     setConfirmClear(false);
     setShowMalaOverlay(false);
     setStatusMessage({
-      headline: STRINGS.naamJap.clearedStatus,
+      headline: strings.naamJap.clearedStatus,
       progressLine: null,
     });
     window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
@@ -1078,10 +1117,10 @@ export function NaamJapScreen({
       : 0;
   const stopwatchClockText = formatClockMs(stopwatchElapsedMs, true);
   const stopwatchStateLabel = !timerSession || timerSession.mode !== 'stopwatch'
-    ? STRINGS.naamJap.timer.states.ready
+    ? strings.naamJap.timer.states.ready
     : timerSession.pausedAt === null
-      ? STRINGS.naamJap.timer.states.running
-      : STRINGS.naamJap.timer.states.paused;
+      ? strings.naamJap.timer.states.running
+      : strings.naamJap.timer.states.paused;
 
   const countdownRemainingMs =
     timerSession && timerSession.mode === 'countdown'
@@ -1102,12 +1141,12 @@ export function NaamJapScreen({
       ? formatCountdownMs(countdownRemainingMs)
       : formatCountdownMs(parsedCountdownMinutes * 60_000);
   const countdownStateLabel = !timerSession || timerSession.mode !== 'countdown'
-    ? STRINGS.naamJap.timer.states.ready
+    ? strings.naamJap.timer.states.ready
     : timerSession.pausedAt !== null
-      ? STRINGS.naamJap.timer.states.paused
+      ? strings.naamJap.timer.states.paused
       : isCountdownComplete
-        ? STRINGS.naamJap.timer.extraTimeLabel
-        : STRINGS.naamJap.timer.remainingLabel;
+        ? strings.naamJap.timer.extraTimeLabel
+        : strings.naamJap.timer.remainingLabel;
 
   const countdownPresets = useMemo(() => {
     const items: Array<{ minutes: number; isTarget: boolean }> = [];
@@ -1124,35 +1163,49 @@ export function NaamJapScreen({
     return items;
   }, [target]);
 
-  const intoMala = sessionCount % MALA_SIZE;
-  const completedSessionMaalas = Math.floor(sessionCount / MALA_SIZE);
+  const intoMala = sessionChantCount % MALA_SIZE;
+  const completedSessionMaalas = Math.floor(sessionChantCount / MALA_SIZE);
   const isShowingCompletedMaala =
-    isCompletingMaala && sessionCount > 0 && intoMala === 0;
+    isCompletingMaala && sessionChantCount > 0 && intoMala === 0;
   const displayedInMaala = isShowingCompletedMaala ? MALA_SIZE : intoMala;
   const malaPercent = Math.min(100, Math.round((intoMala / MALA_SIZE) * 100));
   const toNextMala = MALA_SIZE - intoMala;
   const circleDisplayText = selectedMantra.singleNaamText;
 
+  const modeEntries = useMemo(() => {
+    if (mode === 'tap') {
+      return entries.filter(
+        (entry) => entry.source === 'tap' || entry.category === 'inapp'
+      );
+    }
+    if (mode === 'type') {
+      return entries.filter(
+        (entry) => entry.source === 'type' || entry.category === 'typing'
+      );
+    }
+    return entries;
+  }, [entries, mode]);
+
   const todayProgress = useMemo(
-    () => progressToday(target, entries),
-    [target, entries]
+    () => progressToday(target, modeEntries),
+    [target, modeEntries]
   );
-  const breakdown = useMemo(() => todayBreakdown(entries), [entries]);
+  const breakdown = useMemo(() => todayBreakdown(modeEntries), [modeEntries]);
 
   const progressCardDisplay = useMemo(() => {
     if (!target) return null;
     if (target.unit === 'time') {
       return {
-        current: formatDuration(todayProgress.completedMinutes),
-        targetLabel: formatDuration(target.value),
+        current: formatDurationHHMM(todayProgress.completedMinutes),
+        targetLabel: formatDurationHHMM(target.value),
         percent: todayProgress.percent,
       };
     }
     if (target.unit === 'maala') {
       const unitWord =
         target.value === 1
-          ? STRINGS.home.unitNames.maalaSingular
-          : STRINGS.home.unitNames.maalaPlural;
+          ? strings.home.unitNames.maalaSingular
+          : strings.home.unitNames.maalaPlural;
       return {
         current: formatNumber(todayProgress.completedMaalas),
         targetLabel: `${formatNumber(target.value)} ${unitWord}`,
@@ -1161,15 +1214,15 @@ export function NaamJapScreen({
     }
     return {
       current: formatNumber(todayProgress.completedNaam),
-      targetLabel: `${formatNumber(target.value)} ${STRINGS.home.unitNames.naam}`,
+      targetLabel: `${formatNumber(target.value)} ${strings.home.unitNames.naam}`,
       percent: todayProgress.percent,
     };
-  }, [target, todayProgress]);
+  }, [target, todayProgress, strings]);
 
   const todayTotalMaalasUnit =
     breakdown.totalMaalas === 1
-      ? STRINGS.home.unitNames.maalaSingular
-      : STRINGS.home.unitNames.maalaPlural;
+      ? strings.home.unitNames.maalaSingular
+      : strings.home.unitNames.maalaPlural;
 
   return (
     <MotionConfig reducedMotion={appSettings.alwaysReduceMotion ? 'always' : 'user'}>
@@ -1192,10 +1245,10 @@ export function NaamJapScreen({
                 <Award size={24} />
               </div>
               <p className="font-semibold text-lg tracking-tight text-foreground">
-                {STRINGS.naamJap.malaCompleteTitle}
+                {strings.naamJap.malaCompleteTitle}
               </p>
               <p className="text-xs text-text-muted">
-                {STRINGS.naamJap.malaCompleteCount(
+                {strings.naamJap.malaCompleteCount(
                   formatNumber(overlayMaalasCount),
                   overlayMaalasCount === 1
                 )}
@@ -1221,7 +1274,7 @@ export function NaamJapScreen({
           {/* 1. Mode Switcher: Tap | Type | Timer */}
           <div
             role="tablist"
-            aria-label={STRINGS.naamJap.modeSwitcherAria}
+            aria-label={strings.naamJap.modeSwitcherAria}
             className="flex p-1 rounded-2xl bg-surface-muted gap-1"
           >
             {(['tap', 'type', 'timer'] as NaamJapTabMode[]).map((item) => {
@@ -1251,7 +1304,7 @@ export function NaamJapScreen({
                     />
                   )}
                   <span className="relative z-10">
-                    {STRINGS.naamJap.modes[item]}
+                    {strings.naamJap.modes[item]}
                   </span>
                 </button>
               );
@@ -1266,12 +1319,12 @@ export function NaamJapScreen({
               type="button"
               onClick={() => setIsMantraOpen((prev) => !prev)}
               aria-expanded={isMantraOpen}
-              aria-label={STRINGS.naamJap.mantraSelectorAria}
+              aria-label={strings.naamJap.mantraSelectorAria}
               className="w-full min-h-[52px] rounded-2xl border border-border-subtle bg-surface px-4 py-3 shadow-card flex items-center justify-between gap-3 text-left cursor-pointer hover:border-primary/40 tactile-row tactile-focus"
             >
               <div className="min-w-0 flex flex-col">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                  {STRINGS.naamJap.mantraLabel}
+                  {strings.naamJap.mantraLabel}
                 </span>
                 <span className="text-sm font-semibold text-foreground truncate">
                   {selectedMantra.id === 'custom' && !selectedMantra.isEmptyCustom
@@ -1295,7 +1348,7 @@ export function NaamJapScreen({
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.16 }}
                   role="listbox"
-                  aria-label={STRINGS.naamJap.mantraListAria}
+                  aria-label={strings.naamJap.mantraListAria}
                   className="mt-2 max-h-[300px] overflow-y-auto rounded-2xl border border-border-subtle bg-surface shadow-card p-1.5 flex flex-col gap-1 z-20"
                 >
                   {mantras.map((mantra) => {
@@ -1304,6 +1357,15 @@ export function NaamJapScreen({
                       mantra.id === 'custom' && !mantra.isEmptyCustom
                         ? `${mantra.name}: ${mantra.singleNaamText}`
                         : mantra.name;
+                    const optionWeight = getEffectiveNaamWeight(
+                      mantra,
+                      appSettings
+                    );
+                    const showWeightChip =
+                      mantra.prescribedNaamPerCompletion > 1 ||
+                      (mantra.id === 'custom' &&
+                        !mantra.isEmptyCustom &&
+                        optionWeight > 1);
                     return (
                       <button
                         key={mantra.id}
@@ -1317,16 +1379,91 @@ export function NaamJapScreen({
                             : 'text-foreground hover:bg-surface-muted/60'
                         }`}
                       >
-                        <span className="truncate">{displayLabel}</span>
-                        {isSelected && (
-                          <Check size={16} className="text-primary shrink-0" />
-                        )}
+                        <span className="truncate min-w-0 flex-1">
+                          {displayLabel}
+                        </span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {showWeightChip && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-recessed border border-border-subtle text-text-muted tabular-nums">
+                              {strings.naamJap.weightPillBadge(
+                                formatNumber(optionWeight)
+                              )}
+                            </span>
+                          )}
+                          {isSelected && (
+                            <Check size={16} className="text-primary shrink-0" />
+                          )}
+                        </span>
                       </button>
                     );
                   })}
                 </motion.div>
               )}
             </AnimatePresence>
+
+            {/* Per-Preset 1x vs Prescribed Weight Toggle (for the 7 weighted presets) */}
+            {selectedMantra.prescribedNaamPerCompletion > 1 && (
+              <div className="mt-2 rounded-2xl border border-border-subtle bg-surface-recessed px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-medium text-text-muted">
+                  {strings.naamJap.weightPerChantLabel}
+                </span>
+                <div
+                  role="group"
+                  aria-label={strings.naamJap.weightChoiceAria}
+                  className="flex items-center gap-1.5"
+                >
+                  {(
+                    [
+                      { key: '1' as const, value: 1 },
+                      {
+                        key: 'prescribed' as const,
+                        value: selectedMantra.prescribedNaamPerCompletion,
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const isOptionSelected =
+                      opt.key === '1' ? activeWeight === 1 : activeWeight > 1;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={isOptionSelected}
+                        onClick={() => handleSetPresetWeightMode(opt.key)}
+                        className={`min-h-[44px] min-w-[44px] px-3.5 rounded-xl text-xs font-semibold border tabular-nums cursor-pointer tactile-secondary tactile-focus ${
+                          isOptionSelected
+                            ? 'bg-action-bg text-action-fg border-border-action'
+                            : 'bg-surface text-foreground border-border-subtle'
+                        }`}
+                      >
+                        {formatNumber(opt.value)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Custom Naam active weight + edit trigger */}
+            {selectedMantra.id === 'custom' && !selectedMantra.isEmptyCustom && (
+              <div className="mt-2 rounded-2xl border border-border-subtle bg-surface-recessed px-3.5 py-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-text-muted">
+                  {strings.naamJap.weightPerChantLabel}:{' '}
+                  <span className="font-semibold text-foreground tabular-nums">
+                    {strings.naamJap.weightPillBadge(formatNumber(activeWeight))}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDarkTheme(Boolean(rootRef.current?.closest('.dark')));
+                    setIsCustomDialogOpen(true);
+                  }}
+                  className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-surface border border-border-subtle text-foreground cursor-pointer tactile-secondary tactile-focus"
+                >
+                  {strings.naamJap.customEditButton}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* 3. Main Practice Area */}
@@ -1338,7 +1475,7 @@ export function NaamJapScreen({
                 <button
                   type="button"
                   onClick={handleTapCircle}
-                  aria-label={STRINGS.naamJap.tapCircleAria(circleDisplayText)}
+                  aria-label={strings.naamJap.tapCircleAria(circleDisplayText)}
                   className="tactile-tap-circle tactile-focus w-[76%] h-[76%] rounded-full flex flex-col items-center justify-center px-6 py-4 text-center select-none cursor-pointer relative z-10 overflow-hidden"
                 >
                   <div
@@ -1353,7 +1490,11 @@ export function NaamJapScreen({
                     {circleDisplayText}
                   </span>
                   <span className="pointer-events-none relative z-10 mt-1.5 text-[11px] leading-tight text-text-muted">
-                    {STRINGS.naamJap.tapHint}
+                    {activeWeight > 1
+                      ? strings.naamJap.tapWeightedHint(
+                          formatNumber(activeWeight)
+                        )
+                      : strings.naamJap.tapHint}
                   </span>
                 </button>
               </div>
@@ -1363,21 +1504,31 @@ export function NaamJapScreen({
                 <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card px-3.5 py-1.5 @[290px]:px-3 @[290px]:py-3 grid grid-cols-1 divide-y divide-border-subtle @[290px]:grid-cols-3 @[290px]:divide-y-0 @[290px]:gap-1.5 @[290px]:text-center">
                   <div className="min-w-0 flex items-center justify-between gap-2 py-2 @[290px]:block @[290px]:py-0">
                     <div className="text-[11px] @[290px]:text-[10px] font-semibold uppercase tracking-[0.04em] text-text-muted leading-tight">
-                      {STRINGS.naamJap.summary.sessionLabel}
+                      {strings.naamJap.summary.sessionLabel}
                     </div>
-                    <div className="font-semibold text-[15px] tracking-tight text-foreground @[290px]:mt-1 tabular-nums whitespace-nowrap">
-                      {STRINGS.naamJap.summary.naamValue(
-                        formatNumber(sessionCount)
+                    <div className="flex flex-col items-end @[290px]:block">
+                      <div className="font-semibold text-[15px] tracking-tight text-foreground @[290px]:mt-1 tabular-nums whitespace-nowrap">
+                        {strings.naamJap.summary.naamValue(
+                          formatNumber(sessionCount)
+                        )}
+                      </div>
+                      {activeWeight > 1 && (
+                        <div className="text-[11px] text-text-muted tabular-nums @[290px]:mt-0.5">
+                          {strings.naamJap.chantCountHint(
+                            formatNumber(sessionChantCount),
+                            sessionChantCount === 1
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
 
                   <div className="min-w-0 flex items-center justify-between gap-2 py-2 @[290px]:block @[290px]:py-0 @[290px]:border-x @[290px]:border-border-subtle @[290px]:px-1.5">
                     <div className="text-[11px] @[290px]:text-[10px] font-semibold uppercase tracking-[0.04em] text-text-muted leading-tight">
-                      {STRINGS.naamJap.summary.completedLabel}
+                      {strings.naamJap.summary.completedLabel}
                     </div>
                     <div className="font-semibold text-[15px] tracking-tight text-foreground @[290px]:mt-1 tabular-nums whitespace-nowrap">
-                      {STRINGS.naamJap.summary.maalaValue(
+                      {strings.naamJap.summary.maalaValue(
                         formatNumber(completedSessionMaalas),
                         completedSessionMaalas === 1
                       )}
@@ -1386,10 +1537,10 @@ export function NaamJapScreen({
 
                   <div className="min-w-0 flex items-center justify-between gap-2 py-2 @[290px]:block @[290px]:py-0">
                     <div className="text-[11px] @[290px]:text-[10px] font-semibold uppercase tracking-[0.04em] text-text-muted leading-tight">
-                      {STRINGS.naamJap.summary.currentMaalaLabel}
+                      {strings.naamJap.summary.currentMaalaLabel}
                     </div>
                     <div className="font-semibold text-[15px] tracking-tight text-foreground @[290px]:mt-1 tabular-nums whitespace-nowrap">
-                      {STRINGS.naamJap.malaProgress(
+                      {strings.naamJap.malaProgress(
                         formatNumber(displayedInMaala),
                         formatNumber(MALA_SIZE)
                       )}
@@ -1404,9 +1555,9 @@ export function NaamJapScreen({
               <div className="flex items-start gap-2 text-xs text-text-muted px-1">
                 <Keyboard size={15} className="text-accent-text shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
-                  {STRINGS.naamJap.typing.hint}
+                  {strings.naamJap.typing.hint}
                   {selectedMantra.screenLines.length > 1
-                    ? ` ${STRINGS.naamJap.typing.twoLineHint}`
+                    ? ` ${strings.naamJap.typing.twoLineHint}`
                     : ''}
                 </p>
               </div>
@@ -1428,7 +1579,7 @@ export function NaamJapScreen({
                 <textarea
                   ref={inputRef}
                   rows={1}
-                  aria-label={STRINGS.naamJap.typing.inputAria}
+                  aria-label={strings.naamJap.typing.inputAria}
                   autoCapitalize="off"
                   autoCorrect="off"
                   autoComplete="off"
@@ -1552,23 +1703,30 @@ export function NaamJapScreen({
                   <div className="pointer-events-none mt-3 z-20">
                     <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-surface-recessed border border-border-subtle shadow-sm text-xs font-semibold text-primary">
                       {typedRaw.length > 0
-                        ? STRINGS.naamJap.typing.tapToContinue
-                        : STRINGS.naamJap.typing.tapToStart}
+                        ? strings.naamJap.typing.tapToContinue
+                        : strings.naamJap.typing.tapToStart}
                     </span>
                   </div>
                 )}
               </div>
 
               {/* Type Session & Character Progress Row */}
-              <div className="flex items-center justify-between gap-2 px-1 text-xs text-text-muted">
-                <span>
-                  {STRINGS.naamJap.sessionCountLabel(
-                    formatNumber(sessionCount)
+              <div className="flex items-center justify-between gap-2 flex-wrap px-1 text-xs text-text-muted">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span>
+                    {strings.naamJap.sessionCountLabel(
+                      formatNumber(sessionCount)
+                    )}
+                  </span>
+                  {activeWeight > 1 && (
+                    <span className="text-[11px] text-accent-text font-medium tabular-nums">
+                      · {strings.naamJap.tapWeightedHint(formatNumber(activeWeight))}
+                    </span>
                   )}
-                </span>
+                </div>
                 {typedEval.typedCount > 0 && (
                   <span>
-                    {STRINGS.naamJap.typing.charCounter(
+                    {strings.naamJap.typing.charCounter(
                       formatNumber(typedEval.typedCount),
                       formatNumber(typedEval.totalChars)
                     )}
@@ -1586,7 +1744,7 @@ export function NaamJapScreen({
                 onClick={handleFinishSession}
                 className="flex-1 min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus cursor-pointer"
               >
-                {STRINGS.naamJap.finishButton}
+                {strings.naamJap.finishButton}
               </button>
 
               <button
@@ -1601,7 +1759,7 @@ export function NaamJapScreen({
                 }`}
               >
                 <RotateCcw size={14} />
-                <span>{STRINGS.naamJap.clearButton}</span>
+                <span>{strings.naamJap.clearButton}</span>
               </button>
             </div>
 
@@ -1615,7 +1773,7 @@ export function NaamJapScreen({
                   className="rounded-[24px] border border-border-subtle bg-surface p-4 flex flex-col gap-2.5 shadow-card"
                 >
                   <p className="text-xs font-semibold text-foreground">
-                    {STRINGS.naamJap.clearConfirmTitle(
+                    {strings.naamJap.clearConfirmTitle(
                       formatNumber(sessionCount)
                     )}
                   </p>
@@ -1626,7 +1784,7 @@ export function NaamJapScreen({
                       onClick={handleConfirmClear}
                       className="flex-1 min-h-[44px] px-4 rounded-full text-xs font-semibold cursor-pointer tactile-destructive-confirm tactile-focus"
                     >
-                      {STRINGS.naamJap.clearConfirmYes}
+                      {strings.naamJap.clearConfirmYes}
                     </button>
                     <button
                       type="button"
@@ -1634,7 +1792,7 @@ export function NaamJapScreen({
                       onClick={() => setConfirmClear(false)}
                       className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer tactile-secondary tactile-focus"
                     >
-                      {STRINGS.naamJap.clearConfirmCancel}
+                      {strings.naamJap.clearConfirmCancel}
                     </button>
                   </div>
                 </motion.div>
@@ -1659,18 +1817,18 @@ export function NaamJapScreen({
           {/* 4. Today Stats Cards (2x2 Grid) */}
           <div
             role="region"
-            aria-label={STRINGS.naamJap.stats.gridAria}
+            aria-label={strings.naamJap.stats.gridAria}
             className="grid grid-cols-2 gap-3 pt-1"
           >
             {/* Card 1: Today's progress (opens dashboard's target sheet) */}
             <button
               type="button"
               onClick={onOpenTargetSheet}
-              aria-label={STRINGS.home.editTargetAria}
+              aria-label={strings.home.editTargetAria}
               className="aspect-square min-h-[44px] rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between text-left hover:border-primary/40 tactile-row tactile-focus cursor-pointer"
             >
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
-                {STRINGS.naamJap.stats.todayProgressTitle}
+                {strings.naamJap.stats.todayProgressTitle}
               </span>
 
               {progressCardDisplay ? (
@@ -1693,10 +1851,10 @@ export function NaamJapScreen({
               ) : (
                 <div className="flex flex-col gap-1">
                   <span className="font-semibold text-base tracking-tight text-foreground">
-                    {STRINGS.home.noTargetTitle}
+                    {strings.home.noTargetTitle}
                   </span>
                   <span className="text-xs font-semibold text-accent-text">
-                    {STRINGS.home.noTargetAction}
+                    {strings.home.noTargetAction}
                   </span>
                 </div>
               )}
@@ -1705,7 +1863,7 @@ export function NaamJapScreen({
             {/* Card 2: Today's total (maalas and naam combined) */}
             <div className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
-                {STRINGS.naamJap.stats.todayTotalTitle}
+                {strings.naamJap.stats.todayTotalTitle}
               </span>
 
               <div>
@@ -1717,9 +1875,9 @@ export function NaamJapScreen({
                     {todayTotalMaalasUnit}
                   </span>
                 </div>
-                <div className="text-xs font-medium text-text-muted mt-1.5 truncate">
+                <div className="text-xs font-medium text-text-muted mt-1.5 leading-snug">
                   {formatNumber(breakdown.totalNaam)}{' '}
-                  {STRINGS.home.unitNames.naam}
+                  {strings.home.unitNames.naam}
                 </div>
               </div>
             </div>
@@ -1729,7 +1887,7 @@ export function NaamJapScreen({
               <>
                 <div className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
-                    {STRINGS.naamJap.stats.thisSessionTitle}
+                    {strings.naamJap.stats.thisSessionTitle}
                   </span>
 
                   <div>
@@ -1737,19 +1895,19 @@ export function NaamJapScreen({
                       {formatNumber(sessionCount)}
                     </div>
                     <div className="text-xs text-text-muted mt-1.5">
-                      {STRINGS.home.unitNames.naam}
+                      {strings.home.unitNames.naam}
                     </div>
                   </div>
                 </div>
 
                 <div
-                  aria-label={`${STRINGS.naamJap.stats.toNextMalaTitle}: ${STRINGS.naamJap.stats.toGoLabel(
+                  aria-label={`${strings.naamJap.stats.toNextMalaTitle}: ${strings.naamJap.stats.toGoLabel(
                     formatNumber(toNextMala)
                   )}`}
                   className="aspect-square rounded-[24px] border border-border-subtle bg-surface shadow-card p-4 flex flex-col justify-between"
                 >
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted leading-tight">
-                    {STRINGS.naamJap.stats.toNextMalaTitle}
+                    {strings.naamJap.stats.toNextMalaTitle}
                   </span>
 
                   <div>
@@ -1758,11 +1916,11 @@ export function NaamJapScreen({
                         {formatNumber(toNextMala)}
                       </span>
                       <span className="text-xs text-text-muted">
-                        {STRINGS.naamJap.stats.toGoSuffix}
+                        {strings.naamJap.stats.toGoSuffix}
                       </span>
                     </div>
                     <div className="text-[11px] text-text-muted mt-1.5">
-                      {STRINGS.naamJap.malaProgress(
+                      {strings.naamJap.malaProgress(
                         formatNumber(intoMala),
                         formatNumber(MALA_SIZE)
                       )}
@@ -1776,8 +1934,8 @@ export function NaamJapScreen({
           {/* Devotion Caption */}
           <p className="text-xs text-text-muted text-center leading-relaxed pt-1 pb-2">
             {mode === 'tap'
-              ? STRINGS.naamJap.caption
-              : STRINGS.naamJap.typing.caption}
+              ? strings.naamJap.caption
+              : strings.naamJap.typing.caption}
           </p>
             </>
           ) : (
@@ -1785,7 +1943,7 @@ export function NaamJapScreen({
               {/* Sub-Switch: Stopwatch | Timer */}
               <div
                 role="tablist"
-                aria-label={STRINGS.naamJap.timer.subModeAria}
+                aria-label={strings.naamJap.timer.subModeAria}
                 className="flex p-1 rounded-2xl bg-surface-muted gap-1"
               >
                 {(['stopwatch', 'countdown'] as TimerMode[]).map((sub) => {
@@ -1820,7 +1978,7 @@ export function NaamJapScreen({
                         />
                       )}
                       <span className="relative z-10">
-                        {STRINGS.naamJap.timer.subModes[sub]}
+                        {strings.naamJap.timer.subModes[sub]}
                       </span>
                     </button>
                   );
@@ -1832,8 +1990,8 @@ export function NaamJapScreen({
                   {timerSession && timerSession.mode !== 'stopwatch' ? (
                     <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card p-6 text-center flex flex-col items-center gap-3">
                       <p className="text-sm font-medium text-foreground">
-                        {STRINGS.naamJap.timer.otherSessionActive(
-                          STRINGS.naamJap.timer.subModes[timerSession.mode]
+                        {strings.naamJap.timer.otherSessionActive(
+                          strings.naamJap.timer.subModes[timerSession.mode]
                         )}
                       </p>
                       <button
@@ -1841,8 +1999,8 @@ export function NaamJapScreen({
                         onClick={() => setTimerSubMode(timerSession.mode)}
                         className="min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
                       >
-                        {STRINGS.naamJap.timer.switchToActiveSession(
-                          STRINGS.naamJap.timer.subModes[timerSession.mode]
+                        {strings.naamJap.timer.switchToActiveSession(
+                          strings.naamJap.timer.subModes[timerSession.mode]
                         )}
                       </button>
                     </div>
@@ -1883,7 +2041,7 @@ export function NaamJapScreen({
                             className="w-full min-h-[48px] px-6 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                           >
                             <Play size={16} />
-                            <span>{STRINGS.naamJap.timer.startButton}</span>
+                            <span>{strings.naamJap.timer.startButton}</span>
                           </button>
                         </div>
                       ) : (
@@ -1897,7 +2055,7 @@ export function NaamJapScreen({
                                 className="flex-1 min-h-[48px] px-5 rounded-full border border-border-subtle bg-surface text-foreground text-sm font-semibold shadow-card hover:border-primary/40 tactile-secondary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                               >
                                 <Pause size={16} />
-                                <span>{STRINGS.naamJap.timer.pauseButton}</span>
+                                <span>{strings.naamJap.timer.pauseButton}</span>
                               </button>
                             ) : (
                               <button
@@ -1907,7 +2065,7 @@ export function NaamJapScreen({
                                 className="flex-1 min-h-[48px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                               >
                                 <Play size={16} />
-                                <span>{STRINGS.naamJap.timer.resumeButton}</span>
+                                <span>{strings.naamJap.timer.resumeButton}</span>
                               </button>
                             )}
 
@@ -1925,7 +2083,7 @@ export function NaamJapScreen({
                                   : 'border border-border-subtle bg-surface text-foreground shadow-card hover:border-primary/40 tactile-secondary'
                               }`}
                             >
-                              {STRINGS.naamJap.timer.finishButton}
+                              {strings.naamJap.timer.finishButton}
                             </button>
                           </div>
 
@@ -1940,7 +2098,7 @@ export function NaamJapScreen({
                                 className="min-h-[44px] px-5 rounded-full border bg-surface text-xs font-semibold tactile-destructive tactile-focus flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <RotateCcw size={14} />
-                                <span>{STRINGS.naamJap.timer.clearButton}</span>
+                                <span>{strings.naamJap.timer.clearButton}</span>
                               </button>
                             </div>
                           ) : (
@@ -1950,7 +2108,7 @@ export function NaamJapScreen({
                               className="w-full rounded-[24px] border border-border-subtle bg-surface p-3.5 flex flex-col gap-2 shadow-card"
                             >
                               <p className="text-xs font-semibold text-foreground text-center">
-                                {STRINGS.naamJap.timer.clearConfirmTitle}
+                                {strings.naamJap.timer.clearConfirmTitle}
                               </p>
                               <div className="flex items-center gap-2">
                                 <button
@@ -1958,14 +2116,14 @@ export function NaamJapScreen({
                                   onClick={handleConfirmClearTimer}
                                   className="flex-1 min-h-[44px] px-4 rounded-full text-xs font-semibold cursor-pointer tactile-destructive-confirm tactile-focus"
                                 >
-                                  {STRINGS.naamJap.timer.clearConfirmYes}
+                                  {strings.naamJap.timer.clearConfirmYes}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmTimerClear(false)}
                                   className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer tactile-secondary tactile-focus"
                                 >
-                                  {STRINGS.naamJap.timer.clearConfirmCancel}
+                                  {strings.naamJap.timer.clearConfirmCancel}
                                 </button>
                               </div>
                             </motion.div>
@@ -1989,8 +2147,8 @@ export function NaamJapScreen({
                   {timerSession && timerSession.mode !== 'countdown' ? (
                     <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card p-6 text-center flex flex-col items-center gap-3">
                       <p className="text-sm font-medium text-foreground">
-                        {STRINGS.naamJap.timer.otherSessionActive(
-                          STRINGS.naamJap.timer.subModes[timerSession.mode]
+                        {strings.naamJap.timer.otherSessionActive(
+                          strings.naamJap.timer.subModes[timerSession.mode]
                         )}
                       </p>
                       <button
@@ -1998,8 +2156,8 @@ export function NaamJapScreen({
                         onClick={() => setTimerSubMode(timerSession.mode)}
                         className="min-h-[44px] px-5 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
                       >
-                        {STRINGS.naamJap.timer.switchToActiveSession(
-                          STRINGS.naamJap.timer.subModes[timerSession.mode]
+                        {strings.naamJap.timer.switchToActiveSession(
+                          strings.naamJap.timer.subModes[timerSession.mode]
                         )}
                       </button>
                     </div>
@@ -2012,10 +2170,10 @@ export function NaamJapScreen({
                           {countdownPresets.map(({ minutes, isTarget }) => {
                             const isSelected = parsedCountdownMinutes === minutes;
                             const label = isTarget
-                              ? STRINGS.naamJap.timer.presetTargetChipLabel(
+                              ? strings.naamJap.timer.presetTargetChipLabel(
                                   formatNumber(minutes)
                                 )
-                              : STRINGS.naamJap.timer.presetChipLabel(
+                              : strings.naamJap.timer.presetChipLabel(
                                   formatNumber(minutes)
                                 );
                             return (
@@ -2044,7 +2202,7 @@ export function NaamJapScreen({
                           <button
                             type="button"
                             onClick={() => handleAdjustCountdownMinutes(-5)}
-                            aria-label={STRINGS.naamJap.timer.decreaseMinutesAria}
+                            aria-label={strings.naamJap.timer.decreaseMinutesAria}
                             className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                           >
                             <Minus size={18} />
@@ -2062,16 +2220,16 @@ export function NaamJapScreen({
                                   setCountdownInputStr(e.target.value);
                                   setTimerNotice(null);
                                 }}
-                                aria-label={STRINGS.naamJap.timer.durationFieldLabel}
+                                aria-label={strings.naamJap.timer.durationFieldLabel}
                                 className="w-20 text-center bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none tabular-nums"
                               />
                               <span className="text-xs font-medium text-text-muted">
-                                {STRINGS.naamJap.timer.minutesUnit}
+                                {strings.naamJap.timer.minutesUnit}
                               </span>
                             </div>
                             {parsedCountdownMinutes >= 60 && (
-                              <span className="text-[11px] text-text-muted mt-1">
-                                {formatDuration(parsedCountdownMinutes)}
+                              <span className="text-[11px] text-text-muted mt-1 tabular-nums">
+                                {formatDurationHHMM(parsedCountdownMinutes)}
                               </span>
                             )}
                           </div>
@@ -2079,7 +2237,7 @@ export function NaamJapScreen({
                           <button
                             type="button"
                             onClick={() => handleAdjustCountdownMinutes(5)}
-                            aria-label={STRINGS.naamJap.timer.increaseMinutesAria}
+                            aria-label={strings.naamJap.timer.increaseMinutesAria}
                             className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                           >
                             <Plus size={18} />
@@ -2098,7 +2256,7 @@ export function NaamJapScreen({
                         }`}
                       >
                         <Play size={16} />
-                        <span>{STRINGS.naamJap.timer.startButton}</span>
+                        <span>{strings.naamJap.timer.startButton}</span>
                       </button>
                     </>
                   ) : (
@@ -2142,7 +2300,7 @@ export function NaamJapScreen({
                       {isCountdownComplete && !countdownPromptDismissed && (
                         <div className="w-full rounded-[24px] border border-border-subtle bg-surface shadow-card p-3.5 flex flex-col gap-2.5 text-center">
                           <p className="text-sm font-semibold text-foreground">
-                            {STRINGS.naamJap.timer.countdownCompleteTitle}
+                            {strings.naamJap.timer.countdownCompleteTitle}
                           </p>
                           <div className="flex items-center gap-2.5">
                             <button
@@ -2150,14 +2308,14 @@ export function NaamJapScreen({
                               onClick={handleFinishTimer}
                               className="flex-1 min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
                             >
-                              {STRINGS.naamJap.timer.finishButton}
+                              {strings.naamJap.timer.finishButton}
                             </button>
                             <button
                               type="button"
                               onClick={() => setCountdownPromptDismissed(true)}
                               className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold tactile-secondary tactile-focus cursor-pointer"
                             >
-                              {STRINGS.naamJap.timer.keepGoingButton}
+                              {strings.naamJap.timer.keepGoingButton}
                             </button>
                           </div>
                         </div>
@@ -2174,7 +2332,7 @@ export function NaamJapScreen({
                               className="flex-1 min-h-[48px] px-5 rounded-full border border-border-subtle bg-surface text-foreground text-sm font-semibold shadow-card hover:border-primary/40 tactile-secondary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <Pause size={16} />
-                              <span>{STRINGS.naamJap.timer.pauseButton}</span>
+                              <span>{strings.naamJap.timer.pauseButton}</span>
                             </button>
                           ) : (
                             <button
@@ -2184,7 +2342,7 @@ export function NaamJapScreen({
                               className="flex-1 min-h-[48px] px-5 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <Play size={16} />
-                              <span>{STRINGS.naamJap.timer.resumeButton}</span>
+                              <span>{strings.naamJap.timer.resumeButton}</span>
                             </button>
                           )}
 
@@ -2202,7 +2360,7 @@ export function NaamJapScreen({
                                 : 'border border-border-subtle bg-surface text-foreground shadow-card hover:border-primary/40 tactile-secondary'
                             }`}
                           >
-                            {STRINGS.naamJap.timer.finishButton}
+                            {strings.naamJap.timer.finishButton}
                           </button>
                         </div>
                       )}
@@ -2219,7 +2377,7 @@ export function NaamJapScreen({
                             className="min-h-[44px] px-5 rounded-full border bg-surface text-xs font-semibold tactile-destructive tactile-focus flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <RotateCcw size={14} />
-                            <span>{STRINGS.naamJap.timer.clearButton}</span>
+                            <span>{strings.naamJap.timer.clearButton}</span>
                           </button>
                         </div>
                       ) : (
@@ -2229,7 +2387,7 @@ export function NaamJapScreen({
                           className="w-full rounded-[24px] border border-border-subtle bg-surface p-3.5 flex flex-col gap-2 shadow-card"
                         >
                           <p className="text-xs font-semibold text-foreground text-center">
-                            {STRINGS.naamJap.timer.clearConfirmTitle}
+                            {strings.naamJap.timer.clearConfirmTitle}
                           </p>
                           <div className="flex items-center gap-2">
                             <button
@@ -2237,14 +2395,14 @@ export function NaamJapScreen({
                               onClick={handleConfirmClearTimer}
                               className="flex-1 min-h-[44px] px-4 rounded-full text-xs font-semibold cursor-pointer tactile-destructive-confirm tactile-focus"
                             >
-                              {STRINGS.naamJap.timer.clearConfirmYes}
+                              {strings.naamJap.timer.clearConfirmYes}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmTimerClear(false)}
                               className="flex-1 min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-foreground text-xs font-semibold cursor-pointer tactile-secondary tactile-focus"
                             >
-                              {STRINGS.naamJap.timer.clearConfirmCancel}
+                              {strings.naamJap.timer.clearConfirmCancel}
                             </button>
                           </div>
                         </motion.div>
@@ -2285,7 +2443,7 @@ export function NaamJapScreen({
                   }`}
                 >
                   <span className="text-xs font-medium text-foreground">
-                    {STRINGS.naamJap.timer.wakeLockLabel}
+                    {strings.naamJap.timer.wakeLockLabel}
                   </span>
                   <span
                     aria-hidden="true"
@@ -2300,13 +2458,13 @@ export function NaamJapScreen({
                 </button>
                 {!wakeLockSupported && (
                   <p className="text-[11px] text-text-muted px-2">
-                    {STRINGS.naamJap.timer.wakeLockUnsupported}
+                    {strings.naamJap.timer.wakeLockUnsupported}
                   </p>
                 )}
               </div>
 
               <p className="text-xs text-text-muted text-center leading-relaxed pt-1 pb-2">
-                {STRINGS.naamJap.timer.caption}
+                {strings.naamJap.timer.caption}
               </p>
             </div>
           )}
@@ -2341,7 +2499,7 @@ export function NaamJapScreen({
               onClick={handleUndoTimerCompletion}
               className="min-h-[44px] px-3 rounded-xl bg-background/15 text-background text-xs font-bold shrink-0 cursor-pointer tactile-utility tactile-focus"
             >
-              {STRINGS.naamJap.timer.completionModal.undoButton}
+              {strings.naamJap.timer.completionModal.undoButton}
             </button>
           </motion.div>
         )}
@@ -2351,6 +2509,7 @@ export function NaamJapScreen({
       <CustomMantraDialog
         isOpen={isCustomDialogOpen}
         initialValue={customText}
+        initialWeight={appSettings.customMantraWeight}
         isDarkTheme={isDarkTheme}
         onClose={() => setIsCustomDialogOpen(false)}
         onSave={handleSaveCustomMantra}

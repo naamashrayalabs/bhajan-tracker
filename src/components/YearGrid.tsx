@@ -9,11 +9,15 @@ import {
 } from '../types';
 import {
   buildYearHeatmap,
-  formatDuration,
   formatNumber,
   HeatmapDayCell,
 } from '../sadhana';
-import { STRINGS } from '../strings';
+import { formatDurationHHMM } from './DurationWheelPicker';
+import {
+  STRINGS,
+  StringsDictionary,
+  useLocalizedStrings,
+} from '../strings';
 
 interface YearGridProps {
   entries: BhaktiEntry[];
@@ -54,41 +58,51 @@ function formatDisplayDate(dateStr: string): string {
 
 function formatTooltipStats(
   cell: HeatmapDayCell,
-  variant: PracticeKind = 'naam'
+  variant: PracticeKind = 'naam',
+  strings: StringsDictionary = STRINGS
 ): string {
-  if (cell.isFuture) return STRINGS.yearHeatmap.upcomingLabel;
-  if (cell.isPreEntry) return STRINGS.yearHeatmap.preEntryLabel;
+  if (cell.isFuture) return strings.yearHeatmap.upcomingLabel;
+  if (cell.isPreEntry) return strings.yearHeatmap.preEntryLabel;
   if (!cell.progress) return '';
 
   const p = cell.progress;
   const countUnit =
     variant === 'mantra'
-      ? STRINGS.home.unitNames.mantra
-      : STRINGS.home.unitNames.naam;
+      ? strings.home.unitNames.mantra
+      : strings.home.unitNames.naam;
 
   if (!cell.target) {
     if (p.completedNaam > 0) {
-      return `${formatNumber(p.completedNaam)} ${countUnit} · ${STRINGS.yearHeatmap.noTargetSet}`;
+      const base = `${formatNumber(p.completedNaam)} ${countUnit}`;
+      return p.completedNaam !== p.completedChants
+        ? `${base} (${strings.logging.chantsLabel(formatNumber(p.completedChants), p.completedChants === 1)}) · ${strings.yearHeatmap.noTargetSet}`
+        : `${base} · ${strings.yearHeatmap.noTargetSet}`;
     }
     if (p.completedMinutes > 0) {
-      return `${formatDuration(p.completedMinutes)} · ${STRINGS.yearHeatmap.noTargetSet}`;
+      return `${formatDurationHHMM(p.completedMinutes)} · ${strings.yearHeatmap.noTargetSet}`;
     }
-    return STRINGS.yearHeatmap.noTargetSet;
+    return strings.yearHeatmap.noTargetSet;
   }
 
   if (cell.target.unit === 'time') {
-    return `${formatDuration(p.completedMinutes)} / ${formatDuration(cell.target.value)} (${p.rawPercent}%)`;
+    return `${formatDurationHHMM(p.completedMinutes)} / ${formatDurationHHMM(cell.target.value)} (${p.rawPercent}%)`;
   }
 
   if (cell.target.unit === 'maala') {
     const unitWord =
       cell.target.value === 1
-        ? STRINGS.home.unitNames.maalaSingular
-        : STRINGS.home.unitNames.maalaPlural;
-    return `${formatNumber(p.completedMaalas)} / ${formatNumber(cell.target.value)} ${unitWord} (${p.rawPercent}%)`;
+        ? strings.home.unitNames.maalaSingular
+        : strings.home.unitNames.maalaPlural;
+    const base = `${formatNumber(p.completedMaalas)} / ${formatNumber(cell.target.value)} ${unitWord} (${p.rawPercent}%)`;
+    return p.completedNaam !== p.completedChants
+      ? `${base} · ${formatNumber(p.completedNaam)} ${countUnit}`
+      : base;
   }
 
-  return `${formatNumber(p.completedNaam)} / ${formatNumber(cell.target.value)} ${countUnit} (${p.rawPercent}%)`;
+  const naamBase = `${formatNumber(p.completedNaam)} / ${formatNumber(cell.target.value)} ${countUnit} (${p.rawPercent}%)`;
+  return p.completedNaam !== p.completedChants
+    ? `${naamBase} · ${strings.logging.chantsLabel(formatNumber(p.completedChants), p.completedChants === 1)}`
+    : naamBase;
 }
 
 export function YearlyGrid({
@@ -98,6 +112,7 @@ export function YearlyGrid({
   variant = 'naam',
   onOpenCalendar,
 }: YearGridProps) {
+  const { strings } = useLocalizedStrings();
   const activeLevelMap =
     variant === 'mantra' ? MANTRA_LEVEL_CLASS_MAP : LEVEL_CLASS_MAP;
   const faintClass =
@@ -197,14 +212,14 @@ export function YearlyGrid({
       {/* Header Row with Year Switcher */}
       <div className="flex items-center justify-between gap-2 mb-3">
         <h2 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-          {STRINGS.yearHeatmap.title}
+          {strings.yearHeatmap.title}
         </h2>
 
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSelectedYear((y) => y - 1)}
-            aria-label={STRINGS.yearHeatmap.prevYearAria}
+            aria-label={strings.yearHeatmap.prevYearAria}
             className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
           >
             <ChevronLeft size={16} />
@@ -215,7 +230,7 @@ export function YearlyGrid({
           <button
             type="button"
             onClick={() => setSelectedYear((y) => y + 1)}
-            aria-label={STRINGS.yearHeatmap.nextYearAria}
+            aria-label={strings.yearHeatmap.nextYearAria}
             className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
           >
             <ChevronRight size={16} />
@@ -236,12 +251,12 @@ export function YearlyGrid({
             </span>
             {activeTooltipCell.level !== null && (
               <span className="text-[10px] font-semibold opacity-80">
-                {STRINGS.yearHeatmap.levels[activeTooltipCell.level]}
+                {strings.yearHeatmap.levels[activeTooltipCell.level]}
               </span>
             )}
           </div>
           <p className="text-[11px] opacity-90 mt-0.5">
-            {formatTooltipStats(activeTooltipCell, variant)}
+            {formatTooltipStats(activeTooltipCell, variant, strings)}
           </p>
         </div>
       )}
@@ -250,11 +265,11 @@ export function YearlyGrid({
       <div className="flex items-start gap-2">
         {/* Mon-Sun labels aligned with the 7 cell rows */}
         <div className="pt-[20px] flex flex-col gap-[3px] shrink-0 select-none">
-          {STRINGS.yearHeatmap.weekdays.map((dayChar, idx) => (
+          {strings.yearHeatmap.weekdays.map((dayChar, idx) => (
             <span
               key={idx}
-              style={{ height: `${CELL_SIZE}px`, lineHeight: `${CELL_SIZE}px` }}
-              className="text-[9px] font-medium text-text-muted text-right w-3"
+              style={{ height: `${CELL_SIZE}px` }}
+              className="text-[9.5px] leading-none font-medium text-text-muted text-right min-w-[18px] pr-0.5 flex items-center justify-end"
             >
               {dayChar}
             </span>
@@ -311,10 +326,10 @@ export function YearlyGrid({
 
                     const levelDesc =
                       cell.level !== null
-                        ? STRINGS.yearHeatmap.levels[cell.level]
+                        ? strings.yearHeatmap.levels[cell.level]
                         : cell.isFuture
-                          ? STRINGS.yearHeatmap.upcomingLabel
-                          : STRINGS.yearHeatmap.preEntryLabel;
+                          ? strings.yearHeatmap.upcomingLabel
+                          : strings.yearHeatmap.preEntryLabel;
 
                     return (
                       <button
@@ -361,7 +376,7 @@ export function YearlyGrid({
                 className={`w-3 h-3 rounded-[3px] border inline-block shrink-0 ${activeLevelMap[lvl]}`}
               />
               <span className="text-[10px] font-medium text-text-muted">
-                {STRINGS.yearHeatmap.levels[lvl]}
+                {strings.yearHeatmap.levels[lvl]}
               </span>
             </div>
           ))}
@@ -376,7 +391,7 @@ export function YearlyGrid({
                 selectedYear === todayYear ? new Date().getMonth() : 0
               )
             }
-            aria-label={STRINGS.yearHeatmap.openCalendarAria}
+            aria-label={strings.yearHeatmap.openCalendarAria}
             className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center shrink-0 tactile-stepper tactile-focus cursor-pointer"
           >
             <Calendar size={18} />

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Calculator, Hourglass, Minus, Plus, X } from 'lucide-react';
 import { formatNumber, maalaToNaam } from '../sadhana';
-import { STRINGS } from '../strings';
+import { useLocalizedStrings } from '../strings';
 
 export type TimerCompletionMethod = 'maala' | 'counter';
 
@@ -98,7 +98,8 @@ export function TimerCompletionModal({
     setCurrentCount(currentNum + delta * stepSize);
   };
 
-  const copy = STRINGS.naamJap.timer.completionModal;
+  const { strings } = useLocalizedStrings();
+  const copy = strings.naamJap.timer.completionModal;
   const durationDisplay = formatCompletedElapsed(session.elapsedMs);
 
   return (

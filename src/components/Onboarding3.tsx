@@ -10,6 +10,7 @@ import {
   saveTarget,
 } from '../sadhana';
 import { STRINGS } from '../strings';
+import { markOnboardingComplete, saveOnboardingPractice } from '../backup';
 
 interface Onboarding3Props {
   theme: Theme;
@@ -152,9 +153,8 @@ export function Onboarding3({
     const primaryUnit = OPTION_META[primaryOption].unit;
 
     saveTarget({ unit: primaryUnit, value: primaryValue });
-    localStorage.setItem('bhakti_onboarding_complete', 'true');
-    localStorage.setItem(
-      'bhakti_onboarding_practice',
+    markOnboardingComplete();
+    saveOnboardingPractice(
       JSON.stringify({
         practiceName: 'Naam Jap',
         methods: savedKeys,

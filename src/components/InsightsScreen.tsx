@@ -19,7 +19,6 @@ import {
 import {
   barData,
   daysShowedUp,
-  formatDuration,
   formatNumber,
   getLocalDateString,
   InsightsRange,
@@ -30,8 +29,9 @@ import {
   PeriodTotalValue,
   toggleInsightsCategory,
 } from '../sadhana';
+import { formatDurationHHMM } from './DurationWheelPicker';
 import { NaamSadhanaMilestones } from './NaamSadhanaMilestones';
-import { STRINGS } from '../strings';
+import { StringsDictionary, useLocalizedStrings } from '../strings';
 
 interface InsightsScreenProps {
   entries: BhaktiEntry[];
@@ -131,21 +131,6 @@ function TrophyWreathIcon({ className = '' }: { className?: string }) {
   );
 }
 
-function SparkleAccentIcon() {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className="text-saffron shrink-0"
-      aria-hidden="true"
-    >
-      <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
-    </svg>
-  );
-}
-
 const CHART_BAR_AREA_HEIGHT = 152;
 const MIN_NONZERO_BAR_PX = 6;
 
@@ -155,12 +140,17 @@ function getWeekMonday(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
 }
 
-function formatPeriodTitle(range: InsightsRange, anchorDate: Date): string {
+function formatPeriodTitle(
+  range: InsightsRange,
+  anchorDate: Date,
+  dateLocale: string,
+  rangeSeparator: string
+): string {
   if (range === 'year') {
     return String(anchorDate.getFullYear());
   }
   if (range === 'month') {
-    return anchorDate.toLocaleDateString('en-US', {
+    return anchorDate.toLocaleDateString(dateLocale, {
       month: 'long',
       year: 'numeric',
     });
@@ -174,67 +164,73 @@ function formatPeriodTitle(range: InsightsRange, anchorDate: Date): string {
   );
   const monDay = monday.getDate();
   const sunDay = sunday.getDate();
-  const monMonth = monday.toLocaleDateString('en-US', { month: 'short' });
-  const sunMonth = sunday.toLocaleDateString('en-US', { month: 'short' });
+  const monMonth = monday.toLocaleDateString(dateLocale, { month: 'short' });
+  const sunMonth = sunday.toLocaleDateString(dateLocale, { month: 'short' });
 
   if (monday.getFullYear() !== sunday.getFullYear()) {
-    return `${monDay} ${monMonth} ${monday.getFullYear()} to ${sunDay} ${sunMonth} ${sunday.getFullYear()}`;
+    return `${monDay} ${monMonth} ${monday.getFullYear()} ${rangeSeparator} ${sunDay} ${sunMonth} ${sunday.getFullYear()}`;
   }
   if (monday.getMonth() === sunday.getMonth()) {
-    return `${monDay} to ${sunDay} ${monMonth}`;
+    return `${monDay} ${rangeSeparator} ${sunDay} ${monMonth}`;
   }
-  return `${monDay} ${monMonth} to ${sunDay} ${sunMonth}`;
+  return `${monDay} ${monMonth} ${rangeSeparator} ${sunDay} ${sunMonth}`;
 }
 
 function formatTotalValue(
   total: PeriodTotalValue,
   unit: TargetUnit,
-  practice: PracticeKind = 'naam'
+  practice: PracticeKind,
+  strings: StringsDictionary
 ): string {
   if (unit === 'time') {
-    return formatDuration(total.value);
+    return formatDurationHHMM(total.value);
   }
   if (unit === 'maala') {
     const word =
       total.value === 1
-        ? STRINGS.home.unitNames.maalaSingular
-        : STRINGS.home.unitNames.maalaPlural;
+        ? strings.home.unitNames.maalaSingular
+        : strings.home.unitNames.maalaPlural;
     return `${formatNumber(total.value)} ${word}`;
   }
   const countUnit =
     practice === 'mantra'
-      ? STRINGS.home.unitNames.mantra
-      : STRINGS.home.unitNames.naam;
+      ? strings.home.unitNames.mantra
+      : strings.home.unitNames.naam;
   return `${formatNumber(total.value)} ${countUnit}`;
 }
 
-const FILTER_OPTIONS: ReadonlyArray<{
+function getFilterOptions(strings: StringsDictionary): ReadonlyArray<{
   id: InsightsCategory | 'all';
   label: string;
-}> = [
-  { id: 'maala', label: STRINGS.insights.filters.maala },
-  { id: 'counter', label: STRINGS.insights.filters.counter },
-  { id: 'inapp', label: STRINGS.insights.filters.inapp },
-  { id: 'time', label: STRINGS.insights.filters.time },
-  { id: 'typing', label: STRINGS.insights.filters.typing },
-  { id: 'all', label: STRINGS.insights.filters.all },
-];
+}> {
+  return [
+    { id: 'maala', label: strings.insights.filters.maala },
+    { id: 'counter', label: strings.insights.filters.counter },
+    { id: 'inapp', label: strings.insights.filters.inapp },
+    { id: 'time', label: strings.insights.filters.time },
+    { id: 'typing', label: strings.insights.filters.typing },
+    { id: 'all', label: strings.insights.filters.all },
+  ];
+}
 
-function getFilterSummary(selected: InsightsCategory[]): string {
+function getFilterSummary(
+  selected: InsightsCategory[],
+  filterOptions: ReadonlyArray<{ id: InsightsCategory | 'all'; label: string }>,
+  strings: StringsDictionary
+): string {
   if (isAllCategoriesSelected(selected)) {
-    return STRINGS.insights.filters.all;
+    return strings.insights.filters.all;
   }
   if (selected.length === 0) {
-    return STRINGS.insights.filters.noneSelected;
+    return strings.insights.filters.noneSelected;
   }
   if (selected.length <= 2) {
-    return FILTER_OPTIONS.filter(
-      (opt) => opt.id !== 'all' && selected.includes(opt.id)
-    )
+    return filterOptions
+      .filter((opt) => opt.id !== 'all' && selected.includes(opt.id))
       .map((opt) => opt.label)
       .join(', ');
   }
-  return STRINGS.insights.filters.countSelected(selected.length);
+  return strings.insights.filters.countSelected(selected.length);
 }
 
 function CategoryFilterDropdown({
@@ -246,10 +242,12 @@ function CategoryFilterDropdown({
   onToggle: (selection: InsightsCategory | 'all') => void;
   ariaLabel: string;
 }) {
+  const { strings } = useLocalizedStrings();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const allSelected = isAllCategoriesSelected(selected);
-  const summaryLabel = getFilterSummary(selected);
+  const filterOptions = useMemo(() => getFilterOptions(strings), [strings]);
+  const summaryLabel = getFilterSummary(selected, filterOptions, strings);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -311,7 +309,7 @@ function CategoryFilterDropdown({
             aria-label={ariaLabel}
             className="absolute right-0 top-full mt-1.5 z-40 w-48 rounded-2xl border border-border-subtle bg-surface shadow-card p-1.5 flex flex-col gap-0.5"
           >
-            {FILTER_OPTIONS.map((opt) => {
+            {filterOptions.map((opt) => {
               const isChecked =
                 opt.id === 'all' ? allSelected : selected.includes(opt.id);
 
@@ -361,6 +359,8 @@ export function InsightsScreen({
   onBack,
 }: InsightsScreenProps) {
   const instanceId = useId();
+  const { locale, strings } = useLocalizedStrings();
+  const dateLocale = locale === 'hi' ? 'hi-IN' : 'en-US';
   const [insightsPractice, setInsightsPractice] = useState<PracticeKind>(() =>
     !naamEnabled && mantraEnabled
       ? 'mantra'
@@ -487,12 +487,17 @@ export function InsightsScreen({
     ]
   );
 
-  const periodTitle = formatPeriodTitle(range, anchorDate);
+  const periodTitle = formatPeriodTitle(
+    range,
+    anchorDate,
+    dateLocale,
+    strings.insights.periodRangeSeparator
+  );
   const periodKey = `${range}-${periodTitle}`;
   const unitSubtitle =
     effectivePractice === 'mantra' && chartData.unit === 'naam'
-      ? 'Mantras'
-      : STRINGS.insights.progressUnitSubtitles[chartData.unit];
+      ? strings.insights.progressUnitSubtitles.mantra
+      : strings.insights.progressUnitSubtitles[chartData.unit];
 
   // Scroll month bar chart gently to show today's area when viewing current month
   useEffect(() => {
@@ -527,14 +532,14 @@ export function InsightsScreen({
         <button
           type="button"
           onClick={onBack}
-          aria-label={STRINGS.insights.backAria}
+          aria-label={strings.insights.backAria}
           className="min-w-[44px] min-h-[44px] -ml-2 rounded-xl text-text-muted hover:text-foreground flex items-center justify-center tactile-utility tactile-focus cursor-pointer"
         >
           <ChevronLeft size={22} />
         </button>
 
-        <h1 className="text-xl font-semibold text-foreground tracking-tight">
-          {STRINGS.insights.title}
+        <h1 className="text-xl font-semibold text-foreground tracking-tight leading-snug py-0.5">
+          {strings.insights.title}
         </h1>
 
         <div className="w-11 h-11" />
@@ -546,7 +551,7 @@ export function InsightsScreen({
         {showPracticeSlider && (
           <div
             role="tablist"
-            aria-label={STRINGS.home.practiceSlider.ariaLabel}
+            aria-label={strings.home.practiceSlider.ariaLabel}
             className="flex p-1 rounded-full bg-surface-muted border border-border-subtle gap-1"
           >
             {(['naam', 'mantra'] as PracticeKind[]).map((kind) => {
@@ -576,7 +581,7 @@ export function InsightsScreen({
                     />
                   )}
                   <span className="relative z-10">
-                    {STRINGS.home.practiceSlider[kind]}
+                    {strings.home.practiceSlider[kind]}
                   </span>
                 </button>
               );
@@ -587,33 +592,26 @@ export function InsightsScreen({
         {!naamEnabled && !mantraEnabled ? (
           <div className="min-h-[60%] flex items-center justify-center text-center px-4">
             <p className="text-sm text-text-muted">
-              {STRINGS.home.allHiddenCard.description}
+              {strings.home.allHiddenCard.description}
             </p>
           </div>
         ) : activeEntries.length === 0 ? (
           <div className="min-h-[60%] flex items-center justify-center text-center px-4">
             <p className="text-sm text-text-muted">
-              {STRINGS.insights.emptyMessage}
+              {strings.insights.emptyMessage}
             </p>
           </div>
         ) : (
           <>
             {/* Section 1: Sadhana Consistency • Showing Up */}
             <section aria-labelledby="insights-showing-up-heading">
-              <div className="flex flex-col items-center text-center mb-3.5">
-                <div className="inline-flex items-center gap-1.5">
-                  <SparkleAccentIcon />
-                  <h2
-                    id="insights-showing-up-heading"
-                    className="text-[11px] @[340px]:text-xs font-semibold uppercase tracking-wider text-text-muted"
-                  >
-                    {STRINGS.insights.showingUpHeading}
-                  </h2>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 w-16 h-px rounded-full bg-secondary/60"
-                />
+              <div className="mb-3">
+                <h2
+                  id="insights-showing-up-heading"
+                  className="text-xs font-semibold uppercase tracking-wide text-text-muted"
+                >
+                  {strings.insights.showingUpHeading}
+                </h2>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 @[340px]:gap-3.5">
@@ -631,7 +629,7 @@ export function InsightsScreen({
                       />
                     </div>
                     <span className="px-1.5 @[360px]:px-2 py-0.5 rounded-full bg-brahma-pill-bg text-accent-text text-[8px] @[360px]:text-[9.5px] font-semibold whitespace-nowrap shrink-0">
-                      {STRINGS.insights.currentStreakTag}
+                      {strings.insights.currentStreakTag}
                     </span>
                   </div>
 
@@ -643,15 +641,15 @@ export function InsightsScreen({
                       </span>
                       <span className="text-xs @[340px]:text-sm font-medium text-foreground/85">
                         {showedUpCount === 1
-                          ? STRINGS.insights.daySingular
-                          : STRINGS.insights.dayPlural}
+                          ? strings.insights.daySingular
+                          : strings.insights.dayPlural}
                       </span>
                     </div>
                     <p className="text-[11px] @[340px]:text-[13px] font-bold text-foreground leading-tight mt-1">
-                      {STRINGS.insights.daysShowedUpLabel}
+                      {strings.insights.daysShowedUpLabel}
                     </p>
                     <p className="text-[10px] @[340px]:text-[11px] text-text-muted leading-snug">
-                      {STRINGS.insights.daysShowedUpSubtitle}
+                      {strings.insights.daysShowedUpSubtitle}
                     </p>
                   </div>
 
@@ -659,7 +657,7 @@ export function InsightsScreen({
                   <div className="relative z-10 mt-auto flex flex-col gap-2 pt-0.5">
                     <span className="inline-flex items-center gap-1 px-1.5 @[340px]:px-2 py-0.5 rounded-full bg-brahma-pill-bg text-foreground text-[8.5px] @[340px]:text-[10px] font-semibold self-start whitespace-nowrap">
                       <Check size={9} className="text-accent-text shrink-0" strokeWidth={2.75} />
-                      <span>{STRINGS.insights.activeStreakPill}</span>
+                      <span>{strings.insights.activeStreakPill}</span>
                     </span>
 
                     <div
@@ -691,7 +689,7 @@ export function InsightsScreen({
                       <TrophyWreathIcon className="text-saffron" />
                     </div>
                     <span className="px-1.5 @[360px]:px-2 py-0.5 rounded-full bg-saffron/15 text-foreground/85 text-[8px] @[360px]:text-[9.5px] font-semibold whitespace-nowrap shrink-0">
-                      {STRINGS.insights.allTimeBestTag}
+                      {strings.insights.allTimeBestTag}
                     </span>
                   </div>
 
@@ -703,15 +701,15 @@ export function InsightsScreen({
                       </span>
                       <span className="text-xs @[340px]:text-sm font-medium text-foreground/85">
                         {bestRun === 1
-                          ? STRINGS.insights.daySingular
-                          : STRINGS.insights.dayPlural}
+                          ? strings.insights.daySingular
+                          : strings.insights.dayPlural}
                       </span>
                     </div>
                     <p className="text-[11px] @[340px]:text-[13px] font-bold text-foreground leading-tight mt-1">
-                      {STRINGS.insights.longestRunLabel}
+                      {strings.insights.longestRunLabel}
                     </p>
                     <p className="text-[10px] @[340px]:text-[11px] text-text-muted leading-snug">
-                      {STRINGS.insights.longestRunSubtitle}
+                      {strings.insights.longestRunSubtitle}
                     </p>
                   </div>
 
@@ -723,10 +721,10 @@ export function InsightsScreen({
                         className="text-saffron shrink-0"
                         fill="currentColor"
                       />
-                      <span>{STRINGS.insights.milestoneMetPill}</span>
+                      <span>{strings.insights.milestoneMetPill}</span>
                     </span>
                     <span className="text-[9.5px] @[340px]:text-[11px] text-text-muted leading-snug">
-                      {STRINGS.insights.bestStreakRecordedLabel}
+                      {strings.insights.bestStreakRecordedLabel}
                     </span>
                   </div>
                 </div>
@@ -741,7 +739,7 @@ export function InsightsScreen({
                     id="insights-progress-heading"
                     className="text-xs font-semibold uppercase tracking-wide text-text-muted"
                   >
-                    {STRINGS.insights.progressHeading}
+                    {strings.insights.progressHeading}
                   </h2>
                   <span className="text-xs text-text-muted">
                     {unitSubtitle}
@@ -755,7 +753,7 @@ export function InsightsScreen({
                       toggleInsightsCategory(prev, sel)
                     )
                   }
-                  ariaLabel={STRINGS.insights.filters.progressGroupAria}
+                  ariaLabel={strings.insights.filters.progressGroupAria}
                 />
               </div>
 
@@ -787,7 +785,7 @@ export function InsightsScreen({
                           />
                         )}
                         <span className="relative z-10">
-                          {STRINGS.insights.ranges[r]}
+                          {strings.insights.ranges[r]}
                         </span>
                       </button>
                     );
@@ -799,7 +797,7 @@ export function InsightsScreen({
                   <button
                     type="button"
                     onClick={() => handleStepPeriod(-1)}
-                    aria-label={STRINGS.insights.prevPeriodAria}
+                    aria-label={strings.insights.prevPeriodAria}
                     className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer"
                   >
                     <ChevronLeft size={16} />
@@ -813,7 +811,7 @@ export function InsightsScreen({
                     type="button"
                     onClick={() => handleStepPeriod(1)}
                     disabled={!canGoNext}
-                    aria-label={STRINGS.insights.nextPeriodAria}
+                    aria-label={strings.insights.nextPeriodAria}
                     className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle flex items-center justify-center tactile-focus ${
                       canGoNext
                         ? 'bg-surface-recessed text-foreground tactile-stepper cursor-pointer'
@@ -837,7 +835,9 @@ export function InsightsScreen({
                       range === 'month'
                         ? 'overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
                         : range === 'year'
-                          ? 'overflow-x-auto @[350px]:overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
+                          ? chartData.unit === 'time'
+                            ? 'overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
+                            : 'overflow-x-auto @[350px]:overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
                           : 'overflow-hidden'
                     }`}
                   >
@@ -847,7 +847,9 @@ export function InsightsScreen({
                           ? 'flex items-end gap-1.5 min-w-max h-full'
                           : range === 'week'
                             ? 'grid grid-cols-7 gap-1 @[340px]:gap-2 items-end h-full w-full'
-                            : 'grid grid-cols-12 gap-1.5 @[350px]:gap-1 min-w-[300px] @[350px]:min-w-0 items-end h-full w-full'
+                            : chartData.unit === 'time'
+                              ? 'grid grid-cols-12 gap-1.5 min-w-[390px] items-end h-full w-full'
+                              : 'grid grid-cols-12 gap-1.5 @[350px]:gap-1 min-w-[300px] @[350px]:min-w-0 items-end h-full w-full'
                       }
                     >
                       {chartData.bars.map((bar, idx) => {
@@ -864,14 +866,29 @@ export function InsightsScreen({
 
                         const valueText =
                           bar.value > 0
-                            ? formatNumber(bar.value)
-                            : STRINGS.insights.zeroDash;
+                            ? chartData.unit === 'time'
+                              ? formatDurationHHMM(bar.value)
+                              : formatNumber(bar.value)
+                            : strings.insights.zeroDash;
+
+                        const axisLabel =
+                          range === 'week'
+                            ? (strings.yearHeatmap.weekdays[idx] ?? bar.label)
+                            : range === 'year'
+                              ? (strings.insights.shortMonths[
+                                  bar.label as keyof typeof strings.insights.shortMonths
+                                ] ?? bar.label)
+                              : bar.label;
 
                         return (
                           <div
                             key={bar.key}
                             className={`flex flex-col items-center justify-end h-full ${
-                              range === 'month' ? 'w-6 shrink-0' : 'min-w-0'
+                              range === 'month'
+                                ? chartData.unit === 'time'
+                                  ? 'w-8 shrink-0'
+                                  : 'w-6 shrink-0'
+                                : 'min-w-0'
                             }`}
                           >
                             {/* Bar + Top Value Label */}
@@ -931,7 +948,7 @@ export function InsightsScreen({
                                     : 'text-[10px]'
                                 }`}
                               >
-                                {bar.label}
+                                {axisLabel}
                               </span>
                             </div>
                           </div>
@@ -950,7 +967,7 @@ export function InsightsScreen({
                   id="insights-totals-heading"
                   className="text-xs font-semibold uppercase tracking-wide text-text-muted"
                 >
-                  {STRINGS.insights.totalsHeading}
+                  {strings.insights.totalsHeading}
                 </h2>
 
                 <CategoryFilterDropdown
@@ -960,7 +977,7 @@ export function InsightsScreen({
                       toggleInsightsCategory(prev, sel)
                     )
                   }
-                  ariaLabel={STRINGS.insights.filters.totalsGroupAria}
+                  ariaLabel={strings.insights.filters.totalsGroupAria}
                 />
               </div>
 
@@ -968,19 +985,19 @@ export function InsightsScreen({
                 {(
                   [
                     {
-                      label: STRINGS.insights.totalsRows.thisWeek,
+                      label: strings.insights.totalsRows.thisWeek,
                       val: totals.thisWeek,
                     },
                     {
-                      label: STRINGS.insights.totalsRows.thisMonth,
+                      label: strings.insights.totalsRows.thisMonth,
                       val: totals.thisMonth,
                     },
                     {
-                      label: STRINGS.insights.totalsRows.thisYear,
+                      label: strings.insights.totalsRows.thisYear,
                       val: totals.thisYear,
                     },
                     {
-                      label: STRINGS.insights.totalsRows.allTime,
+                      label: strings.insights.totalsRows.allTime,
                       val: totals.allTime,
                     },
                   ] as const
@@ -993,7 +1010,7 @@ export function InsightsScreen({
                       {row.label}
                     </span>
                     <span className="font-semibold text-base tracking-tight text-foreground tabular-nums">
-                      {formatTotalValue(row.val, totals.unit, effectivePractice)}
+                      {formatTotalValue(row.val, totals.unit, effectivePractice, strings)}
                     </span>
                   </div>
                 ))}

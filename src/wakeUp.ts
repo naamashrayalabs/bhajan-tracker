@@ -12,6 +12,8 @@ export const EXTREME_MAX_REST_MINUTES = 16 * 60; // > 16h
 export const NIGHT_VIGIL_CUTOFF_MINUTES = 4 * 60; // 04:00 AM
 
 export interface WakeUpEntry {
+  /** Optional sync-readiness identifier (non-breaking). */
+  id?: string;
   /** Local calendar date the user woke up (YYYY-MM-DD), or vigil night for post-midnight Night Vigil. */
   date: string;
   /** Wake-up time in 24h HH:MM format. */
@@ -23,6 +25,8 @@ export interface WakeUpEntry {
   /** Local timezone offset in minutes (from Date.getTimezoneOffset()) when logged, used only for neutral trip hints. */
   tzOffsetMinutes?: number;
   updatedAt: string;
+  /** Optional sync-readiness soft-delete marker (non-breaking). */
+  deletedAt?: string;
 }
 
 export interface WakeUpRestSession {

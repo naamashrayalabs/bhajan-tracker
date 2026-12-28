@@ -206,23 +206,63 @@ export function evaluateForegroundReminders(
     now.getMinutes()
   ).padStart(2, '0')}`;
   const slotKey = `${dateStr} ${hhmm}`;
+  const todayWeekday = JS_DAY_TO_WEEKDAY[now.getDay()];
+
+  if (settings.reminders.masterEnabled) {
+    const practiceJobs = [
+      {
+        key: 'naam',
+        active: settings.naamJapEnabled || settings.naamLogEnabled,
+        schedule: settings.reminders.naamJapTarget,
+        fallbackTitle: 'Time for Naam Jap',
+        fallbackMessage:
+          'Pause for a quiet moment of remembrance whenever ready.',
+      },
+      {
+        key: 'mantra',
+        active: settings.mantraEnabled,
+        schedule: settings.reminders.mantraDaily,
+        fallbackTitle: 'Time for Mantra Practice',
+        fallbackMessage: 'Spend a calm moment with your mantra practice.',
+      },
+      {
+        key: 'brahmacharya',
+        active: settings.brahmacharyaEnabled,
+        schedule: settings.reminders.brahmacharyaDaily,
+        fallbackTitle: 'Brahmacharya check-in',
+        fallbackMessage: 'Stay calm, steady, and mindful today.',
+      },
+      {
+        key: 'wakeup',
+        active: settings.sleepWakeEnabled,
+        schedule: settings.reminders.wakeUpDaily,
+        fallbackTitle: 'Morning Wake Up check-in',
+        fallbackMessage: 'Log your morning wake-up whenever you are ready.',
+      },
+    ];
+
+    for (const job of practiceJobs) {
+      if (
+        job.active &&
+        job.schedule.enabled &&
+        job.schedule.days.includes(todayWeekday) &&
+        job.schedule.time === hhmm &&
+        claimSlot(`${CHECKIN_SLOT_KEY}_${job.key}`, slotKey)
+      ) {
+        dispatchBrowserNotification(
+          job.schedule.title.trim() || job.fallbackTitle,
+          job.schedule.message.trim() || job.fallbackMessage
+        );
+      }
+    }
+  }
 
   if (isNaamJapDueAt(settings, now)) {
     if (claimSlot(NAAM_JAP_SLOT_KEY, slotKey)) {
-      playReminderSound(settings.naamJapSound);
       dispatchBrowserNotification(
         'Naam Jap Reminder',
         'Pause for a moment of serene remembrance and chant Naam.'
       );
-    }
-  }
-
-  if (isDailyCheckInDueAt(settings, now)) {
-    if (claimSlot(CHECKIN_SLOT_KEY, slotKey)) {
-      const title = settings.dailyCheckInTitle.trim() || DEFAULT_CHECKIN_TITLE;
-      const body =
-        settings.dailyCheckInMessage.trim() || DEFAULT_CHECKIN_MESSAGE;
-      dispatchBrowserNotification(title, body);
     }
   }
 }

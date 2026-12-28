@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { CheckCircle2, Flame, Lock } from 'lucide-react';
 import { PracticeKind } from '../types';
 import { formatNumber } from '../sadhana';
-import { STRINGS } from '../strings';
+import { useLocalizedStrings } from '../strings';
 
 interface NaamSadhanaMilestonesProps {
   naamDays: number;
@@ -249,14 +249,23 @@ export function NaamSadhanaMilestones({
   mantraDays,
   activePractice = 'naam',
 }: NaamSadhanaMilestonesProps) {
-  const copy = STRINGS.insights.sadhanaMilestones;
+  const { strings } = useLocalizedStrings();
+  const copy = strings.insights.sadhanaMilestones;
   const practiceDays = activePractice === 'mantra' ? mantraDays : naamDays;
 
   const cards = useMemo(() => {
     let foundNext = false;
     return NAAM_SADHANA_TIERS.map((tier, idx) => {
-      const title = activePractice === 'mantra' ? tier.mantraTitle : tier.naamTitle;
-      const desc = activePractice === 'mantra' ? tier.mantraDesc : tier.naamDesc;
+      const tierCopy =
+        copy.tiers[tier.days as keyof typeof copy.tiers];
+      const title =
+        activePractice === 'mantra'
+          ? (tierCopy?.mantraTitle ?? tier.mantraTitle)
+          : (tierCopy?.naamTitle ?? tier.naamTitle);
+      const desc =
+        activePractice === 'mantra'
+          ? (tierCopy?.mantraDesc ?? tier.mantraDesc)
+          : (tierCopy?.naamDesc ?? tier.naamDesc);
 
       if (practiceDays >= tier.days) {
         return {
@@ -293,7 +302,7 @@ export function NaamSadhanaMilestones({
         progressPercent: 0,
       };
     });
-  }, [activePractice, practiceDays]);
+  }, [activePractice, practiceDays, copy]);
 
   return (
     <section aria-labelledby="naam-sadhana-milestones-heading" className="flex flex-col gap-3">
@@ -408,7 +417,7 @@ export function NaamSadhanaMilestones({
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-brahma-pill-bg text-accent-text text-[10px] font-semibold tabular-nums">
                     <Flame size={11} className="shrink-0" />
                     <span>
-                      {STRINGS.insights.milestoneToGo(
+                      {strings.insights.milestoneToGo(
                         formatNumber(m.remainingDays)
                       )}
                     </span>

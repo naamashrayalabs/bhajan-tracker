@@ -15,7 +15,7 @@ import {
 import { MonthlyCalendarSheet } from './MonthlyCalendarSheet';
 import { formatDuration, getLocalDateString } from '../sadhana';
 import { WeekStartDay } from '../settings';
-import { STRINGS } from '../strings';
+import { StringsDictionary, useLocalizedStrings } from '../strings';
 import {
   BHAKTI_WAKEUP_UPDATED_EVENT,
   clearWakeUpSession,
@@ -23,7 +23,6 @@ import {
   computeWeeklyWakeReflection,
   deleteWakeUpEntry,
   detectEntryClockShift,
-  formatLastNightSummary,
   formatTime12h,
   getLocalHHMM,
   getSuggestedBedTimeHHMM,
@@ -59,13 +58,69 @@ interface WakeUpViewProps {
   onOpenNaamJap: () => void;
 }
 
-function formatShortDate(dateStr: string): string {
+function formatShortDate(dateStr: string, dateLocale: string): string {
   const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-US', {
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(dateLocale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
   });
+}
+
+function formatLocalizedWakeUpChartTitle(
+  range: WakeUpChartRange,
+  anchorDate: Date,
+  weekStart: WeekStartDay,
+  dateLocale: string
+): string {
+  if (range === 'week') {
+    const dow = anchorDate.getDay();
+    const offset = weekStart === 'monday' ? (dow === 0 ? -6 : 1 - dow) : -dow;
+    const start = new Date(
+      anchorDate.getFullYear(),
+      anchorDate.getMonth(),
+      anchorDate.getDate() + offset
+    );
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    const sDay = start.getDate();
+    const eDay = end.getDate();
+    const sMonth = start.toLocaleDateString(dateLocale, { month: 'short' });
+    const eMonth = end.toLocaleDateString(dateLocale, { month: 'short' });
+    if (start.getFullYear() !== end.getFullYear()) {
+      return `${sDay} ${sMonth} ${start.getFullYear()} – ${eDay} ${eMonth} ${end.getFullYear()}`;
+    }
+    return start.getMonth() === end.getMonth()
+      ? `${sDay} – ${eDay} ${sMonth}`
+      : `${sDay} ${sMonth} – ${eDay} ${eMonth}`;
+  }
+  if (range === 'month') {
+    return anchorDate.toLocaleDateString(dateLocale, {
+      month: 'long',
+      year: 'numeric',
+    });
+  }
+  const startMonth = new Date(anchorDate.getFullYear(), anchorDate.getMonth() - 2, 1);
+  const startLabel = startMonth.toLocaleDateString(dateLocale, { month: 'short' });
+  const endLabel = anchorDate.toLocaleDateString(dateLocale, { month: 'short' });
+  return startMonth.getFullYear() === anchorDate.getFullYear()
+    ? `${startLabel} – ${endLabel} ${anchorDate.getFullYear()}`
+    : `${startLabel} ${startMonth.getFullYear()} – ${endLabel} ${anchorDate.getFullYear()}`;
+}
+
+function formatLocalizedLastNightSummary(
+  entry: WakeUpEntry,
+  copy: StringsDictionary['lifestyle']['wakeUp']
+): string {
+  const wakeLabel = formatTime12h(entry.wakeTime);
+  const restMins = computeRestMinutes(entry.wakeTime, entry.bedTime);
+  if (entry.isNightVigil) {
+    return restMins !== null
+      ? copy.lastNightNightVigilRest(wakeLabel, formatDuration(restMins))
+      : copy.lastNightNightVigilNoRest(wakeLabel);
+  }
+  return restMins !== null
+    ? copy.lastNightWokeRest(wakeLabel, formatDuration(restMins))
+    : copy.lastNightWokeNoRest(wakeLabel);
 }
 
 function ThemeTimePicker({
@@ -202,6 +257,8 @@ export function WakeUpView({
 }: WakeUpViewProps) {
   const headingId = useId();
   const chartInstanceId = useId();
+  const { locale, strings } = useLocalizedStrings();
+  const dateLocale = locale === 'hi' ? 'hi-IN' : 'en-US';
   const chartCardRef = useRef<HTMLDivElement>(null);
   const chartScrollRef = useRef<HTMLDivElement>(null);
 
@@ -257,7 +314,7 @@ export function WakeUpView({
   );
   const [draftWindowEnd, setDraftWindowEnd] = useState<string>(wakeWindow.endHHMM);
 
-  const copy = STRINGS.lifestyle.wakeUp;
+  const copy = strings.lifestyle.wakeUp;
   const todayStr = getLocalDateString();
   const yesterdayStr = shiftDateByDays(todayStr, -1);
 
@@ -402,7 +459,7 @@ export function WakeUpView({
       setShowNaamJapBridge(true);
     }
     showUndo(
-      copy.undoSavedLabel(formatShortDate(targetDate)),
+      copy.undoSavedLabel(formatShortDate(targetDate, dateLocale)),
       prevEntries,
       prevSession
     );
@@ -544,7 +601,7 @@ export function WakeUpView({
       setShowNaamJapBridge(true);
     }
     showUndo(
-      copy.undoSavedLabel(formatShortDate(draftDate)),
+      copy.undoSavedLabel(formatShortDate(draftDate, dateLocale)),
       prevEntries,
       prevSession
     );
@@ -558,7 +615,7 @@ export function WakeUpView({
     setEntries(nextEntries);
     setEntryModalOpen(false);
     showUndo(
-      copy.undoSavedLabel(formatShortDate(editingOriginalDate)),
+      copy.undoSavedLabel(formatShortDate(editingOriginalDate, dateLocale)),
       prevEntries,
       prevSession
     );
@@ -584,7 +641,7 @@ export function WakeUpView({
       const vigilNightDate = resolveNightVigilDate(draftDate, draftWakeTime);
       setDraftDate(vigilNightDate);
       setVigilDateNotice(
-        copy.vigilNightAppliedNote(formatShortDate(vigilNightDate))
+        copy.vigilNightAppliedNote(formatShortDate(vigilNightDate, dateLocale))
       );
     } else {
       setVigilDateNotice(null);
@@ -920,7 +977,9 @@ export function WakeUpView({
           {copy.lastNightHeading}
         </span>
         <p className="text-sm font-medium text-foreground leading-snug">
-          {latestEntry ? formatLastNightSummary(latestEntry) : copy.lastNightEmpty}
+          {latestEntry
+            ? formatLocalizedLastNightSummary(latestEntry, copy)
+            : copy.lastNightEmpty}
         </p>
         {latestHasClockShift && (
           <p className="text-[11px] text-text-muted mt-0.5 leading-snug">
@@ -1004,7 +1063,12 @@ export function WakeUpView({
           </button>
 
           <span className="text-sm font-semibold text-foreground text-center">
-            {chartModel.title}
+            {formatLocalizedWakeUpChartTitle(
+              chartRange,
+              chartAnchorDate,
+              weekStart,
+              dateLocale
+            )}
           </span>
 
           <button
@@ -1034,7 +1098,7 @@ export function WakeUpView({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold">
-                {formatShortDate(activeTooltipPoint.date)}
+                {formatShortDate(activeTooltipPoint.date, dateLocale)}
               </span>
               {activeTooltipPoint.isNightVigil && (
                 <span className="text-[10px] font-semibold opacity-85">
@@ -1257,7 +1321,7 @@ export function WakeUpView({
                               left: `${leftPct}%`,
                               top: `${vigilLaneY}px`,
                             }}
-                            aria-label={`${formatShortDate(pt.date)} · ${copy.nightVigilBadge} · ${formatTime12h(pt.entry.wakeTime)}`}
+                            aria-label={`${formatShortDate(pt.date, dateLocale)} · ${copy.nightVigilBadge} · ${formatTime12h(pt.entry.wakeTime)}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleSelectChartPoint(pt.date, e.currentTarget);
@@ -1291,7 +1355,7 @@ export function WakeUpView({
                             left: `${leftPct}%`,
                             top: `${cy}px`,
                           }}
-                          aria-label={`${formatShortDate(pt.date)} · ${formatTime12h(pt.entry.wakeTime)}`}
+                          aria-label={`${formatShortDate(pt.date, dateLocale)} · ${formatTime12h(pt.entry.wakeTime)}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleSelectChartPoint(pt.date, e.currentTarget);
@@ -1323,6 +1387,16 @@ export function WakeUpView({
                     {chartModel.points.map((pt, idx) => {
                       if (!pt.showAxisLabel) return null;
                       const leftPct = ((idx + 0.5) / chartModel.points.length) * 100;
+                      const localizedAxisLabel =
+                        chartRange === 'week'
+                          ? (strings.insights.shortWeekdays[
+                              pt.axisLabel as keyof typeof strings.insights.shortWeekdays
+                            ] ?? pt.axisLabel)
+                          : chartRange === '3months' && pt.isMonthStart
+                            ? (strings.insights.shortMonths[
+                                pt.axisLabel as keyof typeof strings.insights.shortMonths
+                              ] ?? pt.axisLabel)
+                            : pt.axisLabel;
                       return (
                         <span
                           key={`lbl-${pt.date}`}
@@ -1335,7 +1409,7 @@ export function WakeUpView({
                                 : 'text-text-muted font-medium'
                           }`}
                         >
-                          {pt.axisLabel}
+                          {localizedAxisLabel}
                         </span>
                       );
                     })}
@@ -1404,7 +1478,7 @@ export function WakeUpView({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-semibold text-foreground">
-                        {formatShortDate(entry.date)}
+                        {formatShortDate(entry.date, dateLocale)}
                       </span>
                       {entry.isNightVigil && (
                         <span className="px-2 py-0.5 rounded-full bg-brahma-pill-bg text-accent-text text-[10px] font-semibold inline-flex items-center gap-1">
@@ -1415,7 +1489,11 @@ export function WakeUpView({
                     </div>
                     <span className="block text-[11px] text-text-muted mt-0.5 tabular-nums">
                       {restMins !== null
-                        ? `${formatTime12h(entry.bedTime!)} → ${formatTime12h(entry.wakeTime)} · ${formatDuration(restMins)}`
+                        ? copy.restArrowSummary(
+                            formatTime12h(entry.bedTime!),
+                            formatTime12h(entry.wakeTime),
+                            formatDuration(restMins)
+                          )
                         : `${formatTime12h(entry.wakeTime)} · ${copy.wakeOnlyLabel}`}
                     </span>
                     {clockShift && (
@@ -1540,7 +1618,7 @@ export function WakeUpView({
                         : 'border-border-subtle bg-surface-recessed text-foreground'
                     }`}
                   >
-                    <span>{formatShortDate(draftDate)}</span>
+                    <span>{formatShortDate(draftDate, dateLocale)}</span>
                     <Calendar size={15} className="shrink-0" />
                   </button>
                 </div>

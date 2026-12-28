@@ -287,6 +287,17 @@
     --color-heatmap-3: var(--heatmap-3);
     --color-heatmap-3-border: var(--heatmap-3-border);
 
+    --color-mantra-heatmap-faint: var(--mantra-heatmap-faint);
+    --color-mantra-heatmap-faint-border: var(--mantra-heatmap-faint-border);
+    --color-mantra-heatmap-0: var(--mantra-heatmap-0);
+    --color-mantra-heatmap-0-border: var(--mantra-heatmap-0-border);
+    --color-mantra-heatmap-1: var(--mantra-heatmap-1);
+    --color-mantra-heatmap-1-border: var(--mantra-heatmap-1-border);
+    --color-mantra-heatmap-2: var(--mantra-heatmap-2);
+    --color-mantra-heatmap-2-border: var(--mantra-heatmap-2-border);
+    --color-mantra-heatmap-3: var(--mantra-heatmap-3);
+    --color-mantra-heatmap-3-border: var(--mantra-heatmap-3-border);
+
     --color-typing-mismatch: var(--typing-mismatch);
     --color-typing-mismatch-bg: var(--typing-mismatch-bg);
   }

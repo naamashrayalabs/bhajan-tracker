@@ -9,7 +9,6 @@ import {
   TargetHistoryItem,
 } from '../types';
 import {
-  formatDuration,
   formatNumber,
   getHeatmapLevel,
   getLocalDateString,
@@ -18,8 +17,9 @@ import {
   progressToday,
   todayBreakdown,
 } from '../sadhana';
+import { formatDurationHHMM, getEntryOriginLabel } from './DurationWheelPicker';
 import { WeekStartDay } from '../settings';
-import { STRINGS } from '../strings';
+import { StringsDictionary, useLocalizedStrings } from '../strings';
 
 interface MonthlyCalendarSheetProps {
   initialYear: number;
@@ -66,16 +66,20 @@ function toLocalDateStr(year: number, monthIndex: number, day: number): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function formatMonthTitle(year: number, monthIndex: number): string {
-  return new Date(year, monthIndex, 1).toLocaleDateString('en-US', {
+function formatMonthTitle(
+  year: number,
+  monthIndex: number,
+  dateLocale: string
+): string {
+  return new Date(year, monthIndex, 1).toLocaleDateString(dateLocale, {
     month: 'long',
     year: 'numeric',
   });
 }
 
-function formatSelectedDateHeading(dateStr: string): string {
+function formatSelectedDateHeading(dateStr: string, dateLocale: string): string {
   const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-US', {
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(dateLocale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -85,23 +89,24 @@ function formatSelectedDateHeading(dateStr: string): string {
 
 function formatEntrySummaryLine(
   entry: BhaktiEntry,
-  variant: PracticeKind = 'naam'
+  variant: PracticeKind,
+  strings: StringsDictionary
 ): string {
   if (entry.method === 'maala') {
     const unit =
       entry.value === 1
-        ? STRINGS.home.unitNames.maalaSingular
-        : STRINGS.home.unitNames.maalaPlural;
+        ? strings.home.unitNames.maalaSingular
+        : strings.home.unitNames.maalaPlural;
     return `${formatNumber(entry.value)} ${unit}`;
   }
   if (entry.method === 'counter') {
     const countUnit =
       variant === 'mantra'
-        ? STRINGS.home.unitNames.mantra
-        : STRINGS.home.unitNames.naam;
+        ? strings.home.unitNames.mantra
+        : strings.home.unitNames.naam;
     return `${formatNumber(entry.value)} ${countUnit}`;
   }
-  return formatDuration(entry.value);
+  return formatDurationHHMM(entry.value);
 }
 
 function formatDateTargetSummary(
@@ -110,26 +115,27 @@ function formatDateTargetSummary(
   completedMaalas: number,
   completedMinutes: number,
   rawPercent: number,
-  variant: PracticeKind = 'naam'
+  variant: PracticeKind,
+  strings: StringsDictionary
 ): string {
   if (!target) {
-    return STRINGS.yearHeatmap.noTargetSet;
+    return strings.yearHeatmap.noTargetSet;
   }
   if (target.unit === 'time') {
-    return `${STRINGS.yearHeatmap.targetLabel}: ${formatDuration(completedMinutes)} / ${formatDuration(target.value)} (${rawPercent}%)`;
+    return `${strings.yearHeatmap.targetLabel}: ${formatDurationHHMM(completedMinutes)} / ${formatDurationHHMM(target.value)} (${rawPercent}%)`;
   }
   if (target.unit === 'maala') {
     const unitWord =
       target.value === 1
-        ? STRINGS.home.unitNames.maalaSingular
-        : STRINGS.home.unitNames.maalaPlural;
-    return `${STRINGS.yearHeatmap.targetLabel}: ${formatNumber(completedMaalas)} / ${formatNumber(target.value)} ${unitWord} (${rawPercent}%)`;
+        ? strings.home.unitNames.maalaSingular
+        : strings.home.unitNames.maalaPlural;
+    return `${strings.yearHeatmap.targetLabel}: ${formatNumber(completedMaalas)} / ${formatNumber(target.value)} ${unitWord} (${rawPercent}%)`;
   }
   const countUnit =
     variant === 'mantra'
-      ? STRINGS.home.unitNames.mantra
-      : STRINGS.home.unitNames.naam;
-  return `${STRINGS.yearHeatmap.targetLabel}: ${formatNumber(completedNaam)} / ${formatNumber(target.value)} ${countUnit} (${rawPercent}%)`;
+      ? strings.home.unitNames.mantra
+      : strings.home.unitNames.naam;
+  return `${strings.yearHeatmap.targetLabel}: ${formatNumber(completedNaam)} / ${formatNumber(target.value)} ${countUnit} (${rawPercent}%)`;
 }
 
 export function MonthlyCalendarSheet({
@@ -145,18 +151,20 @@ export function MonthlyCalendarSheet({
   onLogForDate,
   onSelectDate,
 }: MonthlyCalendarSheetProps) {
+  const { locale, strings } = useLocalizedStrings();
+  const dateLocale = locale === 'hi' ? 'hi-IN' : 'en-US';
   const activeLevelMap =
     variant === 'mantra'
       ? MANTRA_CALENDAR_LEVEL_CLASS_MAP
       : CALENDAR_LEVEL_CLASS_MAP;
   const countUnitWord =
     variant === 'mantra'
-      ? STRINGS.home.unitNames.mantra
-      : STRINGS.home.unitNames.naam;
+      ? strings.home.unitNames.mantra
+      : strings.home.unitNames.naam;
   const methodLabels =
     variant === 'mantra'
-      ? STRINGS.logging.mantraMethods
-      : STRINGS.logging.methods;
+      ? strings.logging.mantraMethods
+      : strings.logging.methods;
   const today = useMemo(() => new Date(), []);
   const todayStr = getLocalDateString(today);
   const maxYear = today.getFullYear();
@@ -294,9 +302,9 @@ export function MonthlyCalendarSheet({
   const weekdayLabels = useMemo(
     () =>
       weekStart === 'monday'
-        ? [...STRINGS.monthlyCalendar.weekdays.slice(1), STRINGS.monthlyCalendar.weekdays[0]]
-        : STRINGS.monthlyCalendar.weekdays,
-    [weekStart]
+        ? [...strings.monthlyCalendar.weekdays.slice(1), strings.monthlyCalendar.weekdays[0]]
+        : strings.monthlyCalendar.weekdays,
+    [weekStart, strings]
   );
 
   const selectedIsFuture = selectedDate > todayStr;
@@ -338,7 +346,7 @@ export function MonthlyCalendarSheet({
       <motion.div
         role="dialog"
         aria-modal="true"
-        aria-label={STRINGS.monthlyCalendar.title}
+        aria-label={strings.monthlyCalendar.title}
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
@@ -352,21 +360,21 @@ export function MonthlyCalendarSheet({
             <button
               type="button"
               onClick={handlePrevMonth}
-              aria-label={STRINGS.monthlyCalendar.prevMonthAria}
+              aria-label={strings.monthlyCalendar.prevMonthAria}
               className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
             >
               <ChevronLeft size={18} />
             </button>
 
             <h2 className="px-1.5 text-sm @[340px]:text-base font-semibold tracking-tight text-foreground truncate text-center">
-              {formatMonthTitle(viewYear, viewMonth)}
+              {formatMonthTitle(viewYear, viewMonth, dateLocale)}
             </h2>
 
             <button
               type="button"
               onClick={handleNextMonth}
               disabled={!canGoNext}
-              aria-label={STRINGS.monthlyCalendar.nextMonthAria}
+              aria-label={strings.monthlyCalendar.nextMonthAria}
               className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-border-subtle bg-surface-recessed text-foreground flex items-center justify-center shrink-0 tactile-focus ${
                 canGoNext
                   ? 'tactile-stepper cursor-pointer'
@@ -380,7 +388,7 @@ export function MonthlyCalendarSheet({
           <button
             type="button"
             onClick={onClose}
-            aria-label={STRINGS.monthlyCalendar.closeAria}
+            aria-label={strings.monthlyCalendar.closeAria}
             className="min-w-[44px] min-h-[44px] -mr-1 rounded-full flex items-center justify-center text-text-muted hover:text-foreground cursor-pointer tactile-utility tactile-focus shrink-0"
           >
             <X size={20} />
@@ -434,10 +442,10 @@ export function MonthlyCalendarSheet({
                   }
                   setSelectedDate(cell.dateStr);
                 }}
-                aria-label={`${formatSelectedDateHeading(cell.dateStr)} — ${
+                aria-label={`${formatSelectedDateHeading(cell.dateStr, dateLocale)} — ${
                   cell.isFuture
-                    ? STRINGS.yearHeatmap.upcomingLabel
-                    : STRINGS.yearHeatmap.levels[cell.level]
+                    ? strings.yearHeatmap.upcomingLabel
+                    : strings.yearHeatmap.levels[cell.level]
                 }`}
                 aria-pressed={isSelected}
                 className={`w-full aspect-square max-h-[42px] rounded-xl border flex items-center justify-center text-xs font-semibold tabular-nums transition-colors cursor-pointer tactile-focus ${
@@ -455,11 +463,11 @@ export function MonthlyCalendarSheet({
           <div className="flex items-start justify-between gap-2 flex-wrap">
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-foreground">
-                {formatSelectedDateHeading(selectedDate)}
+                {formatSelectedDateHeading(selectedDate, dateLocale)}
               </h3>
               <p className="text-xs text-text-muted mt-0.5">
                 {selectedIsFuture
-                  ? STRINGS.monthlyCalendar.futureLabel
+                  ? strings.monthlyCalendar.futureLabel
                   : selectedDayProgress
                     ? formatDateTargetSummary(
                         selectedDayTarget,
@@ -467,9 +475,10 @@ export function MonthlyCalendarSheet({
                         selectedDayProgress.completedMaalas,
                         selectedDayProgress.completedMinutes,
                         selectedDayProgress.rawPercent,
-                        variant
+                        variant,
+                        strings
                       )
-                    : STRINGS.yearHeatmap.noTargetSet}
+                    : strings.yearHeatmap.noTargetSet}
               </p>
             </div>
 
@@ -480,60 +489,122 @@ export function MonthlyCalendarSheet({
                 className="min-h-[44px] px-3.5 py-2 rounded-full bg-action-bg text-action-fg text-xs font-semibold flex items-center gap-1.5 tactile-primary tactile-focus cursor-pointer shrink-0"
               >
                 <Plus size={14} />
-                <span>{STRINGS.monthlyCalendar.addEntryForDate}</span>
+                <span>{strings.monthlyCalendar.addEntryForDate}</span>
               </button>
             )}
           </div>
 
           {!selectedIsFuture && selectedBreakdown.groups.length === 0 ? (
             <p className="text-xs text-text-muted">
-              {STRINGS.monthlyCalendar.noEntriesLabel}
+              {strings.monthlyCalendar.noEntriesLabel}
             </p>
           ) : (
             !selectedIsFuture && (
               <div className="flex flex-col gap-2.5">
-                {selectedBreakdown.groups.map((group) => (
-                  <div key={group.method} className="flex flex-col gap-1.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                      {methodLabels[group.method]}
-                    </span>
-                    {group.entries.map((entry) => (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        onClick={() => onEditEntry(entry)}
-                        className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-surface border border-border-subtle flex items-center justify-between gap-2 text-left hover:border-accent-text/50 tactile-row tactile-focus cursor-pointer"
-                      >
-                        <span className="text-xs font-semibold text-foreground">
-                          {formatEntrySummaryLine(entry, variant)}
-                        </span>
-                        <span className="flex items-center gap-2 text-xs text-text-muted shrink-0">
-                          {entry.method === 'maala' && (
-                            <span>
-                              {formatNumber(naamEquivalent(entry))}{' '}
-                              {countUnitWord}
+                {selectedBreakdown.groups.map((group) => {
+                  const groupHeading =
+                    variant === 'naam' && group.method === 'counter'
+                      ? (() => {
+                          const labels = Array.from(
+                            new Set(
+                              group.entries.map(
+                                (e) =>
+                                  getEntryOriginLabel(
+                                    e,
+                                    variant,
+                                    strings.logging.sourceLabels
+                                  ) ?? methodLabels.counter
+                              )
+                            )
+                          );
+                          if (
+                            labels.includes(strings.logging.sourceLabels.tap) &&
+                            labels.includes(strings.logging.sourceLabels.type)
+                          ) {
+                            return labels
+                              .filter(
+                                (l) =>
+                                  l !== strings.logging.sourceLabels.tap &&
+                                  l !== strings.logging.sourceLabels.type
+                              )
+                              .concat(strings.logging.inAppCombinedLabel)
+                              .join(' · ');
+                          }
+                          return labels.join(' · ');
+                        })()
+                      : methodLabels[group.method];
+
+                  return (
+                    <div key={group.method} className="flex flex-col gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                        {groupHeading}
+                      </span>
+                      {group.entries.map((entry) => {
+                        const originLabel = getEntryOriginLabel(
+                          entry,
+                          variant,
+                          strings.logging.sourceLabels
+                        );
+                        return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            onClick={() => onEditEntry(entry)}
+                            className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-surface border border-border-subtle flex items-center justify-between gap-2 text-left hover:border-accent-text/50 tactile-row tactile-focus cursor-pointer"
+                          >
+                            <span className="text-xs font-semibold text-foreground">
+                              {formatEntrySummaryLine(entry, variant, strings)}
                             </span>
-                          )}
-                          <Edit3 size={14} />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ))}
+                            <span className="flex items-center gap-2 text-xs text-text-muted shrink-0">
+                              {originLabel && (
+                                <span className="px-2 py-0.5 rounded-full bg-surface-recessed border border-border-subtle text-[10px] font-semibold text-text-muted">
+                                  {originLabel}
+                                </span>
+                              )}
+                              {entry.method === 'maala' && (
+                                <span>
+                                  {formatNumber(naamEquivalent(entry))}{' '}
+                                  {countUnitWord}
+                                </span>
+                              )}
+                              {entry.method === 'counter' &&
+                                typeof entry.chants === 'number' &&
+                                entry.chants !== entry.value && (
+                                  <span className="whitespace-nowrap">
+                                    {strings.logging.chantsLabel(
+                                      formatNumber(entry.chants),
+                                      entry.chants === 1
+                                    )}
+                                  </span>
+                                )}
+                              <Edit3 size={14} />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
 
                 <div className="pt-2 border-t border-divider flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                    {STRINGS.monthlyCalendar.totalLabel}
+                    {strings.monthlyCalendar.totalLabel}
                   </span>
-                  <span className="text-xs font-semibold text-foreground">
+                  <span className="text-xs font-semibold text-foreground text-right">
                     {formatNumber(selectedBreakdown.totalMaalas)}{' '}
                     {selectedBreakdown.totalMaalas === 1
-                      ? STRINGS.home.unitNames.maalaSingular
-                      : STRINGS.home.unitNames.maalaPlural}{' '}
+                      ? strings.home.unitNames.maalaSingular
+                      : strings.home.unitNames.maalaPlural}
+                    {selectedBreakdown.totalChants !== selectedBreakdown.totalNaam
+                      ? ` (${strings.logging.chantsLabel(
+                          formatNumber(selectedBreakdown.totalChants),
+                          selectedBreakdown.totalChants === 1
+                        )})`
+                      : ''}{' '}
                     · {formatNumber(selectedBreakdown.totalNaam)}{' '}
                     {countUnitWord}
                     {selectedBreakdown.totalMinutes > 0
-                      ? ` · ${formatDuration(selectedBreakdown.totalMinutes)}`
+                      ? ` · ${formatDurationHHMM(selectedBreakdown.totalMinutes)}`
                       : ''}
                   </span>
                 </div>

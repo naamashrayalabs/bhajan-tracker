@@ -1,174 +1,189 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Theme } from './types';
-import { ScreenFrame } from './components/ScreenFrame';
+import {
+  AppLanguage,
+  BHAKTI_SETTINGS_UPDATED_EVENT,
+  loadAppSettings,
+  ThemePreference,
+  updateAppSettings,
+} from './settings';
+import { isSupabaseConfigured, supabase } from './supabase';
+import {
+  isCloudSyncEnabled,
+  startCloudSyncLifecycle,
+  syncWithCloud,
+} from './sync';
 import { SplashScreen } from './components/SplashScreen';
 import { AuthScreen } from './components/AuthScreen';
 import { LanguageScreen } from './components/LanguageScreen';
 import { Onboarding1 } from './components/Onboarding1';
-import { Onboarding2 } from './components/Onboarding2';
-import { Onboarding3 } from './components/Onboarding3';
+import { OnboardingFeatures } from './components/OnboardingFeatures';
 import { HomeScreen } from './components/HomeScreen';
 
-type AppStep = 'splash' | 'auth' | 'onboarding1' | 'onboarding2' | 'onboarding3' | 'home';
-type PracticeLevel = 'regular' | 'sometimes' | 'new';
-type Tab = 'splash' | 'auth' | 'language' | 'onboarding1' | 'onboarding2' | 'onboarding3' | 'home';
+type AppStep =
+  | 'splash'
+  | 'auth'
+  | 'language'
+  | 'onboarding1'
+  | 'features'
+  | 'home';
+
+function getSystemDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function resolveTheme(preference: ThemePreference, systemDark: boolean): Theme {
+  if (preference === 'dark') return 'dark';
+  if (preference === 'light') return 'light';
+  return systemDark ? 'dark' : 'light';
+}
+
+function isOnboardingComplete(): boolean {
+  try {
+    return localStorage.getItem('bhakti_onboarding_complete') === 'true';
+  } catch {
+    return false;
+  }
+}
 
 export default function App() {
-  const [currentStep, setCurrentStep] = useState<AppStep>('home');
-  const [theme, setTheme] = useState<Theme>('dark');
-  const [practiceLevel, setPracticeLevel] = useState<PracticeLevel>(() => {
-    const saved = localStorage.getItem('bhakti_naam_jap_level');
-    if (saved === 'regular' || saved === 'sometimes' || saved === 'new') {
-      return saved;
-    }
-    return 'new';
-  });
-  const [activeTab, setActiveTab] = useState<Tab>('splash');
+  const [currentStep, setCurrentStep] = useState<AppStep>('splash');
+  const [themePreference, setThemePreference] = useState<ThemePreference>(
+    () => loadAppSettings().themePreference
+  );
+  const [systemDark, setSystemDark] = useState<boolean>(() => getSystemDark());
+  const [language, setLanguage] = useState<AppLanguage>(
+    () => loadAppSettings().language
+  );
+
+  const theme = resolveTheme(themePreference, systemDark);
 
   useEffect(() => {
-    const saved = localStorage.getItem('bhakti_theme');
-    if (saved === 'light' || saved === 'dark') {
-      setTheme(saved);
+    const syncFromSettings = () => {
+      const latest = loadAppSettings();
+      setThemePreference(latest.themePreference);
+      setLanguage(latest.language);
+    };
+
+    window.addEventListener(BHAKTI_SETTINGS_UPDATED_EVENT, syncFromSettings);
+    window.addEventListener('storage', syncFromSettings);
+
+    const mediaQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      setSystemDark(event.matches);
+    };
+    if (mediaQuery) {
+      mediaQuery.addEventListener('change', handleMediaChange);
     }
+
+    return () => {
+      window.removeEventListener(
+        BHAKTI_SETTINGS_UPDATED_EVENT,
+        syncFromSettings
+      );
+      window.removeEventListener('storage', syncFromSettings);
+      if (mediaQuery) {
+        mediaQuery.removeEventListener('change', handleMediaChange);
+      }
+    };
   }, []);
 
-  const handleThemeToggle = () => {
-    setTheme(prev => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('bhakti_theme', next);
-      return next;
-    });
-  };
+  useEffect(() => {
+    return startCloudSyncLifecycle();
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === 'SIGNED_IN' && session?.user) {
+          if (isCloudSyncEnabled()) {
+            void syncWithCloud({ savePreMergeSnapshot: true });
+          }
+          setCurrentStep((prev) =>
+            prev === 'auth' ? (isOnboardingComplete() ? 'home' : 'language') : prev
+          );
+        }
+      }
+    );
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.lang = language;
+  }, [theme, language]);
+
+  const handleThemeToggle = useCallback(() => {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark';
+    setThemePreference(next);
+    updateAppSettings({ themePreference: next });
+  }, [theme]);
+
+  const handleSplashComplete = useCallback(() => {
+    setCurrentStep(isOnboardingComplete() ? 'home' : 'auth');
+  }, []);
 
   return (
-    <div className="min-h-screen bg-[#F0F0F0] p-4 sm:p-8 lg:p-12 font-sans">
-      <div className="max-w-6xl mx-auto mb-8 sm:mb-12 lg:mb-16 flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-8 border-b border-black/5 pb-6 sm:pb-8">
-        <h1 className="text-2xl font-bold tracking-tight text-black">BHAJAN TRACKER</h1>
-        <div className="flex gap-2 flex-wrap justify-center md:justify-end">
-          {(['splash', 'auth', 'language', 'onboarding1', 'onboarding2', 'onboarding3', 'home'] as Tab[]).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                activeTab === tab ? 'bg-primary text-white' : 'text-gray-400 hover:bg-gray-100'
-              }`}
-            >
-              {tab === 'onboarding1' ? 'OS1' : tab === 'onboarding2' ? 'OS2' : tab === 'onboarding3' ? 'OS3' : tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-start pb-24">
-        {activeTab === 'splash' && (
-          <>
-            <ScreenFrame theme="light" title="Splash">
-              <SplashScreen theme="light" onComplete={() => {}} />
-            </ScreenFrame>
-            <ScreenFrame theme="dark" title="Splash">
-              <SplashScreen theme="dark" onComplete={() => {}} />
-            </ScreenFrame>
-          </>
+    <div
+      className={`@container min-h-dvh h-dvh w-full bg-background text-foreground font-sans flex flex-col overflow-hidden ${
+        theme === 'dark' ? 'dark' : ''
+      }`}
+      style={{
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+      }}
+    >
+      <div className="flex-1 min-h-0 w-full flex flex-col overflow-y-auto overflow-x-hidden">
+        {currentStep === 'splash' && (
+          <SplashScreen theme={theme} onComplete={handleSplashComplete} />
         )}
 
-        {activeTab === 'auth' && (
-          <>
-            <ScreenFrame theme="light" title="Auth">
-              <AuthScreen theme="light" onAuthComplete={() => {}} />
-            </ScreenFrame>
-            <ScreenFrame theme="dark" title="Auth">
-              <AuthScreen theme="dark" onAuthComplete={() => {}} />
-            </ScreenFrame>
-          </>
+        {currentStep === 'auth' && (
+          <AuthScreen
+            theme={theme}
+            onAuthComplete={() => setCurrentStep('language')}
+          />
         )}
 
-        {activeTab === 'language' && (
-          <>
-            <ScreenFrame theme="light" title="Language">
-              <LanguageScreen
-                theme="light"
-                onNext={() => {}}
-                currentTheme={theme}
-                onThemeToggle={handleThemeToggle}
-              />
-            </ScreenFrame>
-            <ScreenFrame theme="dark" title="Language">
-              <LanguageScreen
-                theme="dark"
-                onNext={() => {}}
-                currentTheme={theme}
-                onThemeToggle={handleThemeToggle}
-              />
-            </ScreenFrame>
-          </>
+        {currentStep === 'language' && (
+          <LanguageScreen
+            theme={theme}
+            onNext={() => setCurrentStep('onboarding1')}
+            currentTheme={theme}
+            onThemeToggle={handleThemeToggle}
+          />
         )}
 
-        {activeTab === 'onboarding1' && (
-          <>
-            <ScreenFrame theme="light" title="OS1">
-              <Onboarding1 theme="light" onNext={() => setActiveTab('onboarding2')} language="en" />
-            </ScreenFrame>
-            <ScreenFrame theme="dark" title="OS1">
-              <Onboarding1 theme="dark" onNext={() => setActiveTab('onboarding2')} language="en" />
-            </ScreenFrame>
-          </>
+        {currentStep === 'onboarding1' && (
+          <Onboarding1
+            theme={theme}
+            onNext={() => setCurrentStep('features')}
+            language={language}
+          />
         )}
 
-        {activeTab === 'onboarding2' && (
-          <>
-            <ScreenFrame theme="light" title="OS2">
-              <Onboarding2
-                theme="light"
-                onNext={(level) => {
-                  setPracticeLevel(level as PracticeLevel);
-                  setActiveTab('onboarding3');
-                }}
-                language="en"
-              />
-            </ScreenFrame>
-            <ScreenFrame theme="dark" title="OS2">
-              <Onboarding2
-                theme="dark"
-                onNext={(level) => {
-                  setPracticeLevel(level as PracticeLevel);
-                  setActiveTab('onboarding3');
-                }}
-                language="en"
-              />
-            </ScreenFrame>
-          </>
+        {currentStep === 'features' && (
+          <OnboardingFeatures
+            theme={theme}
+            onNext={() => setCurrentStep('home')}
+          />
         )}
 
-        {activeTab === 'onboarding3' && (
-          <>
-            <ScreenFrame theme="light" title="OS3">
-              <Onboarding3
-                theme="light"
-                onNext={() => setActiveTab('home')}
-                practiceLevel={practiceLevel}
-                language="en"
-              />
-            </ScreenFrame>
-            <ScreenFrame theme="dark" title="OS3">
-              <Onboarding3
-                theme="dark"
-                onNext={() => setActiveTab('home')}
-                practiceLevel={practiceLevel}
-                language="en"
-              />
-            </ScreenFrame>
-          </>
-        )}
-
-        {activeTab === 'home' && (
-          <>
-            <ScreenFrame theme="light" title="Home">
-              <HomeScreen theme="light" />
-            </ScreenFrame>
-            <ScreenFrame theme="dark" title="Home">
-              <HomeScreen theme="dark" />
-            </ScreenFrame>
-          </>
+        {currentStep === 'home' && (
+          <HomeScreen
+            theme={theme}
+            onOpenAuth={() => setCurrentStep('auth')}
+          />
         )}
       </div>
     </div>

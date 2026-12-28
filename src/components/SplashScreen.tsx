@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Theme } from '../types';
+import { useLocalizedStrings } from '../strings';
 
 interface SplashScreenProps {
   theme: Theme;
@@ -8,6 +9,8 @@ interface SplashScreenProps {
 }
 
 export function SplashScreen({ theme, onComplete }: SplashScreenProps) {
+  const { t } = useLocalizedStrings();
+
   useEffect(() => {
     const timer = setTimeout(() => {
       onComplete();
@@ -36,8 +39,10 @@ export function SplashScreen({ theme, onComplete }: SplashScreenProps) {
             <span className="text-[52px] font-bold tracking-tight text-foreground">Bhajan</span>
             <span className="text-[48px] font-normal tracking-tight text-foreground">Tracker</span>
           </div>
-          <p className="text-[17px] text-saffron font-medium mt-3">
-            Track. Chant. Transform.
+          <p className="text-[17px] text-saffron font-medium mt-3 leading-snug text-center whitespace-nowrap">
+            <span aria-hidden="true" className="text-[22px] font-semibold leading-none mr-0.5 align-[-1px]">“</span>
+            {t('splash.tagline')}
+            <span aria-hidden="true" className="text-[22px] font-semibold leading-none ml-0.5 align-[-1px]">”</span>
           </p>
         </div>
       </div>
