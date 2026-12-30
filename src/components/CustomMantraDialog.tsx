@@ -24,7 +24,7 @@ export function CustomMantraDialog({
   onClose: () => void;
   onSave: (normalizedText: string, weight: number) => void;
 }) {
-  const { strings } = useLocalizedStrings();
+  const { locale, strings } = useLocalizedStrings();
   const dialogCopy = strings.naamJap.customDialog;
   const customMantraSchema = useMemo(
     () =>
@@ -76,7 +76,10 @@ export function CustomMantraDialog({
     return () => window.removeEventListener('keydown', handleEscape);
   }, [isOpen, onClose]);
 
-  const preview = useMemo(() => resolveMantra('custom', draft), [draft]);
+  const preview = useMemo(
+    () => resolveMantra('custom', draft, locale),
+    [draft, locale]
+  );
 
   const parsedPreviewWeight = useMemo(() => {
     const res = customWeightSchema.safeParse(weightInput.trim() === '' ? '0' : weightInput);

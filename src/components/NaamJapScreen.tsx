@@ -143,6 +143,12 @@ function buildRenderLines(mantra: ResolvedMantra): RenderSegment[][] {
   return [tokenizeSlice(mantra.targetText, 0)];
 }
 
+const INDIC_SCRIPT_REGEX = /[\u0900-\u0D7F]/;
+
+function hasIndicScript(text: string): boolean {
+  return INDIC_SCRIPT_REGEX.test(text);
+}
+
 function isCoarseTouchPointer(): boolean {
   if (typeof window === 'undefined') return false;
   return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
@@ -211,7 +217,7 @@ export function NaamJapScreen({
   externalTimerIntent?: { nonce: number; subMode?: TimerMode } | null;
 }) {
   const instanceId = useId();
-  const { strings } = useLocalizedStrings();
+  const { locale, strings } = useLocalizedStrings();
   // Keep reference so TypeScript and Stage 4 share the single typing sensitivity toggle
   void CASE_INSENSITIVE_TYPING;
 
@@ -304,10 +310,13 @@ export function NaamJapScreen({
   const repHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const mantras = useMemo(() => getAllMantras(customText), [customText]);
+  const mantras = useMemo(
+    () => getAllMantras(customText, locale),
+    [customText, locale]
+  );
   const selectedMantra = useMemo(
-    () => resolveMantra(selectedMantraId, customText),
-    [selectedMantraId, customText]
+    () => resolveMantra(selectedMantraId, customText, locale),
+    [selectedMantraId, customText, locale]
   );
   const activeWeight = useMemo(
     () => getEffectiveNaamWeight(selectedMantra, appSettings),
@@ -1597,16 +1606,23 @@ export function NaamJapScreen({
                 />
 
                 {/* Visual Character Layer */}
+                {(() => {
+                  const isIndicPrompt = hasIndicScript(selectedMantra.targetText);
+                  return (
                 <div
                   aria-hidden="true"
                   className={`pointer-events-none w-full font-medium text-center flex flex-col items-center justify-center gap-2 transition-opacity duration-500 ${
+                    isIndicPrompt ? 'tracking-normal [unicode-bidi:normal]' : ''
+                  } ${
                     isScreenFading ? 'opacity-0' : 'opacity-100'
                   } ${getTypeTextSizeClass(selectedMantra.targetText.length)}`}
                 >
                   {renderLines.map((segments, lineIdx) => (
                     <div
                       key={lineIdx}
-                      className="flex flex-wrap items-center justify-center w-full"
+                      className={`flex flex-wrap items-center justify-center w-full ${
+                        isIndicPrompt ? 'tracking-normal [unicode-bidi:normal]' : ''
+                      }`}
                     >
                       {segments.map((seg, segIdx) => {
                         if (seg.type === 'space') {
@@ -1634,6 +1650,60 @@ export function NaamJapScreen({
                               }`}
                             >
                               {seg.isLineBreakSpace ? '\u21B5' : '\u00A0'}
+                            </span>
+                          );
+                        }
+
+                        // Render Indic/Devanagari words as a single unbroken text node so
+                        // matras and halant conjuncts shape cleanly without dotted circles.
+                        if (isIndicPrompt) {
+                          const wordText = seg.chars.map((c) => c.char).join('');
+                          const firstIdx = seg.chars[0]?.index ?? 0;
+                          const lastIdx =
+                            seg.chars[seg.chars.length - 1]?.index ?? firstIdx;
+                          const states = seg.chars.map(
+                            (c) => typedEval.charStates[c.index] ?? 'untyped'
+                          );
+                          const hasWrong = states.some((s) => s === 'wrong');
+                          const allCorrect =
+                            states.length > 0 &&
+                            states.every((s) => s === 'correct');
+                          const hasTyped = states.some((s) => s !== 'untyped');
+                          const isActiveWord =
+                            isTypeFocused &&
+                            !isScreenFading &&
+                            cursorPos >= firstIdx &&
+                            cursorPos <= lastIdx;
+                          const repUnitStride =
+                            selectedMantra.lines.length > 1
+                              ? selectedMantra.targetText.length + 1
+                              : selectedMantra.lines[0].length + 1;
+                          const repIdx = Math.floor(firstIdx / repUnitStride);
+                          const isHighlighted =
+                            highlightRep !== null && repIdx === highlightRep;
+
+                          let wordClass = 'text-text-muted/60';
+                          if (hasWrong) {
+                            wordClass =
+                              'text-typing-mismatch bg-typing-mismatch-bg underline decoration-typing-mismatch/70 underline-offset-4';
+                          } else if (allCorrect) {
+                            wordClass = 'text-primary';
+                          } else if (hasTyped) {
+                            wordClass = 'text-foreground';
+                          }
+
+                          return (
+                            <span
+                              key={`wd-${lineIdx}-${segIdx}`}
+                              className={`inline-block whitespace-nowrap rounded-[4px] px-[1px] tracking-normal [unicode-bidi:normal] transition-colors ${wordClass} ${
+                                isHighlighted ? 'bg-primary/15' : ''
+                              } ${
+                                isActiveWord
+                                  ? 'bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-4'
+                                  : ''
+                              }`}
+                            >
+                              {wordText}
                             </span>
                           );
                         }
@@ -1697,6 +1767,8 @@ export function NaamJapScreen({
                     </div>
                   ))}
                 </div>
+                  );
+                })()}
 
                 {/* Focus prompt pill (taps fall through to hidden textarea) */}
                 {!isTypeFocused && !isScreenFading && (

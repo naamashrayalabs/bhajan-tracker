@@ -14,6 +14,7 @@
 - Edit only named files; ask before touching other files or creating helper scripts.
 - Do not rename/remove `localStorage` keys without approval; report any new key.
 - Put user-facing strings in `src/strings.ts`; use `formatNumber` and `formatDuration`.
+- Whenever any UI copy, screen, or feature is added or updated, add or update its Hindi (`hi`) version in `src/strings.ts` simultaneously.
 - Keep calculations in `sadhana.ts` and existing logic modules—never duplicate math.
 
 ## Design & Tone

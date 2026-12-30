@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
+import { Capacitor } from '@capacitor/core';
 
 const env =
   (import.meta as unknown as { env?: Record<string, string | undefined> })
@@ -10,12 +11,12 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    })
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+    },
+  })
   : null;
 
 export async function getCurrentUser(): Promise<User | null> {
@@ -49,11 +50,15 @@ export async function signInWithGoogle() {
   if (!supabase) {
     return { error: new Error('Cloud sync is not configured in this build.') };
   }
+  const redirectTo = Capacitor.isNativePlatform()
+    ? 'com.bhajantracker://login-callback'
+    : typeof window !== 'undefined'
+      ? window.location.origin
+      : undefined;
   return supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo:
-        typeof window !== 'undefined' ? window.location.origin : undefined,
+      redirectTo,
     },
   });
 }

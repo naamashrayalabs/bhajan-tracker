@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+// BILINGUAL RULE: Whenever any UI copy, screen, or feature is added or updated,
+// its Hindi (`hi`) version in `STRINGS_HI` must be added or updated simultaneously.
+
 export const STRINGS = {
   splash: {
     tagline: 'Harer Nāmaiva Kevalam',
@@ -859,6 +862,64 @@ export const STRINGS = {
       'Bhajan Tracker is provided as a calm, personal sadhana companion for local reflection. Browser reminders operate only while the app tab stays open.',
     versionTitle: 'Version',
     versionLabel: 'v2.1.0',
+    account: {
+      localOnlyTitle: 'Local-only mode (Cloud unconfigured)',
+      localOnlyHint:
+        'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable cloud sync.',
+      guestTitle: 'Guest (Not signed in)',
+      lastSynced: (timeLabel: string) => `Last synced: ${timeLabel}`,
+      never: 'Never',
+      pendingCount: (count: string) => `${count} pending`,
+      resumeButton: 'Resume',
+      syncToggleTitle: 'Cloud Sync / Backup',
+      syncToggleSubtitle:
+        'Opt-in batch sync (foreground, reconnect, debounced, every 5 min)',
+      syncEnabledToast: 'Cloud sync enabled.',
+      syncPausedToast: 'Cloud sync paused (local-only).',
+      signInButton: 'Sign In to Sync',
+      syncNowButton: 'Sync Now',
+      syncingButton: 'Syncing...',
+      signOutButton: 'Sign Out',
+      signedOutToast: 'Signed out. Local records remain on this device.',
+      syncedSummaryToast: (
+        entries: string,
+        mantra: string,
+        brahmacharya: string,
+        wakeUp: string
+      ) =>
+        `Synced ${entries} naam, ${mantra} mantra, ${brahmacharya} brahmacharya, ${wakeUp} wake-up.`,
+      deleteSectionTitle: 'Delete Account & Cloud Data',
+      deleteSectionHint:
+        'Export a local JSON backup first so you never lose your records.',
+      exportBackupButton: 'Export JSON Backup',
+      exportFirstButton: 'Export Backup First',
+      backupExportedButton: 'Backup Exported',
+      backupExportedToast:
+        'Backup exported. Please review the warning and acknowledge before deleting.',
+      backupExportFailedToast: 'Could not export backup.',
+      deleteCloudButton: 'Delete Cloud Data',
+      deleteAccountButton: 'Delete Account',
+      deleteUnconfiguredToast: 'Cloud sync is not configured in this build.',
+      deleteSignInCloudToast: 'Sign in first to delete cloud data.',
+      deleteSignInAccountToast: 'Sign in first to delete your account.',
+      deleteIrreversibleWarning:
+        'Permanent action: this cannot be undone, your data cannot be recovered, and all cloud and account data will be permanently removed everywhere.',
+      exportPromptBeforeDelete:
+        'You have not exported a backup yet. Please export a local JSON backup first before deleting.',
+      acknowledgeIrreversibleLabel:
+        'I understand this deletion is permanent, irreversible, and my cloud/account data cannot be recovered.',
+      exportRequiredToast: 'Please export a JSON backup before deleting.',
+      acknowledgeRequiredToast:
+        'Please acknowledge that this deletion is permanent before confirming.',
+      deleteCloudFailedToast: 'Could not delete cloud data.',
+      deleteCloudSuccessToast:
+        'Cloud data cleared and signed out. Ready for local-only use.',
+      deleteAccountSuccessToast:
+        'Account cloud data deleted and signed out. Ready for local-only use.',
+      confirmDeleteCloudButton: 'Confirm Delete Cloud Data',
+      confirmDeleteAccountButton: 'Confirm Delete Account',
+      cancelButton: 'Cancel',
+    },
   },
   lifestyle: {
     title: 'Lifestyle',
@@ -1864,6 +1925,64 @@ export const HI: DeepPartial<StringsDictionary> = {
       'Bhajan Tracker व्यक्तिगत साधना के शांत सहयोगी के रूप में दिया गया है। ब्राउज़र रिमाइंडर केवल ऐप टैब खुले रहने पर काम करते हैं।',
     versionTitle: 'संस्करण',
     versionLabel: 'v2.1.0',
+    account: {
+      localOnlyTitle: 'केवल स्थानीय मोड (क्लाउड सेट नहीं है)',
+      localOnlyHint:
+        'क्लाउड सिंक चालू करने के लिए VITE_SUPABASE_URL और VITE_SUPABASE_ANON_KEY सेट करें।',
+      guestTitle: 'अतिथि (साइन इन नहीं है)',
+      lastSynced: (timeLabel: string) => `अंतिम सिंक: ${timeLabel}`,
+      never: 'कभी नहीं',
+      pendingCount: (count: string) => `${count} लंबित`,
+      resumeButton: 'फिर शुरू करें',
+      syncToggleTitle: 'क्लाउड सिंक / बैकअप',
+      syncToggleSubtitle:
+        'वैकल्पिक बैच सिंक (ऐप खुलने पर, नेटवर्क जुड़ने पर, हर 5 मिनट में)',
+      syncEnabledToast: 'क्लाउड सिंक चालू हो गया।',
+      syncPausedToast: 'क्लाउड सिंक रोका गया (केवल स्थानीय मोड)।',
+      signInButton: 'सिंक के लिए साइन इन करें',
+      syncNowButton: 'अभी सिंक करें',
+      syncingButton: 'सिंक हो रहा है...',
+      signOutButton: 'साइन आउट',
+      signedOutToast: 'साइन आउट हो गया। आपके स्थानीय रिकॉर्ड इस डिवाइस पर सुरक्षित हैं।',
+      syncedSummaryToast: (
+        entries: string,
+        mantra: string,
+        brahmacharya: string,
+        wakeUp: string
+      ) =>
+        `सिंक हुआ: ${entries} नाम, ${mantra} मंत्र, ${brahmacharya} ब्रह्मचर्य, ${wakeUp} प्रातः जागरण।`,
+      deleteSectionTitle: 'खाता और क्लाउड डेटा हटाएं',
+      deleteSectionHint:
+        'अपने रिकॉर्ड सुरक्षित रखने के लिए पहले स्थानीय JSON बैकअप एक्सपोर्ट करें।',
+      exportBackupButton: 'JSON बैकअप एक्सपोर्ट करें',
+      exportFirstButton: 'पहले बैकअप एक्सपोर्ट करें',
+      backupExportedButton: 'बैकअप एक्सपोर्ट हो गया',
+      backupExportedToast:
+        'बैकअप एक्सपोर्ट हो गया। हटाने से पहले कृपया चेतावनी पढ़ें और पुष्टि करें।',
+      backupExportFailedToast: 'बैकअप एक्सपोर्ट नहीं हो सका।',
+      deleteCloudButton: 'क्लाउड डेटा हटाएं',
+      deleteAccountButton: 'खाता हटाएं',
+      deleteUnconfiguredToast: 'इस बिल्ड में क्लाउड सिंक सेट नहीं है।',
+      deleteSignInCloudToast: 'क्लाउड डेटा हटाने के लिए पहले साइन इन करें।',
+      deleteSignInAccountToast: 'अपना खाता हटाने के लिए पहले साइन इन करें।',
+      deleteIrreversibleWarning:
+        'स्थायी कार्रवाई: इसे वापस नहीं किया जा सकता, डेटा पुनर्प्राप्त नहीं होगा, और आपका सभी क्लाउड व खाता डेटा हर जगह से स्थायी रूप से हट जाएगा।',
+      exportPromptBeforeDelete:
+        'आपने अभी तक बैकअप एक्सपोर्ट नहीं किया है। डेटा हटाने से पहले कृपया JSON बैकअप एक्सपोर्ट करें।',
+      acknowledgeIrreversibleLabel:
+        'मैं समझता हूँ कि यह कार्रवाई स्थायी और अपरिवर्तनीय है और मेरा क्लाउड/खाता डेटा वापस नहीं मिल सकता।',
+      exportRequiredToast: 'कृपया डेटा हटाने से पहले JSON बैकअप एक्सपोर्ट करें।',
+      acknowledgeRequiredToast:
+        'पुष्टि करने से पहले कृपया स्थायी विलोपन की स्वीकृति पर टिक करें।',
+      deleteCloudFailedToast: 'क्लाउड डेटा हटाया नहीं जा सका।',
+      deleteCloudSuccessToast:
+        'क्लाउड डेटा साफ़ हो गया और साइन आउट हो गया। स्थानीय मोड तैयार है।',
+      deleteAccountSuccessToast:
+        'खाते का क्लाउड डेटा हटा दिया गया और साइन आउट हो गया। स्थानीय मोड तैयार है।',
+      confirmDeleteCloudButton: 'क्लाउड डेटा हटाने की पुष्टि करें',
+      confirmDeleteAccountButton: 'खाता हटाने की पुष्टि करें',
+      cancelButton: 'रद्द करें',
+    },
   },
   lifestyle: {
     title: 'लाइफ़स्टाइल',
@@ -1980,8 +2099,8 @@ export const HI: DeepPartial<StringsDictionary> = {
     },
     brahmacharya: {
       heroKicker: 'ब्रह्मचर्य',
-      daySingular: 'दिन का संकल्प',
-      dayPlural: 'दिन का संकल्प',
+      daySingular: 'दिन तक निष्ठावान',
+      dayPlural: 'दिन तक निष्ठावान',
       zeroCopy: 'आज शांत नई शुरुआत — संयम में स्थिर रहें',
       loggedTodayCopy: 'आज का दिन सम्मानित है। शांत और स्थिर रहें।',
       ongoingCopy: 'शांत गति बनी हुई है। तैयार होने पर आज का दिन दर्ज करें।',

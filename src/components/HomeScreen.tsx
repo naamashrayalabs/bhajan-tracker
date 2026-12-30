@@ -123,18 +123,20 @@ function AppHeader({
 }) {
   const { strings } = useLocalizedStrings();
   return (
-    <div className="px-4 @[340px]:px-5 pt-3.5 pb-2.5 shrink-0">
-      <div className="flex items-center justify-between gap-2 h-11">
-        <button
-          type="button"
-          onClick={onSettingsClick}
-          aria-label={strings.home.settingsLabel}
-          className="min-w-[44px] min-h-[44px] -ml-2.5 rounded-xl text-foreground/75 hover:text-foreground flex items-center justify-center cursor-pointer shrink-0 tactile-utility tactile-focus"
-        >
-          <SlidersHorizontal size={19} />
-        </button>
+    <div className="px-4 @[340px]:px-5 pt-3.5 pb-2.5 shrink-0 bg-background z-30">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-11">
+        <div className="flex items-center justify-start">
+          <button
+            type="button"
+            onClick={onSettingsClick}
+            aria-label={strings.home.settingsLabel}
+            className="min-w-[44px] min-h-[44px] -ml-2.5 rounded-xl text-foreground/75 hover:text-foreground flex items-center justify-center cursor-pointer shrink-0 tactile-utility tactile-focus"
+          >
+            <SlidersHorizontal size={19} />
+          </button>
+        </div>
 
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center justify-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-full overflow-hidden shrink-0">
             <img
               src="/logos/bhajan-tracker-mini-logo.png.png"
@@ -142,10 +144,12 @@ function AppHeader({
               className="w-full h-full object-cover object-center scale-[1.18] origin-center"
             />
           </div>
-          <BrandTitle className="text-[15px] tracking-tight text-foreground truncate" />
+          <BrandTitle className="text-[15px] tracking-tight text-foreground" />
         </div>
 
-        {rightSlot ?? <div className="w-11 shrink-0" aria-hidden="true" />}
+        <div className="flex items-center justify-end min-w-0">
+          {rightSlot ?? null}
+        </div>
       </div>
     </div>
   );
@@ -1101,51 +1105,6 @@ export function HomeScreen({
     <MotionConfig reducedMotion={appSettings.alwaysReduceMotion ? 'always' : 'user'}>
     <div className="@container flex flex-col h-full bg-background relative overflow-hidden pb-16">
       <AnimatePresence>
-        {activeMainTab === 'naam_jap' && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-x-0 top-0 bottom-16 z-30"
-          >
-            <NaamJapScreen
-              headerSlot={
-                <AppHeader onSettingsClick={() => setShowSettings(true)} />
-              }
-              target={target}
-              entries={entries}
-              onOpenTargetSheet={openTargetSheet}
-              onFinishTimer={openLogSheetFromTimer}
-              externalTimerIntent={timerLaunchIntent}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {activeMainTab === 'lifestyle' && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-x-0 top-0 bottom-16 z-30"
-          >
-            <LifestyleScreen
-              headerSlot={
-                <AppHeader onSettingsClick={() => setShowSettings(true)} />
-              }
-              brahmacharyaEnabled={appSettings.brahmacharyaEnabled}
-              sleepWakeEnabled={appSettings.sleepWakeEnabled}
-              naamJapEnabled={appSettings.naamJapEnabled}
-              weekStart={appSettings.weekStart}
-              onOpenSettings={() => setShowSettings(true)}
-              onOpenNaamJap={() => handleSwitchMainTab('naam_jap')}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
         {showSettings && (
           <motion.div
             initial={{ x: -375, opacity: 0 }}
@@ -1191,27 +1150,81 @@ export function HomeScreen({
         )}
       </AnimatePresence>
 
-      {/* Main Scrollable Dashboard */}
-      <div
-        className={`flex-1 flex flex-col overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-          activeMainTab !== 'home' ? 'pointer-events-none' : ''
-        }`}
-      >
-        {/* 1. Header */}
-        <AppHeader
-          onSettingsClick={() => setShowSettings(true)}
-          rightSlot={
-            <button
-              type="button"
-              onClick={() => setShowInsights(true)}
-              aria-label={strings.insights.entryAria}
-              className="min-w-[44px] min-h-[44px] -mr-2 px-1.5 rounded-xl text-xs font-medium text-foreground/85 hover:text-foreground flex items-center justify-end gap-1.5 cursor-pointer shrink-0 tactile-utility tactile-focus"
+      {/* Single Persistent Header across Home, Naam Jap, and Lifestyle */}
+      <AppHeader
+        onSettingsClick={() => setShowSettings(true)}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setShowInsights(true)}
+            aria-label={strings.insights.entryAria}
+            tabIndex={activeMainTab === 'home' ? 0 : -1}
+            aria-hidden={activeMainTab !== 'home'}
+            className={`min-w-[44px] min-h-[44px] -mr-2 px-1.5 rounded-xl text-xs font-medium text-foreground/85 hover:text-foreground flex items-center justify-end gap-1.5 cursor-pointer shrink-0 tactile-utility tactile-focus transition-opacity duration-150 ${
+              activeMainTab === 'home'
+                ? 'opacity-100'
+                : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <InsightsBarsIcon size={14} />
+            <span>{strings.insights.entryButton}</span>
+          </button>
+        }
+      />
+
+      {/* Tab Content Stack */}
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        <AnimatePresence initial={false}>
+          {activeMainTab === 'naam_jap' && (
+            <motion.div
+              key="naam_jap"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+              className="absolute inset-0 z-20"
             >
-              <InsightsBarsIcon size={14} />
-              <span>{strings.insights.entryButton}</span>
-            </button>
-          }
-        />
+              <NaamJapScreen
+                headerSlot={null}
+                target={target}
+                entries={entries}
+                onOpenTargetSheet={openTargetSheet}
+                onFinishTimer={openLogSheetFromTimer}
+                externalTimerIntent={timerLaunchIntent}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence initial={false}>
+          {activeMainTab === 'lifestyle' && (
+            <motion.div
+              key="lifestyle"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+              className="absolute inset-0 z-20"
+            >
+              <LifestyleScreen
+                headerSlot={null}
+                brahmacharyaEnabled={appSettings.brahmacharyaEnabled}
+                sleepWakeEnabled={appSettings.sleepWakeEnabled}
+                naamJapEnabled={appSettings.naamJapEnabled}
+                weekStart={appSettings.weekStart}
+                onOpenSettings={() => setShowSettings(true)}
+                onOpenNaamJap={() => handleSwitchMainTab('naam_jap')}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Main Scrollable Dashboard */}
+        <div
+          className={`flex-1 flex flex-col overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            activeMainTab !== 'home' ? 'pointer-events-none' : ''
+          }`}
+        >
 
         {/* Optional Naam / Mantra Practice Slider (visible only when both Naam Log and Mantra are enabled) */}
         {showHomePracticeSlider && (
@@ -1641,6 +1654,7 @@ export function HomeScreen({
           </motion.div>
         </AnimatePresence>
         )}
+      </div>
       </div>
 
       {/* Quiet Undo Toast */}

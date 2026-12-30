@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { Theme } from './types';
 import {
   AppLanguage,
@@ -28,6 +30,8 @@ type AppStep =
   | 'features'
   | 'home';
 
+const AUTH_CALLBACK_PREFIX = 'com.bhajantracker://login-callback';
+
 function getSystemDark(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false;
@@ -46,6 +50,36 @@ function isOnboardingComplete(): boolean {
     return localStorage.getItem('bhakti_onboarding_complete') === 'true';
   } catch {
     return false;
+  }
+}
+
+function hasExistingGuestDataOrOnboarding(): boolean {
+  if (isOnboardingComplete()) return true;
+  try {
+    const keys = [
+      'bhakti_selected_guru',
+      'bhakti_entries',
+      'bhakti_mantra_entries',
+      'bhakti_target',
+      'bhakti_target_history',
+      'bhakti_brahmacharya_dates',
+      'bhakti_wakeup_entries',
+      'bhakti_naam_jap_level',
+    ];
+    return keys.some((key) => {
+      const value = localStorage.getItem(key);
+      return Boolean(value && value !== '[]' && value !== '{}');
+    });
+  } catch {
+    return false;
+  }
+}
+
+function markOnboardingComplete(): void {
+  try {
+    localStorage.setItem('bhakti_onboarding_complete', 'true');
+  } catch {
+    // Ignore storage errors
   }
 }
 
@@ -99,6 +133,63 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !isSupabaseConfigured || !supabase) {
+      return;
+    }
+
+    const client = supabase;
+    let isCancelled = false;
+    const listenerPromise = CapacitorApp.addListener(
+      'appUrlOpen',
+      async ({ url }) => {
+        if (isCancelled || !url.startsWith(AUTH_CALLBACK_PREFIX)) return;
+
+        try {
+          const parsed = new URL(url);
+          const code = parsed.searchParams.get('code');
+          if (code) {
+            const { error } = await client.auth.exchangeCodeForSession(code);
+            if (error) {
+              console.error(
+                'Supabase OAuth code exchange failed:',
+                error.message
+              );
+            }
+            return;
+          }
+
+          const rawHash = parsed.hash.startsWith('#')
+            ? parsed.hash.slice(1)
+            : parsed.hash;
+          const hashParams = new URLSearchParams(rawHash);
+          const access_token = hashParams.get('access_token');
+          const refresh_token = hashParams.get('refresh_token');
+
+          if (access_token && refresh_token) {
+            const { error } = await client.auth.setSession({
+              access_token,
+              refresh_token,
+            });
+            if (error) {
+              console.error(
+                'Supabase OAuth session restore failed:',
+                error.message
+              );
+            }
+          }
+        } catch (err) {
+          console.error('Failed to parse OAuth callback URL:', err);
+        }
+      }
+    );
+
+    return () => {
+      isCancelled = true;
+      void listenerPromise.then((handle) => handle.remove());
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (event, session) => {
@@ -106,9 +197,14 @@ export default function App() {
           if (isCloudSyncEnabled()) {
             void syncWithCloud({ savePreMergeSnapshot: true });
           }
-          setCurrentStep((prev) =>
-            prev === 'auth' ? (isOnboardingComplete() ? 'home' : 'language') : prev
-          );
+          setCurrentStep((prev) => {
+            if (prev !== 'auth') return prev;
+            if (hasExistingGuestDataOrOnboarding()) {
+              markOnboardingComplete();
+              return 'home';
+            }
+            return 'language';
+          });
         }
       }
     );
@@ -135,9 +231,8 @@ export default function App() {
 
   return (
     <div
-      className={`@container min-h-dvh h-dvh w-full bg-background text-foreground font-sans flex flex-col overflow-hidden ${
-        theme === 'dark' ? 'dark' : ''
-      }`}
+      className={`@container min-h-dvh h-dvh w-full bg-background text-foreground font-sans flex flex-col overflow-hidden ${theme === 'dark' ? 'dark' : ''
+        }`}
       style={{
         paddingTop: 'env(safe-area-inset-top, 0px)',
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
@@ -151,7 +246,14 @@ export default function App() {
         {currentStep === 'auth' && (
           <AuthScreen
             theme={theme}
-            onAuthComplete={() => setCurrentStep('language')}
+            onAuthComplete={() => {
+              if (hasExistingGuestDataOrOnboarding()) {
+                markOnboardingComplete();
+                setCurrentStep('home');
+              } else {
+                setCurrentStep('language');
+              }
+            }}
           />
         )}
 

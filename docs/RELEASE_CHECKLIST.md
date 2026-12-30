@@ -77,3 +77,28 @@ Before releasing to Google Play or the App Store, run this manual check with two
   - Enable **Sign in with Apple** in Apple Developer / Xcode capabilities and configure the Apple provider in Supabase Auth.
   - Register the custom OAuth redirect scheme (`CFBundleURLTypes` in `Info.plist`, e.g., `com.bhajantracker://login-callback`) and add it to Supabase Redirect URLs.
   - No hardcoded Android-only file paths are used in `src/`.
+
+---
+
+## 6. Local Capacitor Live-Reload (Dev Only)
+
+`capacitor.config.ts` only enables `server.url` + `cleartext: true` when `CAP_SERVER_URL` is set in the environment, keeping release builds clean by default.
+
+1. Start the Vite dev server (listens on `--host 0.0.0.0` at port `3000`):
+   ```bash
+   npm run dev
+   ```
+2. Sync Android with your dev server URL:
+   - **Android Emulator:**
+     ```powershell
+     $env:CAP_SERVER_URL="http://10.0.2.2:3000"; npx cap sync android
+     ```
+   - **Physical Device on LAN (e.g., OnePlus 10 Pro):**
+     ```powershell
+     $env:CAP_SERVER_URL="http://<YOUR_LAN_IP>:3000"; npx cap sync android
+     ```
+3. **Cleanup before release:** Clear `CAP_SERVER_URL` and re-sync the production bundle so `server.url` / `cleartext` are removed from `android/`:
+   ```powershell
+   Remove-Item Env:CAP_SERVER_URL -ErrorAction SilentlyContinue
+   npm run build && npx cap sync android
+   ```

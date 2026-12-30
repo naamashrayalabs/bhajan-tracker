@@ -89,7 +89,7 @@ import {
 } from '../settings';
 import { formatTime12Hour } from '../reminders';
 import { BrandTitle } from './BrandTitle';
-import { GURUS } from './Onboarding1';
+import { getLocalizedGuruText, GURUS } from './Onboarding1';
 
 interface SettingsScreenProps {
   target: SadhanaTarget | null;
@@ -538,7 +538,10 @@ export function SettingsScreen({
     return () => window.removeEventListener('keydown', handleKey);
   }, [showFeedbackDialog, showRemindersNotice, isTopicMenuOpen]);
 
-  const mantras = useMemo(() => getAllMantras(customMantraText), [customMantraText]);
+  const mantras = useMemo(
+    () => getAllMantras(customMantraText, locale),
+    [customMantraText, locale]
+  );
   const activeMantra = useMemo(
     () => mantras.find((m) => m.id === selectedMantraId) ?? mantras[0],
     [mantras, selectedMantraId]
@@ -555,8 +558,9 @@ export function SettingsScreen({
       }
     }
     if (selectedGuruId === 'none') return copy.guruNotInitiated;
-    return GURUS.find((g) => g.id === selectedGuruId)?.name ?? copy.summaries.guruNotSet;
-  }, [selectedGuruId, copy]);
+    const match = GURUS.find((g) => g.id === selectedGuruId);
+    return match ? getLocalizedGuruText(match, locale).name : copy.summaries.guruNotSet;
+  }, [selectedGuruId, copy, locale]);
 
   const wakeLockSupported =
     typeof navigator !== 'undefined' && 'wakeLock' in navigator;
@@ -1843,6 +1847,7 @@ export function SettingsScreen({
             <div className="p-3 flex flex-col gap-1.5">
               {GURUS.map((g) => {
                 const active = selectedGuruId === g.id;
+                const localized = getLocalizedGuruText(g, locale);
                 return (
                   <button
                     key={g.id}
@@ -1855,13 +1860,13 @@ export function SettingsScreen({
                     }`}
                   >
                     <span className="min-w-0">
-                      <span className="block truncate">{g.name}</span>
+                      <span className="block truncate">{localized.name}</span>
                       <span
                         className={`block text-[11px] truncate ${
                           active ? 'opacity-80' : 'text-text-muted'
                         }`}
                       >
-                        {g.location}
+                        {localized.location}
                       </span>
                     </span>
                     {active && <Check size={14} className="shrink-0" />}
@@ -2276,12 +2281,15 @@ function CloudAccountSubView({
   onStatus: (msg: string) => void;
   onOpenAuth?: () => void;
 }) {
+  const { strings } = useLocalizedStrings();
+  const acc = strings.settings.account;
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() =>
     getCloudSyncStatus()
   );
   const [busy, setBusy] = useState(false);
   const [exportedBeforeDelete, setExportedBeforeDelete] = useState(false);
+  const [acknowledgedIrreversible, setAcknowledgedIrreversible] = useState(false);
   const [confirmDeleteMode, setConfirmDeleteMode] = useState<
     'cloud' | 'account' | null
   >(null);
@@ -2310,7 +2318,7 @@ function CloudAccountSubView({
     const next = !syncStatus.enabled;
     setCloudSyncEnabled(next);
     setSyncStatus(getCloudSyncStatus());
-    onStatus(next ? 'Cloud sync enabled.' : 'Cloud sync paused (local-only).');
+    onStatus(next ? acc.syncEnabledToast : acc.syncPausedToast);
     if (next && isSupabaseConfigured && userEmail) {
       setBusy(true);
       void syncWithCloud({ savePreMergeSnapshot: true }).then((res) => {
@@ -2320,7 +2328,12 @@ function CloudAccountSubView({
           onStatus(res.error);
         } else {
           onStatus(
-            `Synced ${res.summary.entriesMerged} naam, ${res.summary.mantraEntriesMerged} mantra, ${res.summary.brahmacharyaMerged} brahmacharya, ${res.summary.wakeUpMerged} wake-up.`
+            acc.syncedSummaryToast(
+              formatNumber(res.summary.entriesMerged),
+              formatNumber(res.summary.mantraEntriesMerged),
+              formatNumber(res.summary.brahmacharyaMerged),
+              formatNumber(res.summary.wakeUpMerged)
+            )
           );
         }
       });
@@ -2337,7 +2350,12 @@ function CloudAccountSubView({
       return;
     }
     onStatus(
-      `Synced ${res.summary.entriesMerged} naam, ${res.summary.mantraEntriesMerged} mantra, ${res.summary.brahmacharyaMerged} brahmacharya, ${res.summary.wakeUpMerged} wake-up.`
+      acc.syncedSummaryToast(
+        formatNumber(res.summary.entriesMerged),
+        formatNumber(res.summary.mantraEntriesMerged),
+        formatNumber(res.summary.brahmacharyaMerged),
+        formatNumber(res.summary.wakeUpMerged)
+      )
     );
   };
 
@@ -2348,22 +2366,26 @@ function CloudAccountSubView({
     setCloudSyncEnabled(false);
     setSyncStatus(getCloudSyncStatus());
     setBusy(false);
-    onStatus('Signed out. Local records remain on this device.');
+    onStatus(acc.signedOutToast);
   };
 
   const handleExportFirst = () => {
     try {
       downloadBackupJson();
       setExportedBeforeDelete(true);
-      onStatus('Backup exported. You can now delete cloud data if desired.');
+      onStatus(acc.backupExportedToast);
     } catch {
-      onStatus('Could not export backup.');
+      onStatus(acc.backupExportFailedToast);
     }
   };
 
   const handleDeleteCloudData = async () => {
     if (!exportedBeforeDelete) {
-      onStatus('Please export a JSON backup before deleting.');
+      onStatus(acc.exportRequiredToast);
+      return;
+    }
+    if (!acknowledgedIrreversible) {
+      onStatus(acc.acknowledgeRequiredToast);
       return;
     }
     const mode = confirmDeleteMode;
@@ -2371,39 +2393,41 @@ function CloudAccountSubView({
     const res = await deleteCloudAccountData();
     setBusy(false);
     if (!('ok' in res) || !res.ok) {
-      onStatus('error' in res ? res.error : 'Could not delete cloud data.');
+      onStatus('error' in res ? res.error : acc.deleteCloudFailedToast);
       return;
     }
     setConfirmDeleteMode(null);
     setExportedBeforeDelete(false);
+    setAcknowledgedIrreversible(false);
     setUserEmail(null);
     setSyncStatus(getCloudSyncStatus());
     onStatus(
       mode === 'account'
-        ? 'Account cloud data deleted and signed out. Ready for local-only use.'
-        : 'Cloud data cleared and signed out. Ready for local-only use.'
+        ? acc.deleteAccountSuccessToast
+        : acc.deleteCloudSuccessToast
     );
   };
 
   const handleRequestDelete = (mode: 'cloud' | 'account') => {
     if (!isSupabaseConfigured) {
-      onStatus('Cloud sync is not configured in this build.');
+      onStatus(acc.deleteUnconfiguredToast);
       return;
     }
     if (!userEmail) {
       onStatus(
         mode === 'account'
-          ? 'Sign in first to delete your account.'
-          : 'Sign in first to delete cloud data.'
+          ? acc.deleteSignInAccountToast
+          : acc.deleteSignInCloudToast
       );
       return;
     }
+    setAcknowledgedIrreversible(false);
     setConfirmDeleteMode((prev) => (prev === mode ? null : mode));
   };
 
   const formattedLastSynced = syncStatus.lastSyncedAt
     ? new Date(syncStatus.lastSyncedAt).toLocaleString()
-    : 'Never';
+    : acc.never;
   const isBusyOrSyncing = busy || syncStatus.syncing;
 
   return (
@@ -2411,17 +2435,17 @@ function CloudAccountSubView({
       <div className="px-4 py-3.5 flex flex-col gap-1">
         <span className="text-sm font-semibold text-foreground">
           {!isSupabaseConfigured
-            ? 'Local-only mode (Cloud unconfigured)'
+            ? acc.localOnlyTitle
             : userEmail
               ? userEmail
-              : 'Guest (Not signed in)'}
+              : acc.guestTitle}
         </span>
         <span className="text-xs text-text-muted">
           {!isSupabaseConfigured
-            ? 'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable cloud sync.'
-            : `Last synced: ${formattedLastSynced}${
+            ? acc.localOnlyHint
+            : `${acc.lastSynced(formattedLastSynced)}${
                 syncStatus.dirtyTables.length > 0
-                  ? ` · ${syncStatus.dirtyTables.length} pending`
+                  ? ` · ${acc.pendingCount(formatNumber(syncStatus.dirtyTables.length))}`
                   : ''
               }`}
         </span>
@@ -2441,7 +2465,7 @@ function CloudAccountSubView({
               }}
               className="min-h-[36px] px-3 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground shrink-0 cursor-pointer"
             >
-              Resume
+              {acc.resumeButton}
             </button>
           )}
         </div>
@@ -2450,16 +2474,16 @@ function CloudAccountSubView({
       <div className="px-4 py-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <span className="block text-sm font-semibold text-foreground">
-            Cloud Sync / Backup
+            {acc.syncToggleTitle}
           </span>
           <span className="block text-xs text-text-muted">
-            Opt-in batch sync (foreground, reconnect, debounced, every 5 min)
+            {acc.syncToggleSubtitle}
           </span>
         </div>
         <SettingsToggle
           checked={syncStatus.enabled}
           disabled={!isSupabaseConfigured || !userEmail}
-          label="Cloud Sync / Backup"
+          label={acc.syncToggleTitle}
           onToggle={handleToggleSync}
         />
       </div>
@@ -2471,7 +2495,7 @@ function CloudAccountSubView({
             onClick={onOpenAuth}
             className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
           >
-            Sign In to Sync
+            {acc.signInButton}
           </button>
         )}
 
@@ -2486,7 +2510,7 @@ function CloudAccountSubView({
           onClick={handleSyncNow}
           className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer disabled:opacity-50"
         >
-          {isBusyOrSyncing ? 'Syncing...' : 'Sync Now'}
+          {isBusyOrSyncing ? acc.syncingButton : acc.syncNowButton}
         </button>
 
         {userEmail && (
@@ -2496,17 +2520,17 @@ function CloudAccountSubView({
             onClick={handleSignOut}
             className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
           >
-            Sign Out
+            {acc.signOutButton}
           </button>
         )}
       </div>
 
       <div className="px-4 py-3.5 bg-surface-recessed/50 flex flex-col gap-2.5">
         <span className="text-xs font-semibold text-foreground">
-          Delete Account &amp; Cloud Data
+          {acc.deleteSectionTitle}
         </span>
         <p className="text-xs text-text-muted leading-relaxed">
-          Export a local JSON backup first so you never lose your records.
+          {acc.deleteSectionHint}
         </p>
         <div className="flex flex-wrap gap-2">
           <button
@@ -2514,7 +2538,9 @@ function CloudAccountSubView({
             onClick={handleExportFirst}
             className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
           >
-            {exportedBeforeDelete ? 'Backup Exported' : 'Export JSON Backup'}
+            {exportedBeforeDelete
+              ? acc.backupExportedButton
+              : acc.exportBackupButton}
           </button>
           <button
             type="button"
@@ -2524,7 +2550,7 @@ function CloudAccountSubView({
               !isSupabaseConfigured || !userEmail ? 'opacity-60' : ''
             }`}
           >
-            Delete Cloud Data
+            {acc.deleteCloudButton}
           </button>
           <button
             type="button"
@@ -2534,34 +2560,65 @@ function CloudAccountSubView({
               !isSupabaseConfigured || !userEmail ? 'opacity-60' : ''
             }`}
           >
-            Delete Account
+            {acc.deleteAccountButton}
           </button>
         </div>
 
         {confirmDeleteMode && (
-          <div className="pt-2 flex flex-col gap-2">
+          <div className="mt-1 p-3.5 rounded-2xl border border-destructive/40 bg-surface flex flex-col gap-3">
+            <p className="text-xs font-semibold text-destructive leading-relaxed">
+              {acc.deleteIrreversibleWarning}
+            </p>
+
             {!exportedBeforeDelete && (
-              <p className="text-xs text-text-muted leading-snug">
-                Export a JSON backup above to enable confirmation.
-              </p>
+              <div className="p-3 rounded-xl bg-surface-recessed border border-border-subtle flex flex-col gap-2">
+                <p className="text-xs text-foreground leading-relaxed">
+                  {acc.exportPromptBeforeDelete}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleExportFirst}
+                  className="self-start min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
+                >
+                  {acc.exportFirstButton}
+                </button>
+              </div>
             )}
+
+            <label className="min-h-[44px] flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={acknowledgedIrreversible}
+                onChange={(e) => setAcknowledgedIrreversible(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-destructive shrink-0 cursor-pointer"
+              />
+              <span className="text-xs text-foreground leading-snug">
+                {acc.acknowledgeIrreversibleLabel}
+              </span>
+            </label>
+
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={busy || !exportedBeforeDelete}
+                disabled={
+                  busy || !exportedBeforeDelete || !acknowledgedIrreversible
+                }
                 onClick={handleDeleteCloudData}
                 className="flex-1 min-h-[44px] px-4 rounded-full bg-destructive text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {confirmDeleteMode === 'account'
-                  ? 'Confirm Delete Account'
-                  : 'Confirm Delete Cloud Data'}
+                  ? acc.confirmDeleteAccountButton
+                  : acc.confirmDeleteCloudButton}
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmDeleteMode(null)}
+                onClick={() => {
+                  setConfirmDeleteMode(null);
+                  setAcknowledgedIrreversible(false);
+                }}
                 className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground cursor-pointer"
               >
-                Cancel
+                {acc.cancelButton}
               </button>
             </div>
           </div>

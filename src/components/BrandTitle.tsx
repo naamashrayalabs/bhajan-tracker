@@ -11,7 +11,7 @@ export function BrandTitle({
   trackerClassName = '',
 }: BrandTitleProps) {
   return (
-    <span className={className}>
+    <span className={`whitespace-nowrap ${className}`.trim()}>
       <span className="font-semibold">{STRINGS.home.brandFirst}</span>{' '}
       <span className={`font-normal ${trackerClassName}`.trim()}>
         {STRINGS.home.brandSecond}

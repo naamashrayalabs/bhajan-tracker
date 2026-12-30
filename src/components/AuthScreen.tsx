@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Apple, Mail } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { Theme } from '../types';
 import { BrandTitle } from './BrandTitle';
 import {
@@ -34,7 +34,7 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
     `${baseButtonClass} bg-surface text-foreground border-border-tactile`;
 
   const getAppleButtonClass = () =>
-    `${baseButtonClass} bg-foreground text-background border-border-action opacity-85`;
+    `${baseButtonClass} bg-black text-white border-neutral-800 dark:bg-action-bg dark:text-action-fg dark:border-border-action`;
 
   const getEmailButtonClass = () =>
     `${baseButtonClass} bg-foreground/[0.06] text-foreground border-border-tactile`;
@@ -98,24 +98,30 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
       return;
     }
 
-    const res =
-      emailMode === 'signin'
-        ? await signInWithEmail(trimmedEmail, password)
-        : await signUpWithEmail(trimmedEmail, password);
-    setBusy(false);
-
-    if (res.error) {
-      setErrorMessage(res.error.message);
-      return;
-    }
-
     if (emailMode === 'signup') {
+      const signupRes = await signUpWithEmail(trimmedEmail, password);
+      setBusy(false);
+      if (signupRes.error) {
+        setErrorMessage(signupRes.error.message);
+        return;
+      }
+      if ('data' in signupRes && signupRes.data?.session) {
+        onAuthComplete();
+        return;
+      }
       setStatusMessage(
         'Account created. If email confirmation is required, check your inbox before signing in.'
       );
-    } else {
-      onAuthComplete();
+      return;
     }
+
+    const signinRes = await signInWithEmail(trimmedEmail, password);
+    setBusy(false);
+    if (signinRes.error) {
+      setErrorMessage(signinRes.error.message);
+      return;
+    }
+    onAuthComplete();
   };
 
   return (
@@ -278,8 +284,18 @@ export function AuthScreen({ theme, onAuthComplete }: AuthScreenProps) {
               onClick={handleApple}
               className={getAppleButtonClass()}
             >
-              <Apple size={20} className="text-background" fill="currentColor" />
-              Continue with Apple (iOS)
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+              </svg>
+              Continue with Apple
             </motion.button>
 
             <motion.button

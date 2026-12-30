@@ -14,6 +14,71 @@ export const DEFAULT_MANTRA_ID = 'hare-krishna';
 export const CASE_INSENSITIVE_TYPING = true;
 
 export const CUSTOM_MANTRA_EMPTY_TEXT = 'Set Custom Naam';
+export const CUSTOM_MANTRA_EMPTY_TEXT_HI = 'कस्टम नाम लिखें';
+
+const HI_PRESET_MANTRAS: Readonly<
+  Record<string, { name: string; lines: string[] }>
+> = {
+  'hare-krishna': {
+    name: 'हरे कृष्ण महामंत्र',
+    lines: [
+      'हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे',
+      'हरे राम हरे राम राम राम हरे हरे',
+    ],
+  },
+  'radha-vallabh': {
+    name: 'राधावल्लभ श्री हरिवंश',
+    lines: ['राधावल्लभ श्री हरिवंश'],
+  },
+  'sita-ram': {
+    name: 'श्री सीताराम',
+    lines: ['श्री सीताराम'],
+  },
+  radha: {
+    name: 'राधा',
+    lines: ['राधा'],
+  },
+  ram: {
+    name: 'राम',
+    lines: ['राम'],
+  },
+  'vijay-mantra': {
+    name: 'विजय मंत्र',
+    lines: ['श्री राम जय राम जय जय राम'],
+  },
+  'radhe-krishna': {
+    name: 'युगल नाम महामंत्र',
+    lines: [
+      'राधे कृष्ण राधे कृष्ण कृष्ण कृष्ण राधे राधे',
+      'राधे श्याम राधे श्याम श्याम श्याम राधे राधे',
+    ],
+  },
+  'hare-ram': {
+    name: 'हरे राम महामंत्र',
+    lines: [
+      'हरे राम हरे राम राम राम हरे हरे',
+      'हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे',
+    ],
+  },
+  'kunj-bihari': {
+    name: 'कुंज बिहारी श्री हरिदास',
+    lines: ['कुंज बिहारी श्री हरिदास'],
+  },
+  'bhajo-nitai-gaur': {
+    name: 'भजो निताई गौर राधे श्याम',
+    lines: [
+      'भजो निताई गौर राधे श्याम',
+      'जपो हरे कृष्ण हरे राम',
+    ],
+  },
+  'krishnaya-vasudevaya': {
+    name: 'कृष्णाय वासुदेवाय',
+    lines: [
+      'कृष्णाय वासुदेवाय हरये परमात्मने',
+      'प्रणतक्लेशनाशाय गोविन्दाय नमो नमः',
+    ],
+  },
+};
 
 /**
  * Single source of truth for all 10 preset Naam options and their screenRepeat counts.
@@ -169,21 +234,27 @@ export function normalizeNaamDisplayText(text: string): string {
 /** Resolve a mantra by ID (including 'custom' with saved text) into screen & counting data. */
 export function resolveMantra(
   mantraId: string,
-  customText: string = ''
+  customText: string = '',
+  language: 'en' | 'hi' = 'en'
 ): ResolvedMantra {
+  const isHindi = language === 'hi';
   if (mantraId === 'custom') {
     const trimmed = normalizeNaamDisplayText(
       customText.trim().replace(/\s+/g, ' ')
     );
+    const customLabel = isHindi ? 'कस्टम नाम' : 'Custom Naam';
+    const emptyText = isHindi
+      ? CUSTOM_MANTRA_EMPTY_TEXT_HI
+      : CUSTOM_MANTRA_EMPTY_TEXT;
     if (!trimmed) {
       return {
         id: 'custom',
-        name: 'Custom Naam',
+        name: customLabel,
         lines: [],
         screenRepeat: 0,
         prescribedNaamPerCompletion: 1,
-        singleNaamText: CUSTOM_MANTRA_EMPTY_TEXT,
-        screenLines: [CUSTOM_MANTRA_EMPTY_TEXT],
+        singleNaamText: emptyText,
+        screenLines: [emptyText],
         targetText: '',
         isEmptyCustom: true,
       };
@@ -193,7 +264,7 @@ export function resolveMantra(
     const screenText = Array(screenRepeat).fill(trimmed).join(' ');
     return {
       id: 'custom',
-      name: 'Custom Naam',
+      name: customLabel,
       lines: [trimmed],
       screenRepeat,
       prescribedNaamPerCompletion: 1,
@@ -207,24 +278,29 @@ export function resolveMantra(
   const preset =
     PRESET_MANTRAS.find((m) => m.id === mantraId) ??
     PRESET_MANTRAS.find((m) => m.id === DEFAULT_MANTRA_ID)!;
+  const hiOverride = isHindi ? HI_PRESET_MANTRAS[preset.id] : undefined;
+  const resolvedName = hiOverride ? hiOverride.name : preset.name;
+  const resolvedLines = hiOverride ? hiOverride.lines : preset.lines;
   const prescribedNaamPerCompletion = Math.max(
     1,
     Math.round(preset.prescribedNaamPerCompletion ?? 1)
   );
 
-  if (preset.lines.length > 1) {
-    const joined = preset.lines.join(' ');
+  if (resolvedLines.length > 1) {
+    const joined = resolvedLines.join(' ');
     return {
       ...preset,
+      name: resolvedName,
+      lines: resolvedLines,
       prescribedNaamPerCompletion,
       singleNaamText: joined,
-      screenLines: preset.lines,
+      screenLines: resolvedLines,
       targetText: joined,
       isEmptyCustom: false,
     };
   }
 
-  const single = preset.lines[0];
+  const single = resolvedLines[0];
   const repeated = Array(preset.screenRepeat).fill(single).join(' ');
   // Display longer repeated Naam (e.g., Kunj Bihari Shri Haridas, Vijay Mantra,
   // Radha Vallabh Shri Harivansh) one complete repetition per line while keeping
@@ -235,6 +311,8 @@ export function resolveMantra(
       : [repeated];
   return {
     ...preset,
+    name: resolvedName,
+    lines: resolvedLines,
     prescribedNaamPerCompletion,
     singleNaamText: single,
     screenLines,
@@ -244,8 +322,11 @@ export function resolveMantra(
 }
 
 /** Return the list of all 11 mantras (10 presets + custom) for selector display. */
-export function getAllMantras(customText: string = ''): ResolvedMantra[] {
-  return ALL_MANTRA_IDS.map((id) => resolveMantra(id, customText));
+export function getAllMantras(
+  customText: string = '',
+  language: 'en' | 'hi' = 'en'
+): ResolvedMantra[] {
+  return ALL_MANTRA_IDS.map((id) => resolveMantra(id, customText, language));
 }
 
 export type TypedCharState = 'correct' | 'wrong' | 'untyped';

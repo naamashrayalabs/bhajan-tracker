@@ -12,21 +12,116 @@ interface Onboarding1Props {
   language: 'en' | 'hi';
 }
 
-export const GURUS = [
-  { id: 'premanand', name: 'Premanand Ji Maharaj', location: 'Radha Keli Kunj, Vrindavan', image: '/gurus/premanand-ji-maharaj.webp' },
-  { id: 'vinod-bihari', name: 'Vinod Bihari Das Ji Maharaj', location: 'Priya Kunj Ashram, Barsana', image: '/gurus/vinod-bihari-das-ji-maharaj.jpg' },
-  { id: 'rajendra-das', name: 'Rajendra Das Ji Maharaj', location: 'Malook Peeth, Vrindavan', image: '/gurus/rajendra-das-ji-maharaj.jpg' },
-  { id: 'pran-krishna', name: 'Pran Krishna Das Ji Maharaj', location: 'Radha Kund, Goverdhan', image: '/gurus/pran-krishna-das-ji-maharaj.webp' },
-  { id: 'sharananand', name: 'Sharananand Ji Maharaj', location: 'Raman Reti, Gokul', image: '/gurus/sharnanand-ji-maharaj.webp' },
-  { id: 'radha-bihari', name: 'Radha Bihari Das Ji Maharaj', location: 'Tatiya Sthan, Vrindavan', image: '/gurus/radha-bihari-das-ji-maharaj.jpg' },
-  { id: 'indresh-upadhyay', name: 'Indresh Upadhyay Ji', location: 'Shri Bhagwat Kripa Nikunj, Vrindavan', image: '/gurus/indresh-upadhyay-ji.jpg' },
-  { id: 'pundrik-goswami', name: 'Pundrik Goswami Ji', location: 'Radha Raman Temple, Vrindavan', image: '/gurus/pundrik-goswami-ji.jpg' },
-  { id: 'gaurdas-maharaj', name: 'Gaurdas Maharaj Ji', location: 'Shri Gaur Kripa Dham, Vrindavan', image: '/gurus/gaurdas-maharaj-ji.jpg' },
-  { id: 'swami-nishchalananda', name: 'Swami Nishchalananda Saraswati Ji', location: 'Govardhan Math, Puri', image: '/gurus/swami-nishchalananda-saraswati-ji.jpg' },
+export interface GuruEntry {
+  id: string;
+  name: string;
+  nameHi: string;
+  location: string;
+  locationHi: string;
+  image: string;
+}
+
+export const GURUS: ReadonlyArray<GuruEntry> = [
+  {
+    id: 'premanand',
+    name: 'Premanand Ji Maharaj',
+    nameHi: 'प्रेमानंद जी महाराज',
+    location: 'Radha Keli Kunj, Vrindavan',
+    locationHi: 'राधा केलि कुंज, वृंदावन',
+    image: '/gurus/premanand-ji-maharaj.webp',
+  },
+  {
+    id: 'vinod-bihari',
+    name: 'Vinod Bihari Das Ji Maharaj',
+    nameHi: 'विनोद बिहारी दास जी महाराज',
+    location: 'Priya Kunj Ashram, Barsana',
+    locationHi: 'प्रिया कुंज आश्रम, बरसाना',
+    image: '/gurus/vinod-bihari-das-ji-maharaj.jpg',
+  },
+  {
+    id: 'rajendra-das',
+    name: 'Rajendra Das Ji Maharaj',
+    nameHi: 'राजेंद्र दास जी महाराज',
+    location: 'Malook Peeth, Vrindavan',
+    locationHi: 'मलूक पीठ, वृंदावन',
+    image: '/gurus/rajendra-das-ji-maharaj.jpg',
+  },
+  {
+    id: 'pran-krishna',
+    name: 'Pran Krishna Das Ji Maharaj',
+    nameHi: 'प्राण कृष्ण दास जी महाराज',
+    location: 'Radha Kund, Goverdhan',
+    locationHi: 'राधा कुंड, गोवर्धन',
+    image: '/gurus/pran-krishna-das-ji-maharaj.webp',
+  },
+  {
+    id: 'sharananand',
+    name: 'Sharananand Ji Maharaj',
+    nameHi: 'शरणानंद जी महाराज',
+    location: 'Raman Reti, Gokul',
+    locationHi: 'रमण रेती, गोकुल',
+    image: '/gurus/sharnanand-ji-maharaj.webp',
+  },
+  {
+    id: 'radha-bihari',
+    name: 'Radha Bihari Das Ji Maharaj',
+    nameHi: 'राधा बिहारी दास जी महाराज',
+    location: 'Tatiya Sthan, Vrindavan',
+    locationHi: 'टटिया स्थान, वृंदावन',
+    image: '/gurus/radha-bihari-das-ji-maharaj.jpg',
+  },
+  {
+    id: 'indresh-upadhyay',
+    name: 'Indresh Upadhyay Ji',
+    nameHi: 'इंद्रेश उपाध्याय जी',
+    location: 'Shri Bhagwat Kripa Nikunj, Vrindavan',
+    locationHi: 'श्री भागवत कृपा निकुंज, वृंदावन',
+    image: '/gurus/indresh-upadhyay-ji.jpg',
+  },
+  {
+    id: 'pundrik-goswami',
+    name: 'Pundrik Goswami Ji',
+    nameHi: 'पुंडरीक गोस्वामी जी',
+    location: 'Radha Raman Temple, Vrindavan',
+    locationHi: 'राधा रमण मंदिर, वृंदावन',
+    image: '/gurus/pundrik-goswami-ji.jpg',
+  },
+  {
+    id: 'gaurdas-maharaj',
+    name: 'Gaurdas Maharaj Ji',
+    nameHi: 'गौरदास महाराज जी',
+    location: 'Shri Gaur Kripa Dham, Vrindavan',
+    locationHi: 'श्री गौर कृपा धाम, वृंदावन',
+    image: '/gurus/gaurdas-maharaj-ji.jpg',
+  },
+  {
+    id: 'swami-nishchalananda',
+    name: 'Swami Nishchalananda Saraswati Ji',
+    nameHi: 'स्वामी निश्चलानंद सरस्वती जी',
+    location: 'Govardhan Math, Puri',
+    locationHi: 'गोवर्धन मठ, पुरी',
+    image: '/gurus/swami-nishchalananda-saraswati-ji.jpg',
+  },
 ];
 
+export function getLocalizedGuruText(
+  guru: GuruEntry,
+  language: 'en' | 'hi'
+): { name: string; location: string } {
+  if (language === 'hi') {
+    return {
+      name: guru.nameHi,
+      location: guru.locationHi,
+    };
+  }
+  return {
+    name: guru.name,
+    location: guru.location,
+  };
+}
+
 export function Onboarding1({ theme, onNext, language: _language }: Onboarding1Props) {
-  const { strings } = useLocalizedStrings();
+  const { locale, strings } = useLocalizedStrings();
   const copy = strings.onboarding1;
   const [selectedGuru, setSelectedGuru] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -35,9 +130,16 @@ export function Onboarding1({ theme, onNext, language: _language }: Onboarding1P
   const [customGuruTouched, setCustomGuruTouched] = useState(false);
 
   const filteredGurus = useMemo(() => {
-    if (!searchQuery.trim()) return GURUS;
-    const lowerQuery = searchQuery.toLowerCase();
-    return GURUS.filter((g) => g.name.toLowerCase().includes(lowerQuery));
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return GURUS;
+    const lowerQuery = trimmed.toLowerCase();
+    return GURUS.filter(
+      (g) =>
+        g.name.toLowerCase().includes(lowerQuery) ||
+        g.location.toLowerCase().includes(lowerQuery) ||
+        g.nameHi.includes(trimmed) ||
+        g.locationHi.includes(trimmed)
+    );
   }, [searchQuery]);
 
   const handleContinue = () => {
@@ -118,6 +220,7 @@ export function Onboarding1({ theme, onNext, language: _language }: Onboarding1P
       <div className="flex-1 overflow-y-auto px-6 flex flex-col gap-3 pb-4">
         {filteredGurus.map((guru) => {
           const isSelected = selectedGuru === guru.id;
+          const localized = getLocalizedGuruText(guru, locale);
           return (
             <button
               type="button"
@@ -128,16 +231,16 @@ export function Onboarding1({ theme, onNext, language: _language }: Onboarding1P
             >
               <div className={getAvatarClass(isSelected)}>
                 {guru.image ? (
-                  <img src={guru.image} alt={guru.name} className="w-full h-full object-cover" />
+                  <img src={guru.image} alt={localized.name} className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-sm font-bold">
-                    {guru.name.charAt(0)}
+                    {localized.name.charAt(0)}
                   </span>
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className={getTitleClass(isSelected)}>{guru.name}</p>
-                <p className={getSubtitleClass(isSelected)}>{guru.location}</p>
+                <p className={getTitleClass(isSelected)}>{localized.name}</p>
+                <p className={getSubtitleClass(isSelected)}>{localized.location}</p>
               </div>
               <CheckCircle
                 size={16}
