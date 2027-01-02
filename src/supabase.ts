@@ -8,6 +8,9 @@ const supabaseUrl = env.VITE_SUPABASE_URL?.trim() || '';
 const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY?.trim() || '';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+/** Explicit release flag gating unverified cloud-sync UI & claims until enabled. */
+export const isCloudSyncFeatureEnabled =
+  isSupabaseConfigured && env.VITE_ENABLE_CLOUD_SYNC === 'true';
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {

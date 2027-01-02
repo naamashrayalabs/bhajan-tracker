@@ -58,6 +58,7 @@ import {
 } from '../backup';
 import {
   getCurrentUser,
+  isCloudSyncFeatureEnabled,
   isSupabaseConfigured,
   signOutCloud,
 } from '../supabase';
@@ -1097,7 +1098,11 @@ export function SettingsScreen({
                 <SettingsNavRow
                   icon={<User size={17} />}
                   title={copy.sections.account}
-                  summary={copy.accountSubtitle}
+                  summary={
+                    isCloudSyncFeatureEnabled
+                      ? copy.accountSubtitleCloud
+                      : copy.accountSubtitle
+                  }
                   onClick={() => setSubView('account')}
                 />
                 <SettingsNavRow
@@ -2668,14 +2673,14 @@ function CloudAccountSubView({
         <ProfileAvatar src={userAvatarUrl} label={userEmail ?? ''} />
         <div className="min-w-0 flex-1 flex flex-col gap-0.5">
           <span className="text-sm font-semibold text-foreground truncate">
-            {!isSupabaseConfigured
+            {!isCloudSyncFeatureEnabled
               ? acc.localOnlyTitle
               : userEmail
                 ? userEmail
                 : acc.guestTitle}
           </span>
           <span className="text-xs text-text-muted leading-snug">
-            {!isSupabaseConfigured
+            {!isCloudSyncFeatureEnabled
               ? acc.localOnlyHint
               : `${acc.lastSynced(formattedLastSynced)}${
                   syncStatus.dirtyTables.length > 0

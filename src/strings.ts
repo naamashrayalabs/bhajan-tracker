@@ -854,7 +854,8 @@ export const STRINGS = {
     appLanguageHindi: 'हिन्दी (Hindi)',
     appLanguageHindiToast: 'Hindi is arriving soon.',
     accountTitle: 'Account & Backup',
-    accountSubtitle: 'Optional sync across devices',
+    accountSubtitle: 'Local-only on this device',
+    accountSubtitleCloud: 'Optional sync across devices',
     accountArrivingSoonToast: 'Account sync is arriving soon.',
     notificationsHonestNote:
       'Browser notifications run only while this app tab is open (no OS background alarm scheduling).',
@@ -962,9 +963,9 @@ export const STRINGS = {
     versionTitle: 'Version',
     versionLabel: 'v2.1.0',
     account: {
-      localOnlyTitle: 'Local-only mode (Cloud unconfigured)',
+      localOnlyTitle: 'Local-only mode',
       localOnlyHint:
-        'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable cloud sync.',
+        'Cloud sync is not active in this build. Your sadhana records stay on this device—use Data / Backup to export a JSON copy.',
       guestTitle: 'Guest (Not signed in)',
       lastSynced: (timeLabel: string) => `Last synced: ${timeLabel}`,
       never: 'Never',
@@ -2039,7 +2040,8 @@ export const HI: DeepPartial<StringsDictionary> = {
     appLanguageHindi: 'हिंदी (Hindi)',
     appLanguageHindiToast: 'हिंदी भाषा सक्रिय है।',
     accountTitle: 'खाता और बैकअप',
-    accountSubtitle: 'अन्य डिवाइस पर वैकल्पिक सिंक',
+    accountSubtitle: 'केवल इसी डिवाइस पर',
+    accountSubtitleCloud: 'वैकल्पिक क्लाउड सिंक',
     accountArrivingSoonToast: 'खाता सिंक जल्द आ रहा है।',
     notificationsHonestNote:
       'ब्राउज़र सूचनाएं केवल तब काम करती हैं जब यह ऐप टैब खुला हो (OS बैकग्राउंड अलार्म नहीं)।',
@@ -2106,9 +2108,9 @@ export const HI: DeepPartial<StringsDictionary> = {
     versionTitle: 'संस्करण',
     versionLabel: 'v2.1.0',
     account: {
-      localOnlyTitle: 'केवल स्थानीय मोड (क्लाउड सेट नहीं है)',
+      localOnlyTitle: 'केवल स्थानीय मोड',
       localOnlyHint:
-        'क्लाउड सिंक चालू करने के लिए VITE_SUPABASE_URL और VITE_SUPABASE_ANON_KEY सेट करें।',
+        'इस बिल्ड में क्लाउड सिंक सक्रिय नहीं है। आपके रिकॉर्ड इसी डिवाइस पर रहते हैं—JSON कॉपी के लिए डेटा / बैकअप का उपयोग करें।',
       guestTitle: 'अतिथि (साइन इन नहीं है)',
       lastSynced: (timeLabel: string) => `अंतिम सिंक: ${timeLabel}`,
       never: 'कभी नहीं',
