@@ -2529,6 +2529,7 @@ function CloudAccountSubView({
   >(null);
 
   useEffect(() => {
+    if (!isCloudSyncFeatureEnabled) return;
     let mounted = true;
     const loadUser = async () => {
       const user = await getCurrentUser();
@@ -2691,179 +2692,183 @@ function CloudAccountSubView({
         </div>
       </div>
 
-      {syncStatus.error && (
-        <div className="px-4 py-3 bg-surface-recessed flex items-center justify-between gap-2">
-          <p className="text-xs text-destructive leading-snug">
-            {syncStatus.error}
-          </p>
-          {syncStatus.paused && (
-            <button
-              type="button"
-              onClick={() => {
-                resumeCloudSync();
-                setSyncStatus(getCloudSyncStatus());
-              }}
-              className="min-h-[36px] px-3 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground shrink-0 cursor-pointer"
-            >
-              {acc.resumeButton}
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="px-4 py-3 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <span className="block text-sm font-semibold text-foreground">
-            {acc.syncToggleTitle}
-          </span>
-          <span className="block text-xs text-text-muted">
-            {acc.syncToggleSubtitle}
-          </span>
-        </div>
-        <SettingsToggle
-          checked={syncStatus.enabled}
-          disabled={!isSupabaseConfigured || !userEmail}
-          label={acc.syncToggleTitle}
-          onToggle={handleToggleSync}
-        />
-      </div>
-
-      <div className="px-4 py-3 flex flex-wrap gap-2">
-        {isSupabaseConfigured && !userEmail && onOpenAuth && (
-          <button
-            type="button"
-            onClick={onOpenAuth}
-            className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
-          >
-            {acc.signInButton}
-          </button>
-        )}
-
-        <button
-          type="button"
-          disabled={
-            isBusyOrSyncing ||
-            !isSupabaseConfigured ||
-            !userEmail ||
-            !syncStatus.enabled
-          }
-          onClick={handleSyncNow}
-          className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer disabled:opacity-50"
-        >
-          {isBusyOrSyncing ? acc.syncingButton : acc.syncNowButton}
-        </button>
-
-        {userEmail && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleSignOut}
-            className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
-          >
-            {acc.signOutButton}
-          </button>
-        )}
-      </div>
-
-      <div className="px-4 py-3.5 bg-surface-recessed/50 flex flex-col gap-2.5">
-        <span className="text-xs font-semibold text-foreground">
-          {acc.deleteSectionTitle}
-        </span>
-        <p className="text-xs text-text-muted leading-relaxed">
-          {acc.deleteSectionHint}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleExportFirst}
-            className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
-          >
-            {exportedBeforeDelete
-              ? acc.backupExportedButton
-              : acc.exportBackupButton}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => handleRequestDelete('cloud')}
-            className={`min-h-[44px] px-4 rounded-full border border-destructive/40 bg-surface text-xs font-semibold text-destructive tactile-row tactile-focus cursor-pointer ${
-              !isSupabaseConfigured || !userEmail ? 'opacity-60' : ''
-            }`}
-          >
-            {acc.deleteCloudButton}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => handleRequestDelete('account')}
-            className={`min-h-[44px] px-4 rounded-full border border-destructive/40 bg-surface text-xs font-semibold text-destructive tactile-row tactile-focus cursor-pointer ${
-              !isSupabaseConfigured || !userEmail ? 'opacity-60' : ''
-            }`}
-          >
-            {acc.deleteAccountButton}
-          </button>
-        </div>
-
-        {confirmDeleteMode && (
-          <div className="mt-1 p-3.5 rounded-2xl border border-destructive/40 bg-surface flex flex-col gap-3">
-            <p className="text-xs font-semibold text-destructive leading-relaxed">
-              {acc.deleteIrreversibleWarning}
-            </p>
-
-            {!exportedBeforeDelete && (
-              <div className="p-3 rounded-xl bg-surface-recessed border border-border-subtle flex flex-col gap-2">
-                <p className="text-xs text-foreground leading-relaxed">
-                  {acc.exportPromptBeforeDelete}
-                </p>
+      {isCloudSyncFeatureEnabled && (
+        <>
+          {syncStatus.error && (
+            <div className="px-4 py-3 bg-surface-recessed flex items-center justify-between gap-2">
+              <p className="text-xs text-destructive leading-snug">
+                {syncStatus.error}
+              </p>
+              {syncStatus.paused && (
                 <button
                   type="button"
-                  onClick={handleExportFirst}
-                  className="self-start min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
+                  onClick={() => {
+                    resumeCloudSync();
+                    setSyncStatus(getCloudSyncStatus());
+                  }}
+                  className="min-h-[36px] px-3 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground shrink-0 cursor-pointer"
                 >
-                  {acc.exportFirstButton}
+                  {acc.resumeButton}
                 </button>
-              </div>
+              )}
+            </div>
+          )}
+
+          <div className="px-4 py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="block text-sm font-semibold text-foreground">
+                {acc.syncToggleTitle}
+              </span>
+              <span className="block text-xs text-text-muted">
+                {acc.syncToggleSubtitle}
+              </span>
+            </div>
+            <SettingsToggle
+              checked={syncStatus.enabled}
+              disabled={!isSupabaseConfigured || !userEmail}
+              label={acc.syncToggleTitle}
+              onToggle={handleToggleSync}
+            />
+          </div>
+
+          <div className="px-4 py-3 flex flex-wrap gap-2">
+            {isSupabaseConfigured && !userEmail && onOpenAuth && (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
+              >
+                {acc.signInButton}
+              </button>
             )}
 
-            <label className="min-h-[44px] flex items-start gap-2.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={acknowledgedIrreversible}
-                onChange={(e) => setAcknowledgedIrreversible(e.target.checked)}
-                className="mt-0.5 w-4 h-4 accent-destructive shrink-0 cursor-pointer"
-              />
-              <span className="text-xs text-foreground leading-snug">
-                {acc.acknowledgeIrreversibleLabel}
-              </span>
-            </label>
+            <button
+              type="button"
+              disabled={
+                isBusyOrSyncing ||
+                !isSupabaseConfigured ||
+                !userEmail ||
+                !syncStatus.enabled
+              }
+              onClick={handleSyncNow}
+              className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer disabled:opacity-50"
+            >
+              {isBusyOrSyncing ? acc.syncingButton : acc.syncNowButton}
+            </button>
 
-            <div className="flex items-center gap-2">
+            {userEmail && (
               <button
                 type="button"
-                disabled={
-                  busy || !exportedBeforeDelete || !acknowledgedIrreversible
-                }
-                onClick={handleDeleteCloudData}
-                className="flex-1 min-h-[44px] px-4 rounded-full bg-destructive text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                disabled={busy}
+                onClick={handleSignOut}
+                className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
               >
-                {confirmDeleteMode === 'account'
-                  ? acc.confirmDeleteAccountButton
-                  : acc.confirmDeleteCloudButton}
+                {acc.signOutButton}
+              </button>
+            )}
+          </div>
+
+          <div className="px-4 py-3.5 bg-surface-recessed/50 flex flex-col gap-2.5">
+            <span className="text-xs font-semibold text-foreground">
+              {acc.deleteSectionTitle}
+            </span>
+            <p className="text-xs text-text-muted leading-relaxed">
+              {acc.deleteSectionHint}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleExportFirst}
+                className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground tactile-row tactile-focus cursor-pointer"
+              >
+                {exportedBeforeDelete
+                  ? acc.backupExportedButton
+                  : acc.exportBackupButton}
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setConfirmDeleteMode(null);
-                  setAcknowledgedIrreversible(false);
-                }}
-                className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground cursor-pointer"
+                disabled={busy}
+                onClick={() => handleRequestDelete('cloud')}
+                className={`min-h-[44px] px-4 rounded-full border border-destructive/40 bg-surface text-xs font-semibold text-destructive tactile-row tactile-focus cursor-pointer ${
+                  !isSupabaseConfigured || !userEmail ? 'opacity-60' : ''
+                }`}
               >
-                {acc.cancelButton}
+                {acc.deleteCloudButton}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleRequestDelete('account')}
+                className={`min-h-[44px] px-4 rounded-full border border-destructive/40 bg-surface text-xs font-semibold text-destructive tactile-row tactile-focus cursor-pointer ${
+                  !isSupabaseConfigured || !userEmail ? 'opacity-60' : ''
+                }`}
+              >
+                {acc.deleteAccountButton}
               </button>
             </div>
+
+            {confirmDeleteMode && (
+              <div className="mt-1 p-3.5 rounded-2xl border border-destructive/40 bg-surface flex flex-col gap-3">
+                <p className="text-xs font-semibold text-destructive leading-relaxed">
+                  {acc.deleteIrreversibleWarning}
+                </p>
+
+                {!exportedBeforeDelete && (
+                  <div className="p-3 rounded-xl bg-surface-recessed border border-border-subtle flex flex-col gap-2">
+                    <p className="text-xs text-foreground leading-relaxed">
+                      {acc.exportPromptBeforeDelete}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleExportFirst}
+                      className="self-start min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
+                    >
+                      {acc.exportFirstButton}
+                    </button>
+                  </div>
+                )}
+
+                <label className="min-h-[44px] flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={acknowledgedIrreversible}
+                    onChange={(e) => setAcknowledgedIrreversible(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-destructive shrink-0 cursor-pointer"
+                  />
+                  <span className="text-xs text-foreground leading-snug">
+                    {acc.acknowledgeIrreversibleLabel}
+                  </span>
+                </label>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={
+                      busy || !exportedBeforeDelete || !acknowledgedIrreversible
+                    }
+                    onClick={handleDeleteCloudData}
+                    className="flex-1 min-h-[44px] px-4 rounded-full bg-destructive text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {confirmDeleteMode === 'account'
+                      ? acc.confirmDeleteAccountButton
+                      : acc.confirmDeleteCloudButton}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDeleteMode(null);
+                      setAcknowledgedIrreversible(false);
+                    }}
+                    className="min-h-[44px] px-4 rounded-full border border-border-subtle bg-surface text-xs font-semibold text-foreground cursor-pointer"
+                  >
+                    {acc.cancelButton}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }
