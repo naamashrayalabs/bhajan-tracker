@@ -1,7 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { Search, CheckCircle, Sparkles, HelpCircle } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Theme } from '../types';
+import { BrandTitle } from './BrandTitle';
+import { useLocalizedStrings } from '../strings';
+import { saveGuruSelection } from '../backup';
 
 interface Onboarding1Props {
   theme: Theme;
@@ -9,16 +12,229 @@ interface Onboarding1Props {
   language: 'en' | 'hi';
 }
 
-const GURUS = [
-  { id: 'premanand', name: 'Premanand Ji Maharaj', location: 'Radha Keli Kunj, Vrindavan', image: '/gurus/premanand-ji-maharaj.webp' },
-  { id: 'vinod-bihari', name: 'Vinod Bihari Das Ji Maharaj', location: 'Priya Kunj Ashram, Barsana', image: '/gurus/vinod-bihari-das-ji-maharaj.jpg' },
-  { id: 'rajendra-das', name: 'Rajendra Das Ji Maharaj', location: 'Malook Peeth, Vrindavan', image: '/gurus/rajendra-das-ji-maharaj.jpg' },
-  { id: 'pran-krishna', name: 'Pran Krishna Das Ji Maharaj', location: 'Radha Kund, Goverdhan', image: '/gurus/pran-krishna-das-ji-maharaj.webp' },
-  { id: 'sharananand', name: 'Sharananand Ji Maharaj', location: 'Raman Reti, Gokul', image: '/gurus/sharnanand-ji-maharaj.webp' },
-  { id: 'radha-bihari', name: 'Radha Bihari Das Ji Maharaj', location: 'Tatiya Sthan, Vrindavan', image: '/gurus/radha-bihari-das-ji-maharaj.jpg' },
+export interface GuruEntry {
+  id: string;
+  name: string;
+  nameHi: string;
+  location: string;
+  locationHi: string;
+  image: string;
+}
+
+export const GURUS: ReadonlyArray<GuruEntry> = [
+  {
+    id: 'premanand',
+    name: 'Premanand Ji Maharaj',
+    nameHi: 'प्रेमानंद जी महाराज',
+    location: 'Radha Keli Kunj, Vrindavan',
+    locationHi: 'राधा केलि कुंज, वृंदावन',
+    image: '/gurus/premanand-ji-maharaj.webp',
+  },
+  {
+    id: 'vinod-bihari',
+    name: 'Vinod Bihari Das Ji Maharaj',
+    nameHi: 'विनोद बिहारी दास जी महाराज',
+    location: 'Priya Kunj Ashram, Barsana',
+    locationHi: 'प्रिया कुंज आश्रम, बरसाना',
+    image: '/gurus/vinod-bihari-das-ji-maharaj.jpg',
+  },
+  {
+    id: 'rajendra-das',
+    name: 'Rajendra Das Ji Maharaj',
+    nameHi: 'राजेंद्र दास जी महाराज',
+    location: 'Malook Peeth, Vrindavan',
+    locationHi: 'मलूक पीठ, वृंदावन',
+    image: '/gurus/rajendra-das-ji-maharaj.jpg',
+  },
+  {
+    id: 'pran-krishna',
+    name: 'Pran Krishna Das Ji Maharaj',
+    nameHi: 'प्राण कृष्ण दास जी महाराज',
+    location: 'Radha Kund, Goverdhan',
+    locationHi: 'राधा कुंड, गोवर्धन',
+    image: '/gurus/pran-krishna-das-ji-maharaj.webp',
+  },
+  {
+    id: 'sharananand',
+    name: 'Sharananand Ji Maharaj',
+    nameHi: 'शरणानंद जी महाराज',
+    location: 'Raman Reti, Gokul',
+    locationHi: 'रमण रेती, गोकुल',
+    image: '/gurus/sharnanand-ji-maharaj.webp',
+  },
+  {
+    id: 'radha-bihari',
+    name: 'Radha Bihari Das Ji Maharaj',
+    nameHi: 'राधा बिहारी दास जी महाराज',
+    location: 'Tatiya Sthan, Vrindavan',
+    locationHi: 'टटिया स्थान, वृंदावन',
+    image: '/gurus/radha-bihari-das-ji-maharaj.jpg',
+  },
+  {
+    id: 'indresh-upadhyay',
+    name: 'Indresh Upadhyay Ji',
+    nameHi: 'इंद्रेश उपाध्याय जी',
+    location: 'Shri Bhagwat Kripa Nikunj, Vrindavan',
+    locationHi: 'श्री भागवत कृपा निकुंज, वृंदावन',
+    image: '/gurus/indresh-upadhyay-ji.jpg',
+  },
+  {
+    id: 'pundrik-goswami',
+    name: 'Pundrik Goswami Ji',
+    nameHi: 'पुंडरीक गोस्वामी जी',
+    location: 'Radha Raman Temple, Vrindavan',
+    locationHi: 'राधा रमण मंदिर, वृंदावन',
+    image: '/gurus/pundrik-goswami-ji.jpg',
+  },
+  {
+    id: 'gaurdas-maharaj',
+    name: 'Gaurdas Maharaj Ji',
+    nameHi: 'गौरदास महाराज जी',
+    location: 'Shri Gaur Kripa Dham, Vrindavan',
+    locationHi: 'श्री गौर कृपा धाम, वृंदावन',
+    image: '/gurus/gaurdas-maharaj-ji.jpg',
+  },
+  {
+    id: 'swami-nishchalananda',
+    name: 'Swami Nishchalananda Saraswati Ji',
+    nameHi: 'स्वामी निश्चलानंद सरस्वती जी',
+    location: 'Govardhan Math, Puri',
+    locationHi: 'गोवर्धन मठ, पुरी',
+    image: '/gurus/swami-nishchalananda-saraswati-ji.jpg',
+  },
+  {
+    id: 'shyam-sharan',
+    name: 'Shyam Sharan Ji Maharaj',
+    nameHi: 'श्याम शरण जी महाराज',
+    location: 'Nimbark Sampradaya, Vrindavan',
+    locationHi: 'निम्बार्क संप्रदाय, वृंदावन',
+    image: '/gurus/shyamsharan-maharaj.png',
+  },
+  {
+    id: 'radha-mohan-sharan',
+    name: 'Radha Mohan Sharan Ji Maharaj',
+    nameHi: 'राधा मोहन शरण जी महाराज',
+    location: 'Braj Mandal, Govardhan',
+    locationHi: 'ब्रज मंडल, गोवर्धन',
+    image: '/gurus/radhamohan-maharaj.png',
+  },
+  {
+    id: 'mahanidhi-madan-gopal',
+    name: 'Mahanidhi Madan Gopal Das Babaji',
+    nameHi: 'महानिधि मदन गोपाल दास बाबाजी',
+    location: 'Radha Kund, Vrindavan',
+    locationHi: 'राधा कुंड, वृंदावन',
+    image: '/gurus/mahanidi-das-baba.png',
+  },
+  {
+    id: 'padmanabh-sharan',
+    name: 'Padmanabh Sharan Ji Maharaj',
+    nameHi: 'पद्मनाभ शरण जी महाराज',
+    location: 'Vaishnav Sampradaya, Vrindavan',
+    locationHi: 'वैष्णव संप्रदाय, वृंदावन',
+    image: '/gurus/padmnabh-sharan-ji.png',
+  },
+  {
+    id: 'srila-premgopal-goswami',
+    name: 'Srila Premgopal Goswami',
+    nameHi: 'श्रील प्रेमगोपाल गोस्वामी',
+    location: 'Nabadwip & Vrindavan',
+    locationHi: 'नवद्वीप एवं वृंदावन',
+    image: '/gurus/srila-premgopal-Goswami.png',
+  },
+  {
+    id: 'shachinandan-maharaj',
+    name: 'Shachinandan Ji Maharaj',
+    nameHi: 'शचीनंदन जी महाराज',
+    location: 'Vrindavan, Uttar Pradesh',
+    locationHi: 'वृंदावन, उत्तर प्रदेश',
+    image: '/gurus/shachinandan-maharaj.png',
+  },
+  {
+    id: 'karun-dass',
+    name: 'Karun Dass Ji Maharaj',
+    nameHi: 'करुण दास जी महाराज',
+    location: '108 Kutiya, Govardhan',
+    locationHi: '108 कुटिया, गोवर्धन',
+    image: '/gurus/karun-das-ji-maharaj.png',
+  },
+  {
+    id: 'bv-vana-goswami',
+    name: 'B.V. Vana Goswami Maharaj',
+    nameHi: 'बी.वी. वन गोस्वामी महाराज',
+    location: 'Gaudiya Vedanta, Vrindavan',
+    locationHi: 'गौड़ीय वेदांत, वृंदावन',
+    image: '/gurus/bv-vana-goswami-maharaj.png',
+  },
+  {
+    id: 'govindrayji-mahoday',
+    name: 'Shri Govindrayji Mahoday',
+    nameHi: 'श्री गोविंदरायजी महोदय',
+    location: 'Pushtimarg, Gujarat',
+    locationHi: 'पुष्टिमार्ग, गुजरात',
+    image: '/gurus/govind-rai-mahoday.png',
+  },
+  {
+    id: 'sharnamkumarji-mahodayshri',
+    name: 'Shri Sharnamkumarji Mahodayshri',
+    nameHi: 'श्री शरणमकुमारजी महोदयश्री',
+    location: 'Pushtimarg, Vadodara',
+    locationHi: 'पुष्टिमार्ग, वडोदरा',
+    image: '/gurus/sharanam-mahodaya.png',
+  },
+  {
+    id: 'bv-madhusudana-maharaja',
+    name: 'BV Madhusudana Maharaja',
+    nameHi: 'बी.वी. मधुसूदन महाराज',
+    location: 'Gaudiya Vedanta, Vrindavan',
+    locationHi: 'गौड़ीय वेदांत, वृंदावन',
+    image: '/gurus/bv-madhusudhan-maharaj.png',
+  },
+  {
+    id: 'dwarkeshlalji-maharaj',
+    name: 'Dwarkeshlalji Maharaj',
+    nameHi: 'द्वारकेशलालजी महाराज',
+    location: 'Pushtimarg, Ahmedabad',
+    locationHi: 'पुष्टिमार्ग, अहमदाबाद',
+    image: '/gurus/dwarkeshlal-maharaj.png',
+  },
+  {
+    id: 'yadunathji-mahodayshri',
+    name: 'Shri Yadunathji Mahodayshri',
+    nameHi: 'श्री यदुनाथजी महोदयश्री',
+    location: 'Pushtimarg, Gujarat',
+    locationHi: 'पुष्टिमार्ग, गुजरात',
+    image: '/gurus/yadunath-maharaj.png',
+  },
+  {
+    id: 'satyanarayana-dasa-babaji',
+    name: 'Satyanarayana Dasa Babaji',
+    nameHi: 'सत्यनारायण दास बाबाजी',
+    location: 'Jiva Institute, Vrindavan',
+    locationHi: 'जीवा संस्थान, वृंदावन',
+    image: '/gurus/satyanaran-das-baba.png',
+  },
 ];
 
-export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
+export function getLocalizedGuruText(
+  guru: GuruEntry,
+  language: 'en' | 'hi'
+): { name: string; location: string } {
+  if (language === 'hi') {
+    return {
+      name: guru.nameHi,
+      location: guru.locationHi,
+    };
+  }
+  return {
+    name: guru.name,
+    location: guru.location,
+  };
+}
+
+export function Onboarding1({ theme, onNext, language: _language }: Onboarding1Props) {
+  const { locale, strings } = useLocalizedStrings();
+  const copy = strings.onboarding1;
   const [selectedGuru, setSelectedGuru] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [customGuruName, setCustomGuruName] = useState('');
@@ -26,145 +242,129 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
   const [customGuruTouched, setCustomGuruTouched] = useState(false);
 
   const filteredGurus = useMemo(() => {
-    if (!searchQuery.trim()) return GURUS;
-    const lowerQuery = searchQuery.toLowerCase();
-    return GURUS.filter((g) => g.name.toLowerCase().includes(lowerQuery));
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return GURUS;
+    const lowerQuery = trimmed.toLowerCase();
+    return GURUS.filter(
+      (g) =>
+        g.name.toLowerCase().includes(lowerQuery) ||
+        g.location.toLowerCase().includes(lowerQuery) ||
+        g.nameHi.includes(trimmed) ||
+        g.locationHi.includes(trimmed)
+    );
   }, [searchQuery]);
 
   const handleContinue = () => {
     if (selectedGuru) {
-      localStorage.setItem('bhakti_selected_guru', selectedGuru);
-      if (selectedGuru === 'other') {
-        localStorage.setItem('bhakti_custom_guru_name', customGuruName.trim());
-        localStorage.setItem('bhakti_custom_sampradaya', customSampradaya.trim());
-      }
+      saveGuruSelection(selectedGuru, customGuruName, customSampradaya);
       onNext();
     }
   };
 
   const getCardClass = (isSelected: boolean) => {
-    const isDark = theme === 'dark';
-    if (isSelected) {
-      return isDark
-        ? `w-full p-[22px] rounded-[24px] border-b-[6px] shadow-[0px_8px_22px_rgba(0,0,0,0.3),inset_0px_1px_1px_rgba(255,255,255,0.1)] flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] bg-[#F7D7DD] border-[#D9BDBF]`
-        : `w-full p-[22px] rounded-[24px] border-b-[6px] shadow-[0px_8px_22px_rgba(30,27,58,0.08),inset_0px_1px_1px_rgba(255,255,255,0.8)] flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] bg-[#261F53] border-[#181335]`;
-    } else {
-      return isDark
-        ? `w-full p-[22px] rounded-[24px] border-b-[6px] shadow-[0px_8px_22px_rgba(0,0,0,0.3),inset_0px_1px_1px_rgba(255,255,255,0.1)] flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] bg-card border-[#3D337A] active:border-[#F39C34]`
-        : `w-full p-[22px] rounded-[24px] border-b-[6px] shadow-[0px_8px_22px_rgba(30,27,58,0.08),inset_0px_1px_1px_rgba(255,255,255,0.8)] flex items-center gap-4 cursor-pointer transition-all duration-[250ms] ease-in-out active:translate-y-[4px] active:border-b-[2px] active:scale-[0.985] bg-card border-[#E4D4C8] active:border-[#F39C34]`;
-    }
+    const base =
+      'w-full p-[22px] rounded-[24px] flex items-center gap-4 text-left cursor-pointer tactile-selection-card tactile-focus';
+    return isSelected
+      ? `${base} bg-action-bg border-border-action`
+      : `${base} bg-surface hover:border-primary/40`;
   };
 
-  const getTitleClass = (isSelected: boolean) => {
-    const isDark = theme === 'dark';
-    if (isSelected) {
-      return `text-sm font-semibold transition-colors duration-[250ms] ${isDark ? 'text-[#261F53]' : 'text-white'}`;
-    } else {
-      return `text-sm font-semibold text-foreground transition-colors duration-[250ms]`;
-    }
-  };
+  const getTitleClass = (isSelected: boolean) =>
+    `text-sm font-semibold transition-colors duration-[250ms] ${
+      isSelected ? 'text-action-fg' : 'text-foreground'
+    }`;
 
-  const getSubtitleClass = (isSelected: boolean) => {
-    const isDark = theme === 'dark';
-    if (isSelected) {
-      return `text-xs transition-colors duration-[250ms] mt-0.5 ${isDark ? 'text-[#261F53]/80' : 'text-white/80'}`;
-    } else {
-      return `text-xs text-muted-foreground transition-colors duration-[250ms] mt-0.5`;
-    }
-  };
+  const getSubtitleClass = (isSelected: boolean) =>
+    `text-xs transition-colors duration-[250ms] mt-0.5 ${
+      isSelected ? 'text-action-subtle' : 'text-text-muted'
+    }`;
 
-  const getAvatarClass = (isSelected: boolean) => {
-    const isDark = theme === 'dark';
-    if (isSelected) {
-      return isDark
-        ? `w-11 h-11 rounded-full flex items-center justify-center shrink-0 overflow-hidden transition-colors duration-[250ms] bg-[#261F53]/10 text-[#261F53]`
-        : `w-11 h-11 rounded-full flex items-center justify-center shrink-0 overflow-hidden transition-colors duration-[250ms] bg-white/15 text-white`;
-    } else {
-      return `w-11 h-11 rounded-full flex items-center justify-center shrink-0 overflow-hidden transition-colors duration-[250ms] bg-muted text-muted-foreground`;
-    }
-  };
+  const getAvatarClass = (isSelected: boolean) =>
+    `w-11 h-11 rounded-full flex items-center justify-center shrink-0 overflow-hidden transition-colors duration-[250ms] ${
+      isSelected
+        ? 'bg-action-chip text-action-fg'
+        : 'bg-surface-muted text-text-muted'
+    }`;
 
-  const getIconColorClass = (isSelected: boolean) => {
-    const isDark = theme === 'dark';
-    if (isSelected) {
-      return isDark ? 'text-[#261F53]' : 'text-white';
-    } else {
-      return 'text-muted-foreground';
-    }
-  };
+  const getIconColorClass = (isSelected: boolean) =>
+    isSelected ? 'text-action-fg' : 'text-text-muted';
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="h-full flex flex-col bg-background">
-      <div className="px-6 pt-4 pb-2 flex items-center justify-between">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-          STEP 1 OF 3
-        </span>
-        <div />
-      </div>
-
-      <div className={`mx-6 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden ${
-        theme === 'dark' ? 'bg-[#2E2A50]' : 'bg-[#E4D4C8]'
-      }`}>
-        <div className={`h-full rounded-full transition-all duration-500 ${
-          theme === 'dark' ? 'bg-[#F7D7DD]' : 'bg-[#261F53]'
-        }`} style={{ width: '33.33%' }} />
+      <div className="mx-6 mt-5 mb-6 h-1.5 w-full max-w-[calc(100%-3rem)] rounded-full overflow-hidden bg-progress-track">
+        <div className="h-full rounded-full transition-all duration-500 motion-reduce:transition-none bg-action-bg" style={{ width: '33.33%' }} />
       </div>
 
       <div className="px-6 mb-6">
-        <h1 className="text-2xl font-semibold text-foreground font-serif leading-tight">
-          Welcome to Bhajan Tracker
+        <h1 className="text-2xl font-semibold text-foreground tracking-tight leading-snug">
+          {(() => {
+            const [before, after = ''] = copy.welcomeHeading.split('{brand}');
+            return (
+              <>
+                {before}
+                <BrandTitle />
+                {after}
+              </>
+            );
+          })()}
         </h1>
-        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          {"Let's personalize your daily sadhana and chanting journey"}
+        <p className="text-sm text-text-muted mt-2 leading-relaxed">
+          {copy.subtitle}
         </p>
       </div>
 
-      <h2 className="px-6 mb-3 text-base font-semibold text-foreground">
-        Are you initiated by a Guru?
+      <h2 className="px-6 mb-3 text-base font-semibold text-foreground leading-snug">
+        {copy.question}
       </h2>
 
-      <div className="mx-6 mb-4 flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-3">
-        <Search size={16} className="text-muted-foreground shrink-0" />
+      <div className="mx-6 mb-4 flex items-center gap-2 bg-surface border border-border-subtle rounded-xl px-4 py-3">
+        <Search size={16} className="text-text-muted shrink-0" />
         <input
           type="text"
-          placeholder="Search Gurudev..."
+          placeholder={copy.searchPlaceholder}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
+          className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-text-muted"
         />
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 flex flex-col gap-3 pb-4">
         {filteredGurus.map((guru) => {
           const isSelected = selectedGuru === guru.id;
+          const localized = getLocalizedGuruText(guru, locale);
           return (
-            <div
+            <button
+              type="button"
               key={guru.id}
+              aria-pressed={isSelected}
               onClick={() => setSelectedGuru(guru.id)}
               className={getCardClass(isSelected)}
             >
               <div className={getAvatarClass(isSelected)}>
                 {guru.image ? (
-                  <img src={guru.image} alt={guru.name} className="w-full h-full object-cover" />
+                  <img src={guru.image} alt={localized.name} className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-sm font-bold">
-                    {guru.name.charAt(0)}
+                    {localized.name.charAt(0)}
                   </span>
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className={getTitleClass(isSelected)}>{guru.name}</p>
-                <p className={getSubtitleClass(isSelected)}>{guru.location}</p>
+                <p className={getTitleClass(isSelected)}>{localized.name}</p>
+                <p className={getSubtitleClass(isSelected)}>{localized.location}</p>
               </div>
               <CheckCircle
                 size={16}
-                className={`transition-colors duration-[250ms] ${isSelected ? (theme === 'dark' ? 'text-[#261F53]' : 'text-white') : 'invisible'}`}
+                className={`transition-colors duration-[250ms] ${isSelected ? 'text-action-fg' : 'invisible'}`}
               />
-            </div>
+            </button>
           );
         })}
 
-        <div
+        <button
+          type="button"
+          aria-pressed={selectedGuru === 'other'}
           onClick={() => setSelectedGuru('other')}
           className={getCardClass(selectedGuru === 'other')}
         >
@@ -172,14 +372,14 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
             <Sparkles size={20} className={getIconColorClass(selectedGuru === 'other')} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className={getTitleClass(selectedGuru === 'other')}>Other Gurudev</p>
-            <p className={getSubtitleClass(selectedGuru === 'other')}>{"Custom spiritual master"}</p>
+            <p className={getTitleClass(selectedGuru === 'other')}>{copy.otherGuruTitle}</p>
+            <p className={getSubtitleClass(selectedGuru === 'other')}>{copy.otherGuruSubtitle}</p>
           </div>
           <CheckCircle
             size={16}
-            className={`transition-colors duration-[250ms] ${selectedGuru === 'other' ? (theme === 'dark' ? 'text-[#261F53]' : 'text-white') : 'invisible'}`}
+            className={`transition-colors duration-[250ms] ${selectedGuru === 'other' ? 'text-action-fg' : 'invisible'}`}
           />
-        </div>
+        </button>
 
         <AnimatePresence initial={false}>
           {selectedGuru === 'other' && (
@@ -193,44 +393,40 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
               <div>
                 <input
                   type="text"
-                  placeholder="Enter your Guru's name"
+                  placeholder={copy.otherGuruNamePlaceholder}
                   value={customGuruName}
                   onChange={(e) => {
                     setCustomGuruName(e.target.value);
                     setCustomGuruTouched(true);
                   }}
                   onBlur={() => setCustomGuruTouched(true)}
-                  className={`w-full px-5 py-4 rounded-[20px] bg-card border-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-all duration-200 ${
+                  className={`w-full px-5 py-4 rounded-[20px] bg-surface border-2 text-sm text-foreground placeholder:text-text-muted outline-none transition-all duration-200 ${
                     customGuruName.trim() === '' && customGuruTouched
-                      ? 'border-red-500/80 focus:border-red-500'
-                      : theme === 'dark'
-                        ? 'border-[#3D337A] focus:border-[#F7D7DD]'
-                        : 'border-[#E4D4C8] focus:border-[#261F53]'
+                      ? 'border-destructive/80 focus:border-destructive'
+                      : 'border-border-tactile focus:border-primary'
                   }`}
                 />
                 {customGuruName.trim() === '' && customGuruTouched && (
-                  <p className="text-xs text-red-500 mt-1.5 ml-3 font-medium">
-                    * Please enter the Guru's name to continue
+                  <p className="text-xs text-destructive mt-1.5 ml-3 font-medium">
+                    {copy.otherGuruNameError}
                   </p>
                 )}
               </div>
 
               <input
                 type="text"
-                placeholder="Sampradaya (Optional)"
+                placeholder={copy.otherGuruSampradayaPlaceholder}
                 value={customSampradaya}
                 onChange={(e) => setCustomSampradaya(e.target.value)}
-                className={`w-full px-5 py-4 rounded-[20px] bg-card border-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-all duration-200 ${
-                  theme === 'dark'
-                    ? 'border-[#3D337A] focus:border-[#F7D7DD]'
-                    : 'border-[#E4D4C8] focus:border-[#261F53]'
-                }`}
+                className="w-full px-5 py-4 rounded-[20px] bg-surface border-2 text-sm text-foreground placeholder:text-text-muted outline-none transition-all duration-200 border-border-tactile focus:border-primary"
               />
             </motion.div>
           )}
         </AnimatePresence>
 
-        <div
+        <button
+          type="button"
+          aria-pressed={selectedGuru === 'not-initiated'}
           onClick={() => setSelectedGuru('not-initiated')}
           className={getCardClass(selectedGuru === 'not-initiated')}
         >
@@ -238,29 +434,31 @@ export function Onboarding1({ theme, onNext, language }: Onboarding1Props) {
             <HelpCircle size={20} className={getIconColorClass(selectedGuru === 'not-initiated')} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className={getTitleClass(selectedGuru === 'not-initiated')}>Not yet initiated</p>
-            <p className={getSubtitleClass(selectedGuru === 'not-initiated')}>{"I'm exploring my path"}</p>
+            <p className={getTitleClass(selectedGuru === 'not-initiated')}>{copy.notInitiatedTitle}</p>
+            <p className={getSubtitleClass(selectedGuru === 'not-initiated')}>{copy.notInitiatedSubtitle}</p>
           </div>
           <CheckCircle
             size={16}
-            className={`transition-colors duration-[250ms] ${selectedGuru === 'not-initiated' ? (theme === 'dark' ? 'text-[#261F53]' : 'text-white') : 'invisible'}`}
+            className={`transition-colors duration-[250ms] ${selectedGuru === 'not-initiated' ? 'text-action-fg' : 'invisible'}`}
           />
-        </div>
+        </button>
       </div>
 
       <div className="mx-6 mb-8 shrink-0 mt-auto">
         <button
+          type="button"
           onClick={handleContinue}
           disabled={!selectedGuru || (selectedGuru === 'other' && !customGuruName.trim())}
-          className={`w-full py-4 rounded-2xl font-semibold text-[15px] min-h-[56px] transition-all duration-200 uppercase tracking-wide flex items-center justify-center ${
+          className={`w-full py-4 rounded-full font-semibold text-[15px] min-h-[56px] uppercase tracking-wide flex items-center justify-center tactile-primary tactile-focus ${
             (!selectedGuru || (selectedGuru === 'other' && !customGuruName.trim()))
-              ? 'bg-muted text-muted-foreground cursor-not-allowed pointer-events-none'
-              : 'bg-foreground text-background active:scale-[0.98] cursor-pointer'
+              ? 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
+              : 'bg-action-bg text-action-fg cursor-pointer'
           }`}
         >
-          CONTINUE
+          {copy.continueButton}
         </button>
       </div>
     </div>
+    </MotionConfig>
   );
 }

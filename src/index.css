@@ -1,46 +1,306 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Poppins", ui-serif, Georgia, serif;
 
-  --color-primary: #3D3580;
-  --color-secondary: #F7B6C2;
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-saffron: var(--saffron);
   --color-destructive: #ef4444;
 
   --color-background: var(--bg-base);
-  --color-card: var(--bg-card);
+  --color-surface: var(--surface);
+  --color-surface-recessed: var(--surface-recessed);
+  --color-surface-muted: var(--surface-muted);
   --color-foreground: var(--text-base);
-  --color-muted: var(--bg-muted);
-  --color-muted-foreground: var(--text-muted);
-  --color-border: var(--border-base);
+  --color-text-muted: var(--text-muted);
+  --color-accent-text: var(--accent-text);
+  --color-border-subtle: var(--border-subtle);
+  --color-divider: var(--divider);
+  --color-border-tactile: var(--border-tactile);
+  --color-border-action: var(--border-action);
+  --color-frame-border: var(--frame-border);
+
+  --color-action-bg: var(--action-bg);
+  --color-action-fg: var(--action-fg);
+  --color-action-chip: var(--action-chip);
+  --color-action-badge: var(--action-badge);
+  --color-action-subtle: var(--action-subtle);
+
+  --color-icon-tile: var(--icon-tile);
+  --color-progress-track: var(--progress-track);
+  --color-progress-fill: var(--progress-fill);
+  --color-indicator-active: var(--indicator-active);
+  --color-indicator-active-fg: var(--indicator-active-fg);
+  --color-nav-bg: var(--nav-bg);
+  --color-nav-active: var(--nav-active);
+  --color-logo-ring-bg: var(--logo-ring-bg);
+  --color-logo-ring-border: var(--logo-ring-border);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-action: var(--action-shadow);
+  --shadow-action-pressed: var(--action-shadow-pressed);
+  --shadow-tactile: var(--tactile-shadow);
+  --shadow-icon: var(--icon-shadow);
+
+  --color-tap-circle-border: var(--tap-circle-border);
+  --color-tap-circle-press: var(--tap-circle-press);
+  --color-tap-ring-flash: var(--tap-ring-flash);
+
+  --color-heatmap-faint: var(--heatmap-faint);
+  --color-heatmap-faint-border: var(--heatmap-faint-border);
+  --color-heatmap-0: var(--heatmap-0);
+  --color-heatmap-0-border: var(--heatmap-0-border);
+  --color-heatmap-1: var(--heatmap-1);
+  --color-heatmap-1-border: var(--heatmap-1-border);
+  --color-heatmap-2: var(--heatmap-2);
+  --color-heatmap-2-border: var(--heatmap-2-border);
+  --color-heatmap-3: var(--heatmap-3);
+  --color-heatmap-3-border: var(--heatmap-3-border);
+
+  --color-mantra-heatmap-faint: var(--mantra-heatmap-faint);
+  --color-mantra-heatmap-faint-border: var(--mantra-heatmap-faint-border);
+  --color-mantra-heatmap-0: var(--mantra-heatmap-0);
+  --color-mantra-heatmap-0-border: var(--mantra-heatmap-0-border);
+  --color-mantra-heatmap-1: var(--mantra-heatmap-1);
+  --color-mantra-heatmap-1-border: var(--mantra-heatmap-1-border);
+  --color-mantra-heatmap-2: var(--mantra-heatmap-2);
+  --color-mantra-heatmap-2-border: var(--mantra-heatmap-2-border);
+  --color-mantra-heatmap-3: var(--mantra-heatmap-3);
+  --color-mantra-heatmap-3-border: var(--mantra-heatmap-3-border);
+
+  --color-typing-mismatch: var(--typing-mismatch);
+  --color-typing-mismatch-bg: var(--typing-mismatch-bg);
+
+  --color-brahma-lotus-disc: var(--brahma-lotus-disc);
+  --color-brahma-pill-bg: var(--brahma-pill-bg);
+  --color-brahma-ink: var(--brahma-ink);
+  --color-brahma-robe: var(--brahma-robe);
 }
 
 @layer base {
   :root {
+    --primary: #1E1B3A;
+    --secondary: #F7B6C2;
+    --saffron: #F39C34;
+
     --bg-base: #FFF5ED;
-    --bg-card: #FFF5ED;
+    --surface: #FFFCF9;
+    --surface-recessed: rgba(255, 245, 237, 0.78);
+    --surface-muted: rgba(30, 27, 58, 0.06);
     --text-base: #1E1B3A;
     --text-muted: #6B6A80;
-    --bg-muted: #F7B6C2;
-    --border-base: #E2D3DF;
+    --accent-text: #A84E68;
+    --border-subtle: rgba(30, 27, 58, 0.09);
+    --divider: rgba(30, 27, 58, 0.08);
+    --border-tactile: #D8CEC5;
+    --border-action: #110E24;
+    --frame-border: #F7B6C2;
+
+    --action-bg: var(--primary);
+    --action-fg: #FFF5ED;
+    --action-chip: rgba(255, 245, 237, 0.16);
+    --action-badge: rgba(255, 245, 237, 0.22);
+    --action-subtle: rgba(255, 245, 237, 0.72);
+
+    --icon-tile: rgba(247, 182, 194, 0.28);
+    --progress-track: rgba(247, 182, 194, 0.26);
+    --progress-fill: #F7B6C2;
+    --indicator-active: var(--primary);
+    --indicator-active-fg: #FFF5ED;
+    --nav-bg: #FFF5ED;
+    --nav-active: var(--primary);
+    --logo-ring-bg: rgba(247, 182, 194, 0.35);
+    --logo-ring-border: rgba(247, 182, 194, 0.65);
+
+    --card-shadow: 0 6px 20px rgba(30, 27, 58, 0.05);
+    --action-shadow: 0 6px 18px rgba(30, 27, 58, 0.16);
+    --action-shadow-pressed: 0 3px 10px rgba(30, 27, 58, 0.14);
+    --tactile-shadow: 0 8px 20px rgba(30, 27, 58, 0.07), inset 0 1px 1px rgba(255, 255, 255, 0.8);
+    --icon-shadow: 0 2px 8px rgba(30, 27, 58, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+
+    --tap-circle-border: rgba(30, 27, 58, 0.20);
+    --tap-circle-press: #FDF1E7;
+    --tap-ring-flash: rgba(247, 182, 194, 0.45);
+    --bead-sumeru: var(--saffron);
+    --bead-sumeru-stroke: #C87614;
+
+    --heatmap-faint: rgba(30, 27, 58, 0.04);
+    --heatmap-faint-border: rgba(30, 27, 58, 0.08);
+    --heatmap-0: #FFF5ED;
+    --heatmap-0-border: rgba(30, 27, 58, 0.16);
+    --heatmap-1: #B9B5CE;
+    --heatmap-1-border: #9C97B8;
+    --heatmap-2: #645E86;
+    --heatmap-2-border: #4E4870;
+    --heatmap-3: #1E1B3A;
+    --heatmap-3-border: #141229;
+
+    --mantra-heatmap-faint: rgba(168, 78, 104, 0.05);
+    --mantra-heatmap-faint-border: rgba(168, 78, 104, 0.10);
+    --mantra-heatmap-0: #FFF5ED;
+    --mantra-heatmap-0-border: rgba(168, 78, 104, 0.22);
+    --mantra-heatmap-1: #F2CCD6;
+    --mantra-heatmap-1-border: #DCA6B4;
+    --mantra-heatmap-2: #C7728A;
+    --mantra-heatmap-2-border: #A84E68;
+    --mantra-heatmap-3: #6E2841;
+    --mantra-heatmap-3-border: #521B2F;
+
+    --typing-mismatch: #8C4A60;
+    --typing-mismatch-bg: rgba(247, 182, 194, 0.24);
+
+    --brahma-lotus-disc: rgba(243, 156, 52, 0.24);
+    --brahma-pill-bg: rgba(247, 182, 194, 0.34);
+    --brahma-ink: #1E1B3A;
+    --brahma-robe: #FFFDF9;
   }
 
   .dark {
-    --bg-base: #1E1B3A;
-    --bg-card: #2D2B55;
-    --text-base: #FFF5ED;
-    --text-muted: #6B6A80;
-    --bg-muted: #2E2A50;
-    --border-base: #4A4880;
+    --primary: #F7B6C2;
+    --secondary: #F7B6C2;
+    --saffron: #F39C34;
 
-    --color-primary: #F472B6;
+    --bg-base: #1E1B3A;
+    --surface: #2A2650;
+    --surface-recessed: #1E1B3A;
+    --surface-muted: #363164;
+    --text-base: #FFF5ED;
+    --text-muted: rgba(255, 245, 237, 0.64);
+    --accent-text: #F7B6C2;
+    --border-subtle: rgba(164, 158, 224, 0.16);
+    --divider: rgba(164, 158, 224, 0.14);
+    --border-tactile: #3B356C;
+    --border-action: #D4919F;
+    --frame-border: #3A3566;
+
+    --action-bg: var(--primary);
+    --action-fg: #1E1B3A;
+    --action-chip: rgba(30, 27, 58, 0.12);
+    --action-badge: rgba(30, 27, 58, 0.16);
+    --action-subtle: rgba(30, 27, 58, 0.75);
+
+    --icon-tile: rgba(247, 182, 194, 0.14);
+    --progress-track: rgba(107, 106, 128, 0.28);
+    --progress-fill: #F7B6C2;
+    --indicator-active: var(--primary);
+    --indicator-active-fg: #1E1B3A;
+    --nav-bg: #1E1B3A;
+    --nav-active: var(--primary);
+    --logo-ring-bg: rgba(255, 245, 237, 0.08);
+    --logo-ring-border: rgba(247, 182, 194, 0.50);
+
+    --card-shadow: 0 8px 24px rgba(14, 11, 32, 0.28);
+    --action-shadow: 0 6px 14px rgba(247, 182, 194, 0.14);
+    --action-shadow-pressed: 0 3px 8px rgba(247, 182, 194, 0.10);
+    --tactile-shadow: 0 8px 20px rgba(10, 8, 24, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.10);
+    --icon-shadow: 0 2px 8px rgba(10, 8, 24, 0.20), inset 0 1px 1px rgba(255, 255, 255, 0.10);
+
+    --tap-circle-border: rgba(247, 182, 194, 0.28);
+    --tap-circle-press: #322D5E;
+    --tap-ring-flash: rgba(247, 182, 194, 0.22);
+    --bead-sumeru: var(--saffron);
+    --bead-sumeru-stroke: #D9841E;
+
+    --heatmap-faint: rgba(255, 245, 237, 0.04);
+    --heatmap-faint-border: rgba(255, 245, 237, 0.08);
+    --heatmap-0: #1E1B3A;
+    --heatmap-0-border: rgba(255, 245, 237, 0.22);
+    --heatmap-1: #6D5670;
+    --heatmap-1-border: #876D88;
+    --heatmap-2: #F7B6C2;
+    --heatmap-2-border: #FAD0D8;
+    --heatmap-3: #FFF5ED;
+    --heatmap-3-border: #FFFFFF;
+
+    --mantra-heatmap-faint: rgba(247, 182, 194, 0.05);
+    --mantra-heatmap-faint-border: rgba(247, 182, 194, 0.10);
+    --mantra-heatmap-0: #1E1B3A;
+    --mantra-heatmap-0-border: rgba(247, 182, 194, 0.24);
+    --mantra-heatmap-1: #7B4A5E;
+    --mantra-heatmap-1-border: #976177;
+    --mantra-heatmap-2: #E893A6;
+    --mantra-heatmap-2-border: #F5B2C0;
+    --mantra-heatmap-3: #FCE0E5;
+    --mantra-heatmap-3-border: #FFF5ED;
+
+    --typing-mismatch: #F7B6C2;
+    --typing-mismatch-bg: rgba(247, 182, 194, 0.16);
+
+    --brahma-lotus-disc: #F4BA86;
+    --brahma-pill-bg: #3D356B;
+    --brahma-ink: #1E1B3A;
+    --brahma-robe: #FFF5ED;
+
+    --color-brahma-lotus-disc: var(--brahma-lotus-disc);
+    --color-brahma-pill-bg: var(--brahma-pill-bg);
+    --color-brahma-ink: var(--brahma-ink);
+    --color-brahma-robe: var(--brahma-robe);
+
+    --color-primary: var(--primary);
+    --color-secondary: var(--secondary);
+    --color-saffron: var(--saffron);
     --color-background: var(--bg-base);
-    --color-card: var(--bg-card);
+    --color-surface: var(--surface);
+    --color-surface-recessed: var(--surface-recessed);
+    --color-surface-muted: var(--surface-muted);
     --color-foreground: var(--text-base);
-    --color-muted: var(--bg-muted);
-    --color-muted-foreground: var(--text-muted);
-    --color-border: var(--border-base);
+    --color-text-muted: var(--text-muted);
+    --color-accent-text: var(--accent-text);
+    --color-border-subtle: var(--border-subtle);
+    --color-divider: var(--divider);
+    --color-border-tactile: var(--border-tactile);
+    --color-border-action: var(--border-action);
+    --color-frame-border: var(--frame-border);
+    --color-action-bg: var(--action-bg);
+    --color-action-fg: var(--action-fg);
+    --color-action-chip: var(--action-chip);
+    --color-action-badge: var(--action-badge);
+    --color-action-subtle: var(--action-subtle);
+    --color-icon-tile: var(--icon-tile);
+    --color-progress-track: var(--progress-track);
+    --color-progress-fill: var(--progress-fill);
+    --color-indicator-active: var(--indicator-active);
+    --color-indicator-active-fg: var(--indicator-active-fg);
+    --color-nav-bg: var(--nav-bg);
+    --color-nav-active: var(--nav-active);
+    --color-logo-ring-bg: var(--logo-ring-bg);
+    --color-logo-ring-border: var(--logo-ring-border);
+    --shadow-card: var(--card-shadow);
+    --shadow-action: var(--action-shadow);
+    --shadow-action-pressed: var(--action-shadow-pressed);
+    --shadow-tactile: var(--tactile-shadow);
+    --shadow-icon: var(--icon-shadow);
+
+    --color-tap-circle-border: var(--tap-circle-border);
+    --color-tap-circle-press: var(--tap-circle-press);
+    --color-tap-ring-flash: var(--tap-ring-flash);
+
+    --color-heatmap-faint: var(--heatmap-faint);
+    --color-heatmap-faint-border: var(--heatmap-faint-border);
+    --color-heatmap-0: var(--heatmap-0);
+    --color-heatmap-0-border: var(--heatmap-0-border);
+    --color-heatmap-1: var(--heatmap-1);
+    --color-heatmap-1-border: var(--heatmap-1-border);
+    --color-heatmap-2: var(--heatmap-2);
+    --color-heatmap-2-border: var(--heatmap-2-border);
+    --color-heatmap-3: var(--heatmap-3);
+    --color-heatmap-3-border: var(--heatmap-3-border);
+
+    --color-mantra-heatmap-faint: var(--mantra-heatmap-faint);
+    --color-mantra-heatmap-faint-border: var(--mantra-heatmap-faint-border);
+    --color-mantra-heatmap-0: var(--mantra-heatmap-0);
+    --color-mantra-heatmap-0-border: var(--mantra-heatmap-0-border);
+    --color-mantra-heatmap-1: var(--mantra-heatmap-1);
+    --color-mantra-heatmap-1-border: var(--mantra-heatmap-1-border);
+    --color-mantra-heatmap-2: var(--mantra-heatmap-2);
+    --color-mantra-heatmap-2-border: var(--mantra-heatmap-2-border);
+    --color-mantra-heatmap-3: var(--mantra-heatmap-3);
+    --color-mantra-heatmap-3-border: var(--mantra-heatmap-3-border);
+
+    --color-typing-mismatch: var(--typing-mismatch);
+    --color-typing-mismatch-bg: var(--typing-mismatch-bg);
   }
 
   body {
@@ -50,5 +310,240 @@
 
   h1, h2, h3, h4, h5, h6 {
     font-weight: 600;
+  }
+
+  .brand-logo-light {
+    display: block;
+  }
+
+  .brand-logo-dark {
+    display: none;
+  }
+
+  .dark .brand-logo-light {
+    display: none;
+  }
+
+  .dark .brand-logo-dark {
+    display: block;
+  }
+}
+
+@layer components {
+  /* Tier 1 Primary CTA (Option A): constant layout footprint via solid bottom shadow + 2px face travel */
+  .tactile-primary {
+    border: 1px solid var(--border-action);
+    box-shadow: 0 3px 0 0 var(--border-action), var(--action-shadow);
+    transform: translateY(0);
+    transition:
+      transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .tactile-primary:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 0 var(--border-action), var(--action-shadow-pressed);
+  }
+
+  .tactile-primary:disabled,
+  .tactile-primary[aria-disabled="true"] {
+    border-color: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+
+  /* Selection Cards: visual weight below Option A primary CTAs; selected != pressed */
+  .tactile-selection-card {
+    border: 1px solid var(--border-tactile);
+    box-shadow: var(--card-shadow);
+    transition:
+      transform 140ms ease-out,
+      background-color 180ms ease,
+      border-color 180ms ease,
+      box-shadow 140ms ease-out;
+  }
+
+  .tactile-selection-card[aria-pressed="true"] {
+    background-color: var(--action-bg);
+    border-color: var(--border-action);
+    color: var(--action-fg);
+  }
+
+  .tactile-selection-card:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  /* Accordion option shell (Onboarding 3): calm container below Primary CTAs */
+  .tactile-accordion-card {
+    border: 1px solid var(--border-tactile);
+    box-shadow: var(--card-shadow);
+    transition: background-color 180ms ease, border-color 180ms ease;
+  }
+
+  .tactile-accordion-card[data-selected="true"] {
+    border-color: var(--border-action);
+  }
+
+  /* Tier 2 Neutral Secondary */
+  .tactile-secondary {
+    transition:
+      transform 140ms ease-out,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .tactile-secondary:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(0.975);
+  }
+
+  /* Destructive Secondary (Delete Entry / Clear Session): calm rose semantics, restrained press */
+  .tactile-destructive {
+    color: var(--typing-mismatch);
+    border-color: var(--border-subtle);
+    transition:
+      transform 140ms ease-out,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .tactile-destructive:hover:not(:disabled) {
+    background-color: var(--typing-mismatch-bg);
+  }
+
+  .tactile-destructive:active:not(:disabled) {
+    transform: scale(0.975);
+    background-color: var(--typing-mismatch-bg);
+  }
+
+  /* Destructive Confirmation (Yes, clear): distinct from both Primary CTA and safe cancellation */
+  .tactile-destructive-confirm {
+    background-color: var(--typing-mismatch-bg);
+    color: var(--typing-mismatch);
+    border: 1px solid color-mix(in srgb, var(--typing-mismatch) 45%, transparent);
+    transition: transform 140ms ease-out, opacity 150ms ease;
+  }
+
+  .tactile-destructive-confirm:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
+  /* Steppers (+/-) and navigation chevrons */
+  .tactile-stepper {
+    transition: transform 120ms ease-out, background-color 140ms ease, opacity 140ms ease;
+  }
+
+  .tactile-stepper:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  /* Interactive list rows, banners, dropdown triggers, switches */
+  .tactile-row {
+    transition:
+      transform 130ms ease-out,
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .tactile-row:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  /* Tier 3 Utility & Bottom Nav */
+  .tactile-utility {
+    transition:
+      transform 120ms ease-out,
+      opacity 120ms ease-out,
+      color 150ms ease;
+  }
+
+  .tactile-utility:active:not(:disabled) {
+    transform: scale(0.96);
+    opacity: 0.72;
+  }
+
+  /* Dedicated Naam Jap Tap Circle: 0.978 scale, 60ms press / 125ms recovery, single onClick counting */
+  .tactile-tap-circle {
+    touch-action: manipulation;
+    border: 2px solid var(--tap-circle-border);
+    background-color: var(--surface);
+    box-shadow: var(--card-shadow);
+    transform: scale(1);
+    transition:
+      transform 125ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 125ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 125ms ease;
+  }
+
+  .tactile-tap-circle:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+
+  .tactile-tap-circle:active:not(:disabled) {
+    transform: scale(0.978);
+    background-color: var(--tap-circle-press);
+    border-color: var(--primary);
+    transition-duration: 60ms;
+    transition-timing-function: ease-out;
+  }
+
+  .tactile-tap-circle-ring {
+    border: 1px solid var(--border-subtle);
+    transition: border-color 125ms ease, box-shadow 125ms ease;
+  }
+
+  .tactile-tap-circle:active:not(:disabled) .tactile-tap-circle-ring {
+    border-color: var(--tap-ring-flash);
+    box-shadow: inset 0 0 0 1px var(--tap-ring-flash);
+    transition-duration: 60ms;
+    transition-timing-function: ease-out;
+  }
+
+  /* Opt-in keyboard focus indicator (preserves custom focus styles on excluded elements/inputs) */
+  .tactile-focus:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tactile-primary,
+    .tactile-selection-card,
+    .tactile-accordion-card,
+    .tactile-secondary,
+    .tactile-destructive,
+    .tactile-destructive-confirm,
+    .tactile-stepper,
+    .tactile-row,
+    .tactile-utility,
+    .tactile-tap-circle,
+    .tactile-tap-circle-ring {
+      transition-duration: 0.01ms;
+    }
+
+    .tactile-primary:active:not(:disabled):not([aria-disabled="true"]) {
+      transform: none;
+      box-shadow: 0 3px 0 0 var(--border-action), var(--action-shadow);
+      opacity: 0.85;
+    }
+
+    .tactile-selection-card:active:not(:disabled),
+    .tactile-secondary:active:not(:disabled):not([aria-disabled="true"]),
+    .tactile-destructive:active:not(:disabled),
+    .tactile-destructive-confirm:active:not(:disabled),
+    .tactile-stepper:active:not(:disabled),
+    .tactile-row:active:not(:disabled),
+    .tactile-utility:active:not(:disabled) {
+      transform: none;
+      opacity: 0.85;
+    }
+
+    .tactile-tap-circle:active:not(:disabled) {
+      transform: none;
+      background-color: var(--tap-circle-press);
+      border-color: var(--primary);
+    }
   }
 }
