@@ -4,6 +4,8 @@ import {
   HeatmapLevel,
   InsightsCategory,
   LogMethod,
+  MultiDailyTargets,
+  MultiTargetHistoryItem,
   SadhanaTarget,
   TargetHistoryItem,
   TargetUnit,
@@ -17,6 +19,8 @@ import {
 export const NAAM_PER_MAALA = 108;
 export const TARGET_STORAGE_KEY = 'bhakti_target';
 export const TARGET_HISTORY_STORAGE_KEY = 'bhakti_target_history';
+export const MULTI_TARGETS_STORAGE_KEY = 'bhakti_targets';
+export const MULTI_TARGET_HISTORY_STORAGE_KEY = 'bhakti_targets_history';
 export const ENTRIES_STORAGE_KEY = 'bhakti_entries';
 
 /** Round a number to at most 2 decimal places for clean display. */
@@ -44,21 +48,158 @@ export function naamToMaala(naam: number): number {
 
 /**
  * Return how many naam an entry counts for:
- * - maala: value * 108
- * - counter / inapp / typing: value
+ * - maala: stored weighted total in entry.chants when > value * 108, else value * 108
+ * - counter / inapp / typing: value (already stores weighted total when Count per Chant > 1)
  * - time: 0
  */
 export function naamEquivalent(
-  entry: Pick<BhaktiEntry, 'method' | 'category' | 'value'>
+  entry: Pick<BhaktiEntry, 'method' | 'category' | 'value' | 'chants'>
 ): number {
   const category = (entry.category ?? entry.method) as InsightsCategory;
   if (category === 'maala') {
-    return entry.value * NAAM_PER_MAALA;
+    const baseNaam = entry.value * NAAM_PER_MAALA;
+    if (
+      typeof entry.chants === 'number' &&
+      Number.isFinite(entry.chants) &&
+      entry.chants > baseNaam
+    ) {
+      return entry.chants;
+    }
+    return baseNaam;
   }
   if (category === 'counter' || category === 'inapp' || category === 'typing') {
     return entry.value;
   }
   return 0;
+}
+
+/** Resolve the stored Count per Chant multiplier used when an entry was logged. */
+export function getEntryWeight(
+  entry: Pick<BhaktiEntry, 'method' | 'category' | 'value' | 'chants'>
+): number {
+  if (entry.method === 'maala') {
+    const baseNaam = entry.value * NAAM_PER_MAALA;
+    if (
+      typeof entry.chants === 'number' &&
+      Number.isFinite(entry.chants) &&
+      entry.value > 0 &&
+      entry.chants > baseNaam
+    ) {
+      return Math.max(1, Math.round(entry.chants / baseNaam));
+    }
+    return 1;
+  }
+  if (entry.method === 'counter') {
+    if (
+      typeof entry.chants === 'number' &&
+      Number.isFinite(entry.chants) &&
+      entry.chants > 0 &&
+      entry.value > entry.chants
+    ) {
+      return Math.max(1, Math.round(entry.value / entry.chants));
+    }
+    return 1;
+  }
+  return 1;
+}
+
+/**
+ * Return the original input value for an entry (Maalas, Counter clicks, or minutes),
+ * without double-applying the Count per Chant multiplier.
+ */
+export function getEntryEditableValue(
+  entry: Pick<BhaktiEntry, 'method' | 'category' | 'value' | 'chants'>
+): number {
+  if (entry.method === 'maala' || entry.method === 'time') {
+    return entry.value;
+  }
+  if (
+    entry.method === 'counter' &&
+    entry.category !== 'inapp' &&
+    entry.category !== 'typing' &&
+    typeof entry.chants === 'number' &&
+    Number.isFinite(entry.chants) &&
+    entry.chants > 0
+  ) {
+    return entry.chants;
+  }
+  return entry.value;
+}
+
+/** Build persisted { value, chants? } fields for a newly logged entry. */
+export function buildWeightedEntryValues(
+  method: LogMethod,
+  rawInput: number,
+  countPerChant: number = 1
+): { value: number; chants?: number } {
+  const safeInput = Math.max(0, Math.round(rawInput));
+  const weight =
+    Number.isFinite(countPerChant) && countPerChant > 1
+      ? Math.min(108, Math.round(countPerChant))
+      : 1;
+
+  if (method === 'maala') {
+    return {
+      value: safeInput,
+      ...(weight > 1 ? { chants: safeInput * NAAM_PER_MAALA * weight } : {}),
+    };
+  }
+  if (method === 'counter') {
+    return {
+      value: weight > 1 ? safeInput * weight : safeInput,
+      ...(weight > 1 ? { chants: safeInput } : {}),
+    };
+  }
+  return { value: safeInput };
+}
+
+/** Update an entry cleanly from an edited raw input value without double-counting. */
+export function updateEntryFromEditableValue(
+  entry: BhaktiEntry,
+  newEditableValue: number
+): BhaktiEntry {
+  const safeInput = Math.max(0, Math.round(newEditableValue));
+  if (entry.method === 'maala') {
+    const weight = getEntryWeight(entry);
+    const next: BhaktiEntry = { ...entry, value: safeInput };
+    if (weight > 1) {
+      next.chants = safeInput * NAAM_PER_MAALA * weight;
+    } else {
+      delete next.chants;
+    }
+    return next;
+  }
+  if (
+    entry.method === 'counter' &&
+    entry.category !== 'inapp' &&
+    entry.category !== 'typing'
+  ) {
+    const weight = getEntryWeight(entry);
+    const next: BhaktiEntry = {
+      ...entry,
+      value: weight > 1 ? safeInput * weight : safeInput,
+    };
+    if (weight > 1) {
+      next.chants = safeInput;
+    } else {
+      delete next.chants;
+    }
+    return next;
+  }
+  if (typeof entry.chants === 'number' && entry.value > 0) {
+    const scaledChants = Math.max(
+      1,
+      Math.round((safeInput / entry.value) * entry.chants)
+    );
+    const next: BhaktiEntry = { ...entry, value: safeInput };
+    if (scaledChants !== safeInput) {
+      next.chants = scaledChants;
+    } else {
+      delete next.chants;
+    }
+    return next;
+  }
+  return { ...entry, value: safeInput };
 }
 
 /**
@@ -187,12 +328,12 @@ export function progressToday(
     };
   }
 
-  const rawRatio = target.value > 0 ? completedNaam / target.value : 0;
+  const rawRatio = target.value > 0 ? completedChants / target.value : 0;
   const rawPercent = ratioToDisplayPercent(rawRatio);
   return {
     unit: 'naam',
     targetValue: target.value,
-    currentValue: completedNaam,
+    currentValue: completedChants,
     completedNaam,
     completedChants,
     completedMaalas,
@@ -476,6 +617,250 @@ export function saveTarget(
   saveTargetHistory(nextHistory);
 }
 
+function normalizeMultiTargets(raw: unknown): MultiDailyTargets {
+  if (!raw || typeof raw !== 'object') return {};
+  const obj = raw as Partial<MultiDailyTargets>;
+  const out: MultiDailyTargets = {};
+  if (typeof obj.maala === 'number' && Number.isFinite(obj.maala) && obj.maala > 0) {
+    out.maala = Math.round(obj.maala);
+  }
+  if (typeof obj.counter === 'number' && Number.isFinite(obj.counter) && obj.counter > 0) {
+    out.counter = Math.round(obj.counter);
+  }
+  if (typeof obj.time === 'number' && Number.isFinite(obj.time) && obj.time > 0) {
+    out.time = Math.round(obj.time);
+  }
+  return out;
+}
+
+/** Count how many daily targets (maala, counter, time) are currently enabled. */
+export function countActiveTargets(targets: MultiDailyTargets | null): number {
+  if (!targets) return 0;
+  let count = 0;
+  if (typeof targets.maala === 'number' && targets.maala > 0) count += 1;
+  if (typeof targets.counter === 'number' && targets.counter > 0) count += 1;
+  if (typeof targets.time === 'number' && targets.time > 0) count += 1;
+  return count;
+}
+
+/** Combined daily naam target = (maalaTarget × 108) + counterTarget. */
+export function getCombinedNaamTarget(targets: MultiDailyTargets | null): number {
+  if (!targets) return 0;
+  const maalaNaam =
+    typeof targets.maala === 'number' && targets.maala > 0
+      ? Math.round(targets.maala) * NAAM_PER_MAALA
+      : 0;
+  const counterNaam =
+    typeof targets.counter === 'number' && targets.counter > 0
+      ? Math.round(targets.counter)
+      : 0;
+  return maalaNaam + counterNaam;
+}
+
+/** Convert a legacy single SadhanaTarget into MultiDailyTargets. */
+export function singleTargetToMulti(
+  single: SadhanaTarget | null
+): MultiDailyTargets {
+  if (!single || single.value <= 0) return {};
+  if (single.unit === 'maala') return { maala: Math.round(single.value) };
+  if (single.unit === 'naam') return { counter: Math.round(single.value) };
+  return { time: Math.round(single.value) };
+}
+
+/**
+ * Derive a single SadhanaTarget for Heatmap, Insights, and reminders:
+ * - Single enabled target: preserves its exact { unit, value }.
+ * - Multiple targets with maala/counter: combined { unit: 'naam', value }.
+ * - Time-only: { unit: 'time', value }.
+ */
+export function multiTargetToPrimarySingle(
+  targets: MultiDailyTargets
+): SadhanaTarget | null {
+  const count = countActiveTargets(targets);
+  if (count === 0) return null;
+  if (count === 1) {
+    if (targets.maala && targets.maala > 0) {
+      return { unit: 'maala', value: Math.round(targets.maala) };
+    }
+    if (targets.counter && targets.counter > 0) {
+      return { unit: 'naam', value: Math.round(targets.counter) };
+    }
+    if (targets.time && targets.time > 0) {
+      return { unit: 'time', value: Math.round(targets.time) };
+    }
+  }
+  const combinedNaam = getCombinedNaamTarget(targets);
+  if (combinedNaam > 0) {
+    return { unit: 'naam', value: combinedNaam };
+  }
+  if (targets.time && targets.time > 0) {
+    return { unit: 'time', value: Math.round(targets.time) };
+  }
+  return null;
+}
+
+/** Read multi-mode daily targets, migrating seamlessly from legacy single bhakti_target. */
+export function loadMultiTargets(): MultiDailyTargets {
+  try {
+    const raw = localStorage.getItem(MULTI_TARGETS_STORAGE_KEY);
+    if (raw) {
+      const normalized = normalizeMultiTargets(JSON.parse(raw));
+      if (countActiveTargets(normalized) > 0) {
+        return normalized;
+      }
+    }
+  } catch {
+    // Fall back to legacy single target
+  }
+  return singleTargetToMulti(loadTarget());
+}
+
+/** Read multi-target effective-date history, migrating from legacy bhakti_target_history. */
+export function loadMultiTargetHistory(): MultiTargetHistoryItem[] {
+  try {
+    const raw = localStorage.getItem(MULTI_TARGET_HISTORY_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .filter(
+            (item): item is MultiTargetHistoryItem =>
+              Boolean(item) &&
+              typeof item.startDate === 'string' &&
+              Boolean(item.targets) &&
+              typeof item.targets === 'object'
+          )
+          .map((item) => ({
+            startDate: item.startDate,
+            targets: normalizeMultiTargets(item.targets),
+          }))
+          .sort((a, b) => a.startDate.localeCompare(b.startDate));
+      }
+    }
+  } catch {
+    // Fall back to legacy history
+  }
+  return loadTargetHistory().map((item) => ({
+    startDate: item.startDate,
+    targets: singleTargetToMulti(item.target),
+  }));
+}
+
+/**
+ * Save multi-mode daily targets with effectiveDate history so past days
+ * in the Heatmap keep their original target.
+ * Also syncs bhakti_target and bhakti_target_history with the derived primary target.
+ */
+export function saveMultiTargets(
+  targets: MultiDailyTargets,
+  effectiveDate: string = getLocalDateString()
+): void {
+  const normalized = normalizeMultiTargets(targets);
+  const previousTargets = loadMultiTargets();
+  const nextHistory = loadMultiTargetHistory();
+
+  if (nextHistory.length === 0 && countActiveTargets(previousTargets) > 0) {
+    const firstEntryDate = getFirstEntryDate(loadEntries());
+    if (firstEntryDate && firstEntryDate < effectiveDate) {
+      nextHistory.push({
+        startDate: firstEntryDate,
+        targets: previousTargets,
+      });
+    }
+  }
+
+  const existingIdx = nextHistory.findIndex(
+    (item) => item.startDate === effectiveDate
+  );
+  if (existingIdx >= 0) {
+    nextHistory[existingIdx] = { startDate: effectiveDate, targets: normalized };
+  } else {
+    nextHistory.push({ startDate: effectiveDate, targets: normalized });
+  }
+  nextHistory.sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  localStorage.setItem(MULTI_TARGETS_STORAGE_KEY, JSON.stringify(normalized));
+  localStorage.setItem(
+    MULTI_TARGET_HISTORY_STORAGE_KEY,
+    JSON.stringify(nextHistory)
+  );
+
+  const primarySingle = multiTargetToPrimarySingle(normalized);
+  if (primarySingle) {
+    saveTarget(primarySingle, effectiveDate);
+  }
+}
+
+export interface PerMethodProgress {
+  maalaDone: number;
+  maalaTarget: number;
+  maalaMet: boolean;
+  counterDone: number;
+  counterTarget: number;
+  counterMet: boolean;
+  timeDone: number;
+  timeTarget: number;
+  timeMet: boolean;
+  combinedNaam: number;
+  combinedNames: number;
+  combinedNaamTarget: number;
+}
+
+/**
+ * Calculate per-method and combined naam progress for a day:
+ * - maala row counts maala entries (value)
+ * - counter row counts counter + in-app Tap/Type entries (chantsEquivalent)
+ * - time row counts logged minutes (value; zero double-counting into naam)
+ */
+export function perMethodProgressToday(
+  targets: MultiDailyTargets,
+  entries: BhaktiEntry[],
+  todayStr: string = getLocalDateString()
+): PerMethodProgress {
+  const todayEntries = entries.filter((e) => e.date === todayStr);
+
+  const maalaDone = todayEntries
+    .filter((e) => e.method === 'maala')
+    .reduce((sum, e) => sum + e.value, 0);
+  const counterDone = todayEntries
+    .filter((e) => {
+      const cat = (e.category ?? e.method) as InsightsCategory;
+      return cat === 'counter' || cat === 'inapp' || cat === 'typing';
+    })
+    .reduce((sum, e) => sum + chantsEquivalent(e), 0);
+  const timeDone = todayEntries
+    .filter((e) => e.method === 'time')
+    .reduce((sum, e) => sum + e.value, 0);
+
+  const combinedNaam = todayEntries.reduce(
+    (sum, e) => sum + chantsEquivalent(e),
+    0
+  );
+  const combinedNames = todayEntries.reduce(
+    (sum, e) => sum + naamEquivalent(e),
+    0
+  );
+
+  const maalaTarget = targets.maala ?? 0;
+  const counterTarget = targets.counter ?? 0;
+  const timeTarget = targets.time ?? 0;
+
+  return {
+    maalaDone,
+    maalaTarget,
+    maalaMet: maalaTarget > 0 && maalaDone >= maalaTarget,
+    counterDone,
+    counterTarget,
+    counterMet: counterTarget > 0 && counterDone >= counterTarget,
+    timeDone,
+    timeTarget,
+    timeMet: timeTarget > 0 && timeDone >= timeTarget,
+    combinedNaam,
+    combinedNames,
+    combinedNaamTarget: getCombinedNaamTarget(targets),
+  };
+}
+
 /** Read all logged entries from localStorage, or return an empty list. */
 export function loadEntries(): BhaktiEntry[] {
   try {
@@ -560,9 +945,10 @@ export function getRecentValuesForMethod(
   const seen = new Set<number>();
   const recent: number[] = [];
   for (const entry of sorted) {
-    if (!seen.has(entry.value)) {
-      seen.add(entry.value);
-      recent.push(entry.value);
+    const rawVal = getEntryEditableValue(entry);
+    if (rawVal > 0 && !seen.has(rawVal)) {
+      seen.add(rawVal);
+      recent.push(rawVal);
       if (recent.length >= limit) break;
     }
   }
@@ -1033,7 +1419,7 @@ export function barData(
           ? dayProgress.completedMinutes
           : unit === 'maala'
             ? dayProgress.completedMaalas
-            : dayProgress.completedNaam;
+            : dayProgress.completedChants;
       const metTarget = Boolean(dayTarget && dayProgress.rawRatio >= 1);
 
       bars.push({
@@ -1068,7 +1454,7 @@ export function barData(
           ? dayProgress.completedMinutes
           : unit === 'maala'
             ? dayProgress.completedMaalas
-            : dayProgress.completedNaam;
+            : dayProgress.completedChants;
       const metTarget = Boolean(dayTarget && dayProgress.rawRatio >= 1);
 
       bars.push({
@@ -1084,6 +1470,7 @@ export function barData(
     for (let month = 0; month < 12; month++) {
       const daysInMonth = new Date(year, month + 1, 0).getDate();
       let monthNaam = 0;
+      let monthChants = 0;
       let monthMinutes = 0;
 
       for (let day = 1; day <= daysInMonth; day++) {
@@ -1101,6 +1488,7 @@ export function barData(
           dateStr
         );
         monthNaam += dayProgress.completedNaam;
+        monthChants += dayProgress.completedChants;
         monthMinutes += dayProgress.completedMinutes;
       }
 
@@ -1108,8 +1496,8 @@ export function barData(
         unit === 'time'
           ? monthMinutes
           : unit === 'maala'
-            ? naamToMaala(monthNaam)
-            : monthNaam;
+            ? naamToMaala(monthChants)
+            : monthChants;
       const startDate = getLocalDateString(new Date(year, month, 1));
 
       bars.push({
@@ -1174,7 +1562,7 @@ function sumRangeInTargetUnit(
       ? totalMinutes
       : unit === 'maala'
         ? naamToMaala(totalChants)
-        : totalNaam;
+        : totalChants;
 
   return {
     value,

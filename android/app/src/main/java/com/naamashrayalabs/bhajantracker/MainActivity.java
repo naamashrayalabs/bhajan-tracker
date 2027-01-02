@@ -1,4 +1,4 @@
-package com.bhajantracker;
+package com.naamashrayalabs.bhajantracker;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

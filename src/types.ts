@@ -41,6 +41,21 @@ export interface SadhanaTarget {
   value: number;
 }
 
+export interface MultiDailyTargets {
+  /** Optional daily maala target (1 maala = 108 naam). */
+  maala?: number;
+  /** Optional daily counter/naam target (includes Tap & Type). */
+  counter?: number;
+  /** Optional daily time target in minutes. */
+  time?: number;
+}
+
+export interface MultiTargetHistoryItem {
+  /** Local date (YYYY-MM-DD) from which this target set applies. */
+  startDate: string;
+  targets: MultiDailyTargets;
+}
+
 export type LogMethod = 'maala' | 'counter' | 'time';
 
 export type ChantSource = 'tap' | 'type';

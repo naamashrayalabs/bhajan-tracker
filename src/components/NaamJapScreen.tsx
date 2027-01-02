@@ -12,6 +12,7 @@ import {
 } from '../mantras';
 import {
   addToSession,
+  buildWeightedEntryValues,
   clearSession,
   endSession,
   formatNumber,
@@ -784,12 +785,20 @@ export function NaamJapScreen({
     ];
 
     if (count > 0) {
+      const weightedValues = buildWeightedEntryValues(
+        method,
+        count,
+        activeWeight
+      );
       newEntries.push({
         id: `${baseId}-n`,
         date: timerCompletionPayload.startDate,
         method,
         source: 'timer',
-        value: count,
+        value: weightedValues.value,
+        ...(typeof weightedValues.chants === 'number'
+          ? { chants: weightedValues.chants }
+          : {}),
         createdAt: nowIso,
       });
     }
@@ -826,6 +835,17 @@ export function NaamJapScreen({
     timerUndoTimerRef.current = setTimeout(() => {
       setTimerUndoToast(null);
     }, 5500);
+  };
+
+  const handleSkipTimerCompletion = () => {
+    clearTimerSession();
+    vibratedSessionKeyRef.current = null;
+    setCountdownPromptDismissed(false);
+    setTimerSession(null);
+    setTimerNowMs(Date.now());
+    setConfirmTimerClear(false);
+    setTimerNotice(null);
+    setTimerCompletionPayload(null);
   };
 
   const handleUndoTimerCompletion = () => {
@@ -1222,7 +1242,7 @@ export function NaamJapScreen({
       };
     }
     return {
-      current: formatNumber(todayProgress.completedNaam),
+      current: formatNumber(todayProgress.completedChants),
       targetLabel: `${formatNumber(target.value)} ${strings.home.unitNames.naam}`,
       percent: todayProgress.percent,
     };
@@ -1491,13 +1511,27 @@ export function NaamJapScreen({
                     aria-hidden="true"
                     className="tactile-tap-circle-ring pointer-events-none absolute inset-3 rounded-full"
                   />
-                  <span
-                    className={`relative z-10 font-semibold tracking-tight text-foreground break-words ${getCircleTextSizeClass(
-                      circleDisplayText
-                    )}`}
-                  >
-                    {circleDisplayText}
-                  </span>
+                  {selectedMantra.lines.length > 1 ? (
+                    <span
+                      className={`relative z-10 flex flex-col items-center gap-1.5 font-semibold tracking-tight text-foreground break-words ${getCircleTextSizeClass(
+                        circleDisplayText
+                      )}`}
+                    >
+                      {selectedMantra.lines.map((line, idx) => (
+                        <span key={idx} className="block text-balance">
+                          {line}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span
+                      className={`relative z-10 font-semibold tracking-tight text-foreground break-words text-balance ${getCircleTextSizeClass(
+                        circleDisplayText
+                      )}`}
+                    >
+                      {circleDisplayText}
+                    </span>
+                  )}
                   <span className="pointer-events-none relative z-10 mt-1.5 text-[11px] leading-tight text-text-muted">
                     {activeWeight > 1
                       ? strings.naamJap.tapWeightedHint(
@@ -1518,15 +1552,13 @@ export function NaamJapScreen({
                     <div className="flex flex-col items-end @[290px]:block">
                       <div className="font-semibold text-[15px] tracking-tight text-foreground @[290px]:mt-1 tabular-nums whitespace-nowrap">
                         {strings.naamJap.summary.naamValue(
-                          formatNumber(sessionCount)
+                          formatNumber(sessionChantCount)
                         )}
                       </div>
-                      {activeWeight > 1 && (
+                      {sessionCount > sessionChantCount && (
                         <div className="text-[11px] text-text-muted tabular-nums @[290px]:mt-0.5">
-                          {strings.naamJap.chantCountHint(
-                            formatNumber(sessionChantCount),
-                            sessionChantCount === 1
-                          )}
+                          {formatNumber(sessionCount)}{' '}
+                          {strings.home.unitNames.names}
                         </div>
                       )}
                     </div>
@@ -1787,12 +1819,13 @@ export function NaamJapScreen({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span>
                     {strings.naamJap.sessionCountLabel(
-                      formatNumber(sessionCount)
+                      formatNumber(sessionChantCount)
                     )}
                   </span>
-                  {activeWeight > 1 && (
+                  {sessionCount > sessionChantCount && (
                     <span className="text-[11px] text-accent-text font-medium tabular-nums">
-                      · {strings.naamJap.tapWeightedHint(formatNumber(activeWeight))}
+                      · {formatNumber(sessionCount)}{' '}
+                      {strings.home.unitNames.names}
                     </span>
                   )}
                 </div>
@@ -1948,9 +1981,15 @@ export function NaamJapScreen({
                   </span>
                 </div>
                 <div className="text-xs font-medium text-text-muted mt-1.5 leading-snug">
-                  {formatNumber(breakdown.totalNaam)}{' '}
+                  {formatNumber(breakdown.totalChants)}{' '}
                   {strings.home.unitNames.naam}
                 </div>
+                {breakdown.totalNaam > breakdown.totalChants && (
+                  <div className="text-[11px] font-medium text-accent-text mt-0.5 leading-snug tabular-nums">
+                    {formatNumber(breakdown.totalNaam)}{' '}
+                    {strings.home.unitNames.names}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1964,11 +2003,17 @@ export function NaamJapScreen({
 
                   <div>
                     <div className="font-semibold text-2xl tracking-tight text-foreground leading-none">
-                      {formatNumber(sessionCount)}
+                      {formatNumber(sessionChantCount)}
                     </div>
                     <div className="text-xs text-text-muted mt-1.5">
                       {strings.home.unitNames.naam}
                     </div>
+                    {sessionCount > sessionChantCount && (
+                      <div className="text-[11px] text-accent-text mt-0.5 tabular-nums">
+                        {formatNumber(sessionCount)}{' '}
+                        {strings.home.unitNames.names}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -2548,7 +2593,8 @@ export function NaamJapScreen({
         {timerCompletionPayload && (
           <TimerCompletionModal
             session={timerCompletionPayload}
-            onClose={() => setTimerCompletionPayload(null)}
+            naamPerChant={activeWeight}
+            onClose={handleSkipTimerCompletion}
             onSave={handleSaveTimerCompletion}
           />
         )}

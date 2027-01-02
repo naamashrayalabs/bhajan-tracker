@@ -14,6 +14,7 @@ import {
   Copy,
   FileText,
   Globe,
+  HardDrive,
   Heart,
   Info,
   Mail,
@@ -30,6 +31,7 @@ import {
   Sparkles,
   Star,
   SunMoon,
+  Target,
   User,
   Volume2,
   X,
@@ -108,10 +110,67 @@ type SettingsSubView =
   | 'timer'
   | 'language'
   | 'account'
+  | 'data'
   | 'guru'
   | 'support';
 
 type FeedbackTopic = 'general' | 'bug' | 'feature';
+
+function getProfileInitials(label: string): string | null {
+  const cleaned = label.trim();
+  if (!cleaned) return null;
+  const base = cleaned.includes('@') ? cleaned.split('@')[0] : cleaned;
+  const parts = base
+    .replace(/[._-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function extractOAuthAvatarUrl(
+  metadata: Record<string, unknown> | undefined
+): string | null {
+  if (!metadata) return null;
+  const raw = metadata.avatar_url ?? metadata.picture;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed.startsWith('https://') ? trimmed : null;
+}
+
+function ProfileAvatar({
+  src,
+  label,
+}: {
+  src: string | null;
+  label: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src && failedSrc !== src);
+  const initials = getProfileInitials(label);
+
+  if (showImage && src) {
+    return (
+      <img
+        src={src}
+        alt={label ? `${label} avatar` : 'Profile avatar'}
+        referrerPolicy="no-referrer"
+        onError={() => setFailedSrc(src)}
+        className="w-9 h-9 rounded-full object-cover object-center shrink-0 border border-border-subtle bg-surface-muted"
+      />
+    );
+  }
+
+  return (
+    <span className="w-9 h-9 rounded-full bg-surface-muted border border-border-subtle text-foreground flex items-center justify-center shrink-0 text-xs font-semibold">
+      {initials ?? <User size={17} />}
+    </span>
+  );
+}
 
 function SettingsToggle({
   checked,
@@ -509,6 +568,35 @@ export function SettingsScreen({
   const appLanguage = settings.language ?? locale;
 
   const [mantraListOpen, setMantraListOpen] = useState(false);
+  const [editingDisplayName, setEditingDisplayName] = useState(false);
+  const [displayNameDraft, setDisplayNameDraft] = useState(
+    () => settings.displayName ?? ''
+  );
+  const [oauthAvatarUrl, setOauthAvatarUrl] = useState<string | null>(null);
+  const [oauthEmail, setOauthEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setOauthAvatarUrl(null);
+      setOauthEmail(null);
+      return;
+    }
+    let mounted = true;
+    void getCurrentUser()
+      .then((user) => {
+        if (!mounted) return;
+        setOauthAvatarUrl(extractOAuthAvatarUrl(user?.user_metadata));
+        setOauthEmail(user?.email ?? null);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setOauthAvatarUrl(null);
+        setOauthEmail(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [subView]);
   const [supportExpanded, setSupportExpanded] = useState<
     null | 'privacy' | 'terms'
   >(null);
@@ -736,6 +824,7 @@ export function SettingsScreen({
     timer: copy.sections.timer,
     language: copy.sections.language,
     account: copy.sections.account,
+    data: copy.dataBackup.title,
     guru: copy.guruTitle,
     support: copy.sections.support,
   };
@@ -786,10 +875,96 @@ export function SettingsScreen({
 
         {subView === 'root' && (
           <>
-            {/* 1. Your Sadhana (Direct-open: Daily Target + Default Naam) */}
+            {/* 1. Personalization */}
             <section className="flex flex-col gap-2 shrink-0">
               <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                {copy.sections.sadhana}
+                {copy.groups.personalization}
+              </h2>
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+                {/* Local-only greeting / editable display name */}
+                <div className="px-4 py-3.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <ProfileAvatar
+                      src={oauthAvatarUrl}
+                      label={settings.displayName || oauthEmail || ''}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground truncate">
+                        {copy.profile.greeting(settings.displayName ?? '')}
+                      </p>
+                      <p className="text-[11px] text-text-muted leading-snug">
+                        {copy.profile.localNote}
+                      </p>
+                    </div>
+                    {!editingDisplayName && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDisplayNameDraft(settings.displayName ?? '');
+                          setEditingDisplayName(true);
+                        }}
+                        className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-accent-text hover:opacity-80 tactile-utility tactile-focus cursor-pointer shrink-0"
+                      >
+                        {copy.profile.editAction}
+                      </button>
+                    )}
+                  </div>
+
+                  {editingDisplayName && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const cleaned = displayNameDraft.trim().slice(0, 40);
+                        patchSettings({ displayName: cleaned });
+                        setEditingDisplayName(false);
+                      }}
+                      className="flex items-center gap-2 pt-1 flex-wrap"
+                    >
+                      <input
+                        type="text"
+                        value={displayNameDraft}
+                        onChange={(e) => setDisplayNameDraft(e.target.value)}
+                        maxLength={40}
+                        autoFocus
+                        placeholder={copy.profile.placeholder}
+                        aria-label={copy.profile.placeholder}
+                        className="flex-1 min-w-[140px] min-h-[44px] px-3.5 rounded-xl bg-surface-recessed border border-border-subtle text-sm text-foreground outline-none focus:border-primary"
+                      />
+                      <button
+                        type="submit"
+                        className="min-h-[44px] px-4 rounded-full bg-action-bg text-action-fg text-xs font-semibold tactile-primary tactile-focus cursor-pointer"
+                      >
+                        {copy.profile.saveAction}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingDisplayName(false)}
+                        className="min-h-[44px] px-3 rounded-full border border-border-subtle bg-surface-recessed text-xs font-semibold text-foreground cursor-pointer"
+                      >
+                        {copy.profile.cancelAction}
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                <div>
+                  <SettingsNavRow
+                    icon={<BookOpen size={17} />}
+                    title={copy.guruTitle}
+                    summary={activeGuruLabel}
+                    onClick={() => setSubView('guru')}
+                  />
+                  <p className="px-4 pb-3 -mt-1 text-[11px] text-text-muted leading-snug">
+                    {copy.guruPrivacyNote}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* 2. Practice */}
+            <section className="flex flex-col gap-2 shrink-0">
+              <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {copy.groups.practice}
               </h2>
               <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
                 <button
@@ -797,12 +972,8 @@ export function SettingsScreen({
                   onClick={onOpenTargetSheet}
                   className="w-full p-4 flex items-center gap-3.5 text-left tactile-row tactile-focus cursor-pointer"
                 >
-                  <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 border border-border-subtle">
-                    <img
-                      src="/logos/bhajan-tracker-mini-logo.png.png"
-                      alt="Bhajan Tracker"
-                      className="w-full h-full object-cover object-center scale-[1.18] origin-center"
-                    />
+                  <div className="w-11 h-11 rounded-full bg-secondary/20 text-foreground flex items-center justify-center shrink-0">
+                    <Target size={20} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -873,75 +1044,85 @@ export function SettingsScreen({
                     </div>
                   )}
                 </div>
+
+                <SettingsNavRow
+                  icon={<Compass size={17} />}
+                  title={copy.sections.practices}
+                  summary={practicesSummary}
+                  onClick={() => setSubView('practices')}
+                />
+                <SettingsNavRow
+                  icon={<Sliders size={17} />}
+                  title={copy.sections.timer}
+                  summary={timerSummary}
+                  onClick={() => setSubView('timer')}
+                />
               </div>
             </section>
 
-            {/* 2. Core Tap-to-Open Rows */}
-            <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
-              <SettingsNavRow
-                icon={<Compass size={17} />}
-                title={copy.sections.practices}
-                summary={practicesSummary}
-                onClick={() => setSubView('practices')}
-              />
-              <SettingsNavRow
-                icon={<Bell size={17} />}
-                iconBgClass="bg-secondary/20"
-                title={copy.sections.reminders}
-                summary={remindersSummary}
-                onClick={() => setSubView('reminders')}
-              />
-              <SettingsNavRow
-                icon={<Palette size={17} />}
-                title={copy.sections.appearance}
-                summary={appearanceSummary}
-                onClick={() => setSubView('appearance')}
-              />
-              <SettingsNavRow
-                icon={<Sliders size={17} />}
-                title={copy.sections.timer}
-                summary={timerSummary}
-                onClick={() => setSubView('timer')}
-              />
-              <SettingsNavRow
-                icon={<Globe size={17} />}
-                title={copy.sections.language}
-                summary={languageSummary}
-                onClick={() => setSubView('language')}
-              />
-            </div>
-
-            {/* 3. Account & Guru */}
-            <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
-              <SettingsNavRow
-                icon={<User size={17} />}
-                title={copy.sections.account}
-                summary={copy.accountSubtitle}
-                onClick={() => setSubView('account')}
-              />
-
-              <div>
+            {/* 3. Preferences */}
+            <section className="flex flex-col gap-2 shrink-0">
+              <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {copy.groups.preferences}
+              </h2>
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
                 <SettingsNavRow
-                  icon={<BookOpen size={17} />}
-                  title={copy.guruTitle}
-                  summary={activeGuruLabel}
-                  onClick={() => setSubView('guru')}
+                  icon={<Bell size={17} />}
+                  iconBgClass="bg-secondary/20"
+                  title={copy.sections.reminders}
+                  summary={remindersSummary}
+                  onClick={() => setSubView('reminders')}
                 />
-                <p className="px-4 pb-3 -mt-1 text-[11px] text-text-muted leading-snug">
-                  {copy.guruPrivacyNote}
-                </p>
+                <SettingsNavRow
+                  icon={<Palette size={17} />}
+                  title={copy.sections.appearance}
+                  summary={appearanceSummary}
+                  onClick={() => setSubView('appearance')}
+                />
+                <SettingsNavRow
+                  icon={<Globe size={17} />}
+                  title={copy.sections.language}
+                  summary={languageSummary}
+                  onClick={() => setSubView('language')}
+                />
               </div>
-            </div>
+            </section>
 
-            {/* 4. About & Support */}
-            <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card overflow-hidden">
-              <SettingsNavRow
-                icon={<Info size={17} />}
-                title={copy.sections.support}
-                summary={copy.summaries.supportSubtitle(copy.versionLabel)}
-                onClick={() => setSubView('support')}
-              />
-            </div>
+            {/* 4. Account & Data */}
+            <section className="flex flex-col gap-2 shrink-0">
+              <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {copy.groups.accountAndData}
+              </h2>
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+                <SettingsNavRow
+                  icon={<User size={17} />}
+                  title={copy.sections.account}
+                  summary={copy.accountSubtitle}
+                  onClick={() => setSubView('account')}
+                />
+                <SettingsNavRow
+                  icon={<HardDrive size={17} />}
+                  title={copy.dataBackup.title}
+                  summary={copy.dataBackup.summary}
+                  onClick={() => setSubView('data')}
+                />
+              </div>
+            </section>
+
+            {/* 5. About & Support */}
+            <section className="flex flex-col gap-2 shrink-0">
+              <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {copy.groups.aboutAndSupport}
+              </h2>
+              <div className="rounded-[24px] border border-border-subtle bg-surface shadow-card overflow-hidden">
+                <SettingsNavRow
+                  icon={<Info size={17} />}
+                  title={copy.sections.support}
+                  summary={copy.summaries.supportSubtitle(copy.versionLabel)}
+                  onClick={() => setSubView('support')}
+                />
+              </div>
+            </section>
 
             {/* Quiet Footer */}
             <footer className="shrink-0 pt-1 pb-2 flex items-center justify-center gap-1.5 text-xs text-text-muted">
@@ -1898,12 +2079,21 @@ export function SettingsScreen({
           />
         )}
 
+        {/* Sub-view 6c: Data / Backup */}
+        {subView === 'data' && (
+          <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
+            <div className="px-4 py-3 bg-surface-recessed/60">
+              <p className="text-xs text-text-muted leading-relaxed">
+                {copy.dataBackup.evictionNote}
+              </p>
+            </div>
+            <LocalBackupRows onStatus={showTempMessage} />
+          </div>
+        )}
+
         {/* Sub-view 7: About & Support */}
         {subView === 'support' && (
           <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
-            {/* Local JSON Backup (Export / Import / Revert) */}
-            <LocalBackupRows onStatus={showTempMessage} />
-
             <button
               type="button"
               onClick={handleOpenFeedbackDialog}
@@ -1990,9 +2180,28 @@ export function SettingsScreen({
                 />
               </button>
               {supportExpanded === 'privacy' && (
-                <p className="px-4 py-3 bg-surface-recessed border-t border-divider text-xs text-text-muted leading-relaxed">
-                  {copy.privacyPolicySummary}
-                </p>
+                <div className="px-4 py-3 bg-surface-recessed border-t border-divider flex flex-col gap-2">
+                  <p className="text-xs text-text-muted leading-relaxed">
+                    {copy.privacyPolicySummary}
+                  </p>
+                  <a
+                    href="https://www.bhajantracker.com/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      if (
+                        typeof navigator !== 'undefined' &&
+                        navigator.onLine === false
+                      ) {
+                        e.preventDefault();
+                        showTempMessage(copy.offlineLegalMessage);
+                      }
+                    }}
+                    className="self-start min-h-[44px] inline-flex items-center text-xs font-semibold text-accent-text underline underline-offset-2 tactile-focus"
+                  >
+                    {copy.readFullPrivacyLink}
+                  </a>
+                </div>
               )}
             </div>
 
@@ -2021,9 +2230,28 @@ export function SettingsScreen({
                 />
               </button>
               {supportExpanded === 'terms' && (
-                <p className="px-4 py-3 bg-surface-recessed border-t border-divider text-xs text-text-muted leading-relaxed">
-                  {copy.termsSummary}
-                </p>
+                <div className="px-4 py-3 bg-surface-recessed border-t border-divider flex flex-col gap-2">
+                  <p className="text-xs text-text-muted leading-relaxed">
+                    {copy.termsSummary}
+                  </p>
+                  <a
+                    href="https://www.bhajantracker.com/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      if (
+                        typeof navigator !== 'undefined' &&
+                        navigator.onLine === false
+                      ) {
+                        e.preventDefault();
+                        showTempMessage(copy.offlineLegalMessage);
+                      }
+                    }}
+                    className="self-start min-h-[44px] inline-flex items-center text-xs font-semibold text-accent-text underline underline-offset-2 tactile-focus"
+                  >
+                    {copy.readFullTermsLink}
+                  </a>
+                </div>
               )}
             </div>
 
@@ -2284,6 +2512,7 @@ function CloudAccountSubView({
   const { strings } = useLocalizedStrings();
   const acc = strings.settings.account;
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() =>
     getCloudSyncStatus()
   );
@@ -2300,6 +2529,7 @@ function CloudAccountSubView({
       const user = await getCurrentUser();
       if (mounted) {
         setUserEmail(user?.email ?? null);
+        setUserAvatarUrl(extractOAuthAvatarUrl(user?.user_metadata));
       }
     };
     void loadUser();
@@ -2363,6 +2593,7 @@ function CloudAccountSubView({
     setBusy(true);
     await signOutCloud();
     setUserEmail(null);
+    setUserAvatarUrl(null);
     setCloudSyncEnabled(false);
     setSyncStatus(getCloudSyncStatus());
     setBusy(false);
@@ -2400,6 +2631,7 @@ function CloudAccountSubView({
     setExportedBeforeDelete(false);
     setAcknowledgedIrreversible(false);
     setUserEmail(null);
+    setUserAvatarUrl(null);
     setSyncStatus(getCloudSyncStatus());
     onStatus(
       mode === 'account'
@@ -2432,23 +2664,26 @@ function CloudAccountSubView({
 
   return (
     <div className="shrink-0 rounded-[24px] border border-border-subtle bg-surface shadow-card divide-y divide-divider overflow-hidden">
-      <div className="px-4 py-3.5 flex flex-col gap-1">
-        <span className="text-sm font-semibold text-foreground">
-          {!isSupabaseConfigured
-            ? acc.localOnlyTitle
-            : userEmail
-              ? userEmail
-              : acc.guestTitle}
-        </span>
-        <span className="text-xs text-text-muted">
-          {!isSupabaseConfigured
-            ? acc.localOnlyHint
-            : `${acc.lastSynced(formattedLastSynced)}${
-                syncStatus.dirtyTables.length > 0
-                  ? ` · ${acc.pendingCount(formatNumber(syncStatus.dirtyTables.length))}`
-                  : ''
-              }`}
-        </span>
+      <div className="px-4 py-3.5 flex items-center gap-3">
+        <ProfileAvatar src={userAvatarUrl} label={userEmail ?? ''} />
+        <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+          <span className="text-sm font-semibold text-foreground truncate">
+            {!isSupabaseConfigured
+              ? acc.localOnlyTitle
+              : userEmail
+                ? userEmail
+                : acc.guestTitle}
+          </span>
+          <span className="text-xs text-text-muted leading-snug">
+            {!isSupabaseConfigured
+              ? acc.localOnlyHint
+              : `${acc.lastSynced(formattedLastSynced)}${
+                  syncStatus.dirtyTables.length > 0
+                    ? ` · ${acc.pendingCount(formatNumber(syncStatus.dirtyTables.length))}`
+                    : ''
+                }`}
+          </span>
+        </div>
       </div>
 
       {syncStatus.error && (

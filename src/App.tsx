@@ -5,6 +5,7 @@ import { Theme } from './types';
 import {
   AppLanguage,
   BHAKTI_SETTINGS_UPDATED_EVENT,
+  hasPersistedLanguagePreference,
   loadAppSettings,
   ThemePreference,
   updateAppSettings,
@@ -30,7 +31,7 @@ type AppStep =
   | 'features'
   | 'home';
 
-const AUTH_CALLBACK_PREFIX = 'com.bhajantracker://login-callback';
+const AUTH_CALLBACK_PREFIX = 'com.naamashrayalabs.bhajantracker://login-callback';
 
 function getSystemDark(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -203,7 +204,7 @@ export default function App() {
               markOnboardingComplete();
               return 'home';
             }
-            return 'language';
+            return 'onboarding1';
           });
         }
       }
@@ -226,7 +227,11 @@ export default function App() {
   }, [theme]);
 
   const handleSplashComplete = useCallback(() => {
-    setCurrentStep(isOnboardingComplete() ? 'home' : 'auth');
+    if (isOnboardingComplete()) {
+      setCurrentStep('home');
+      return;
+    }
+    setCurrentStep(hasPersistedLanguagePreference() ? 'auth' : 'language');
   }, []);
 
   return (
@@ -251,7 +256,7 @@ export default function App() {
                 markOnboardingComplete();
                 setCurrentStep('home');
               } else {
-                setCurrentStep('language');
+                setCurrentStep('onboarding1');
               }
             }}
           />
@@ -260,7 +265,7 @@ export default function App() {
         {currentStep === 'language' && (
           <LanguageScreen
             theme={theme}
-            onNext={() => setCurrentStep('onboarding1')}
+            onNext={() => setCurrentStep('auth')}
             currentTheme={theme}
             onThemeToggle={handleThemeToggle}
           />

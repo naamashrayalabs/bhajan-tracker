@@ -617,8 +617,6 @@ export function InsightsScreen({
               <div className="grid grid-cols-2 gap-2.5 @[340px]:gap-3.5">
                 {/* Card 1: Days Showed Up */}
                 <div className="rounded-3xl border border-secondary/35 bg-surface shadow-card p-3 @[340px]:p-3.5 relative overflow-hidden flex flex-col gap-2.5 min-w-0">
-                  <ShowingUpCornerWatermark />
-
                   {/* Header Badge Row */}
                   <div className="relative z-10 flex flex-wrap items-center justify-between gap-1 min-w-0">
                     <div className="w-8 h-8 @[360px]:w-9 @[360px]:h-9 rounded-full bg-secondary/20 ring-2 ring-secondary/45 ring-offset-2 ring-offset-surface flex items-center justify-center shrink-0">
@@ -681,8 +679,6 @@ export function InsightsScreen({
 
                 {/* Card 2: Longest Run */}
                 <div className="rounded-3xl border border-secondary/35 bg-surface shadow-card p-3 @[340px]:p-3.5 relative overflow-hidden flex flex-col gap-2.5 min-w-0">
-                  <ShowingUpCornerWatermark />
-
                   {/* Header Badge Row */}
                   <div className="relative z-10 flex flex-wrap items-center justify-between gap-1 min-w-0">
                     <div className="w-8 h-8 @[360px]:w-9 @[360px]:h-9 rounded-full bg-saffron/15 ring-2 ring-saffron/45 ring-offset-2 ring-offset-surface flex items-center justify-center shrink-0">

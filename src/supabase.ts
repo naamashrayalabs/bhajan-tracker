@@ -51,7 +51,7 @@ export async function signInWithGoogle() {
     return { error: new Error('Cloud sync is not configured in this build.') };
   }
   const redirectTo = Capacitor.isNativePlatform()
-    ? 'com.bhajantracker://login-callback'
+    ? 'com.naamashrayalabs.bhajantracker://login-callback'
     : typeof window !== 'undefined'
       ? window.location.origin
       : undefined;

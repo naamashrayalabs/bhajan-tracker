@@ -7,6 +7,40 @@ export const STRINGS = {
   splash: {
     tagline: 'Harer Nāmaiva Kevalam',
   },
+  auth: {
+    tagline: 'Your sadhana. Tracked with devotion.',
+    languageToggleAria: 'Choose language',
+    continueWithGoogle: 'Continue with Google',
+    continueWithEmail: 'Continue with Email',
+    orDivider: 'or',
+    continueAsGuest: 'Continue as Guest',
+    localOnlyNote: 'Progress stays local on this device',
+    localModeNotice:
+      'Local-only mode is active on this device. Continue as Guest to start your sadhana.',
+    termsNotice: 'By continuing, you agree to our Terms and Privacy Policy',
+    termsNoticePrefix: 'By continuing, you agree to our ',
+    termsLinkLabel: 'Terms',
+    termsNoticeConjunction: ' and ',
+    privacyLinkLabel: 'Privacy Policy',
+    termsNoticeSuffix: '',
+    offlineLegalMessage:
+      'Full policy requires an internet connection and remains published at https://www.bhajantracker.com.',
+    signInTab: 'Sign In',
+    signUpTab: 'Sign Up',
+    resetTab: 'Reset',
+    emailPlaceholder: 'Email address',
+    passwordPlaceholder: 'Password (min 6 chars)',
+    pleaseWait: 'Please wait...',
+    signInButton: 'Sign In',
+    createAccountButton: 'Create Account',
+    sendResetLinkButton: 'Send Reset Link',
+    backToOptions: 'Back to options',
+    enterEmailError: 'Please enter your email address.',
+    passwordLengthError: 'Password must be at least 6 characters.',
+    resetEmailSent: 'Password reset email sent. Check your inbox.',
+    signupCheckInbox:
+      'Account created. If email confirmation is required, check your inbox before signing in.',
+  },
   languageScreen: {
     title: 'Choose Your Language',
     subtitle: 'You can change this anytime in Settings',
@@ -107,6 +141,25 @@ export const STRINGS = {
       isSingular: boolean,
       unitWord: string = 'naam'
     ) => `${naamFormatted} ${unitWord} = ${maalasFormatted} ${isSingular ? 'maala' : 'maalas'}`,
+    conversionWeightedCounter: (
+      countFormatted: string,
+      weightFormatted: string,
+      totalNaamFormatted: string,
+      maalasFormatted: string,
+      isMaalaSingular: boolean,
+      unitWord: string = 'naam',
+      _isCountSingular: boolean = false
+    ) =>
+      `${countFormatted} ${unitWord} = ${maalasFormatted} ${isMaalaSingular ? 'maala' : 'maalas'} · ${countFormatted} × ${weightFormatted} = ${totalNaamFormatted} names`,
+    conversionWeightedMaala: (
+      maalasFormatted: string,
+      chantsFormatted: string,
+      weightFormatted: string,
+      totalNaamFormatted: string,
+      isMaalaSingular: boolean = false,
+      unitWord: string = 'naam'
+    ) =>
+      `${maalasFormatted} ${isMaalaSingular ? 'maala' : 'maalas'} = ${chantsFormatted} ${unitWord} · ${chantsFormatted} × ${weightFormatted} = ${totalNaamFormatted} names`,
     conversionTime: (durationFormatted: string) =>
       `Daily time goal: ${durationFormatted}`,
     trackingTitle: 'How do you like to practice? (optional)',
@@ -154,6 +207,14 @@ export const STRINGS = {
       `${current} of ${target}. Daily target complete.`,
     timeLoggedToday: (formattedDuration: string) =>
       `Time logged today · ${formattedDuration}`,
+    weightedTotalLine: (
+      totalNaamFormatted: string,
+      naamFormatted?: string,
+      weightFormatted?: string
+    ) =>
+      naamFormatted && weightFormatted
+        ? `${naamFormatted} × ${weightFormatted} = ${totalNaamFormatted} names`
+        : `${totalNaamFormatted} names`,
     firstLogPrompt: {
       title: 'Confirm Daily Target',
       body: (targetLabel: string) =>
@@ -185,15 +246,27 @@ export const STRINGS = {
     lifetimeTitle: 'Lifetime Total',
     lifetimeMaalasLabel: 'Maalas',
     lifetimeNaamLabel: 'Naam',
+    lifetimeNamesLabel: 'Names',
     lifetimeMantrasLabel: 'Mantras',
     lifetimeTimeLabel: 'Time',
     targetSheet: {
       title: 'Change Daily Target',
       saveButton: 'Save Target',
       cancelButton: 'Cancel',
+      multiHelper: 'Everything you log adds toward one daily total.',
+      combinedPreview: (formattedTotal: string) =>
+        `Combined daily target: ${formattedTotal} naam`,
+      methodRows: {
+        maala: 'Maala',
+        counter: 'Counter',
+        time: 'Time',
+        metLabel: 'Met',
+      },
     },
     unitNames: {
       naam: 'naam',
+      chants: 'naam',
+      names: 'names',
       mantra: 'mantras',
       maalaSingular: 'maala',
       maalaPlural: 'maalas',
@@ -248,8 +321,8 @@ export const STRINGS = {
     breakdownSubtotal: 'Subtotal',
     breakdownTotal: 'Total today',
     breakdownTapHint: 'Tap an entry to edit or remove',
-    chantsLabel: (formattedChants: string, isSingular: boolean) =>
-      `${formattedChants} ${isSingular ? 'chant' : 'chants'}`,
+    chantsLabel: (formattedChants: string, _isSingular: boolean) =>
+      `${formattedChants} naam`,
   },
   yearHeatmap: {
     title: 'Yearly Activity',
@@ -500,6 +573,7 @@ export const STRINGS = {
         decreaseAria: 'Decrease count',
         increaseAria: 'Increase count',
         saveButton: 'Save Session',
+        skipButton: 'Skip',
         undoButton: 'Undo',
         loggedToast: (durationText: string, naamPart: string) =>
           `Logged ${durationText}${naamPart}.`,
@@ -508,14 +582,14 @@ export const STRINGS = {
     mantraLabel: 'Naam',
     mantraSelectorAria: 'Select naam',
     mantraListAria: 'Available naam',
-    weightPerChantLabel: 'Count per chant',
-    weightChoiceAria: 'Choose naam credited per chant',
-    weightPillBadge: (formattedWeight: string) => `${formattedWeight} naam`,
+    weightPerChantLabel: 'Count per naam',
+    weightChoiceAria: 'Choose names credited per naam',
+    weightPillBadge: (formattedWeight: string) => `${formattedWeight} names`,
     customEditButton: 'Edit',
-    tapHint: 'Tap to chant one naam',
-    tapWeightedHint: (formattedWeight: string) => `${formattedWeight} naam · 1 chant`,
-    chantCountHint: (formattedChants: string, isSingular: boolean) =>
-      `${formattedChants} ${isSingular ? 'chant' : 'chants'}`,
+    tapHint: 'Tap for one naam',
+    tapWeightedHint: (formattedWeight: string) => `${formattedWeight} names · 1 naam`,
+    chantCountHint: (formattedChants: string, _isSingular: boolean) =>
+      `${formattedChants} naam`,
     tapCircleAria: (mantraText: string) => `Chant ${mantraText}`,
     sessionCountLabel: (formattedCount: string) =>
       `${formattedCount} naam this session`,
@@ -579,12 +653,12 @@ export const STRINGS = {
       previewWeightedWorth: (
         formattedChants: string,
         formattedNaam: string,
-        isSingular: boolean
+        _isSingular: boolean
       ) =>
-        `${formattedChants} ${isSingular ? 'chant' : 'chants'} · ${formattedNaam} naam per screen`,
-      weightLabel: 'Naam per completion',
-      weightHint: '1 to 108 naam credited each time you finish one chant',
-      weightInputAria: 'Naam per completion (1 to 108)',
+        `${formattedChants} naam · ${formattedNaam} names per screen`,
+      weightLabel: 'Names per completion',
+      weightHint: '1 to 108 names credited each time you finish one naam',
+      weightInputAria: 'Names per completion (1 to 108)',
       weightError: 'Enter a whole number between 1 and 108.',
       cancelButton: 'Cancel',
       setButton: 'Set Naam',
@@ -623,6 +697,27 @@ export const STRINGS = {
       account: 'Account',
       guru: 'Guru',
       support: 'About & Support',
+    },
+    groups: {
+      personalization: 'Personalization',
+      practice: 'Practice',
+      preferences: 'Preferences',
+      accountAndData: 'Account & Data',
+      aboutAndSupport: 'About & Support',
+    },
+    profile: {
+      greeting: (name: string) => (name ? `Welcome, ${name}` : 'Welcome'),
+      localNote: 'Stored on this device only',
+      editAction: 'Edit',
+      saveAction: 'Save',
+      cancelAction: 'Cancel',
+      placeholder: 'Your name',
+    },
+    dataBackup: {
+      title: 'Data / Backup',
+      summary: 'Export or import local JSON backup',
+      evictionNote:
+        'Records stay in browser storage on this device without automatic cloud backup. Clearing browser or app data can erase unsaved entries—export a JSON backup regularly.',
     },
     dailyTargetTitle: 'Daily Target',
     dailyTargetSubtitle: 'Past days preserve their historical target',
@@ -857,9 +952,13 @@ export const STRINGS = {
     privacyPolicyTitle: 'Privacy Policy',
     privacyPolicySummary:
       'Your chants, targets, wake-up logs, Brahmacharya days, and guru preference are stored locally on this device inside browser storage and are never sold or uploaded.',
+    readFullPrivacyLink: 'Read full Privacy Policy',
     termsTitle: 'Terms',
     termsSummary:
       'Bhajan Tracker is provided as a calm, personal sadhana companion for local reflection. Browser reminders operate only while the app tab stays open.',
+    readFullTermsLink: 'Read full Terms',
+    offlineLegalMessage:
+      'Full policy requires an internet connection and remains published at https://www.bhajantracker.com.',
     versionTitle: 'Version',
     versionLabel: 'v2.1.0',
     account: {
@@ -1167,6 +1266,40 @@ export const HI: DeepPartial<StringsDictionary> = {
   splash: {
     tagline: 'Harer Nāmaiva Kevalam',
   },
+  auth: {
+    tagline: 'आपकी साधना। श्रद्धा के साथ।',
+    languageToggleAria: 'भाषा चुनें',
+    continueWithGoogle: 'Google से जारी रखें',
+    continueWithEmail: 'ईमेल से जारी रखें',
+    orDivider: 'या',
+    continueAsGuest: 'अतिथि के रूप में जारी रखें',
+    localOnlyNote: 'आपकी साधना केवल इसी डिवाइस पर सुरक्षित रहती है',
+    localModeNotice:
+      'इस डिवाइस पर केवल स्थानीय मोड सक्रिय है। अपनी साधना शुरू करने के लिए अतिथि के रूप में जारी रखें।',
+    termsNotice: 'जारी रखकर, आप हमारी शर्तों और गोपनीयता नीति से सहमत होते हैं',
+    termsNoticePrefix: 'जारी रखकर, आप हमारी ',
+    termsLinkLabel: 'शर्तों',
+    termsNoticeConjunction: ' और ',
+    privacyLinkLabel: 'गोपनीयता नीति',
+    termsNoticeSuffix: ' से सहमत होते हैं',
+    offlineLegalMessage:
+      'पूरी नीति देखने के लिए इंटरनेट कनेक्शन आवश्यक है। यह https://www.bhajantracker.com पर उपलब्ध है।',
+    signInTab: 'साइन इन',
+    signUpTab: 'साइन अप',
+    resetTab: 'रीसेट',
+    emailPlaceholder: 'ईमेल पता',
+    passwordPlaceholder: 'पासवर्ड (कम से कम 6 अक्षर)',
+    pleaseWait: 'कृपया प्रतीक्षा करें...',
+    signInButton: 'साइन इन करें',
+    createAccountButton: 'खाता बनाएं',
+    sendResetLinkButton: 'रीसेट लिंक भेजें',
+    backToOptions: 'विकल्पों पर लौटें',
+    enterEmailError: 'कृपया अपना ईमेल पता दर्ज करें।',
+    passwordLengthError: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+    resetEmailSent: 'पासवर्ड रीसेट ईमेल भेज दिया गया है। कृपया अपना इनबॉक्स देखें।',
+    signupCheckInbox:
+      'खाता बन गया है। यदि ईमेल पुष्टि आवश्यक हो, तो साइन इन से पहले अपना इनबॉक्स देखें।',
+  },
   languageScreen: {
     title: 'अपनी भाषा चुनें',
     subtitle: 'आप इसे कभी भी सेटिंग्स में बदल सकते हैं',
@@ -1242,6 +1375,25 @@ export const HI: DeepPartial<StringsDictionary> = {
       isSingular: boolean,
       unitWord: string = 'नाम'
     ) => `${naamFormatted} ${unitWord} = ${maalasFormatted} ${isSingular ? 'माला' : 'मालाएं'}`,
+    conversionWeightedCounter: (
+      countFormatted: string,
+      weightFormatted: string,
+      totalNaamFormatted: string,
+      maalasFormatted: string,
+      isMaalaSingular: boolean,
+      unitWord: string = 'नाम',
+      _isCountSingular: boolean = false
+    ) =>
+      `${countFormatted} जप = ${maalasFormatted} ${isMaalaSingular ? 'माला' : 'मालाएं'} · ${countFormatted} × ${weightFormatted} = ${totalNaamFormatted} कुल ${unitWord}`,
+    conversionWeightedMaala: (
+      maalasFormatted: string,
+      chantsFormatted: string,
+      weightFormatted: string,
+      totalNaamFormatted: string,
+      isMaalaSingular: boolean = false,
+      unitWord: string = 'नाम'
+    ) =>
+      `${maalasFormatted} ${isMaalaSingular ? 'माला' : 'मालाएं'} = ${chantsFormatted} जप · ${chantsFormatted} × ${weightFormatted} = ${totalNaamFormatted} कुल ${unitWord}`,
     conversionTime: (durationFormatted: string) =>
       `दैनिक समय लक्ष्य: ${durationFormatted}`,
     changeAnytime: 'आप इसे कभी भी बदल सकते हैं।',
@@ -1277,6 +1429,8 @@ export const HI: DeepPartial<StringsDictionary> = {
       `${current} / ${target}। आज का लक्ष्य पूर्ण हुआ।`,
     timeLoggedToday: (formattedDuration: string) =>
       `आज का दर्ज समय · ${formattedDuration}`,
+    weightedTotalLine: (totalNaamFormatted: string) =>
+      `• ${totalNaamFormatted} कुल नाम`,
     logButton: 'नाम जप दर्ज करें',
     logMantraButton: 'मंत्र दर्ज करें',
     practiceSlider: {
@@ -1307,6 +1461,7 @@ export const HI: DeepPartial<StringsDictionary> = {
     },
     unitNames: {
       naam: 'नाम',
+      chants: 'जप',
       mantra: 'मंत्र',
       maalaSingular: 'माला',
       maalaPlural: 'मालाएं',
@@ -1735,6 +1890,27 @@ export const HI: DeepPartial<StringsDictionary> = {
       guru: 'गुरुदेव',
       support: 'जानकारी और सहायता',
     },
+    groups: {
+      personalization: 'व्यक्तिगतकरण',
+      practice: 'साधना',
+      preferences: 'प्राथमिकताएं',
+      accountAndData: 'खाता और डेटा',
+      aboutAndSupport: 'परिचय और सहायता',
+    },
+    profile: {
+      greeting: (name: string) => (name ? `स्वागत है, ${name}` : 'स्वागत है'),
+      localNote: 'केवल इसी डिवाइस पर सहेजा गया',
+      editAction: 'बदलें',
+      saveAction: 'सहेजें',
+      cancelAction: 'रद्द करें',
+      placeholder: 'आपका नाम',
+    },
+    dataBackup: {
+      title: 'डेटा / बैकअप',
+      summary: 'स्थानीय JSON बैकअप एक्सपोर्ट या इम्पोर्ट करें',
+      evictionNote:
+        'रिकॉर्ड बिना स्वचालित क्लाउड बैकअप के इसी डिवाइस के ब्राउज़र स्टोरेज में रहते हैं। ब्राउज़र या ऐप डेटा साफ़ करने से अनसेव्ड रिकॉर्ड हट सकते हैं—नियमित रूप से JSON बैकअप एक्सपोर्ट करें।',
+    },
     dailyTargetTitle: 'दैनिक लक्ष्य',
     dailyTargetSubtitle: 'पिछले दिनों का पुराना लक्ष्य सुरक्षित रहता है',
     defaultNaamTitle: 'मुख्य नाम',
@@ -1920,9 +2096,13 @@ export const HI: DeepPartial<StringsDictionary> = {
     privacyPolicyTitle: 'गोपनीयता नीति',
     privacyPolicySummary:
       'आपके नाम जप, लक्ष्य, प्रातः जागरण लॉग, ब्रह्मचर्य दिन और गुरु वरीयता केवल इसी डिवाइस के ब्राउज़र स्टोरेज में रहते हैं और कभी बेचे या अपलोड नहीं किए जाते।',
+    readFullPrivacyLink: 'पूरी गोपनीयता नीति पढ़ें',
     termsTitle: 'शर्तें',
     termsSummary:
       'Bhajan Tracker व्यक्तिगत साधना के शांत सहयोगी के रूप में दिया गया है। ब्राउज़र रिमाइंडर केवल ऐप टैब खुले रहने पर काम करते हैं।',
+    readFullTermsLink: 'पूरी शर्तें पढ़ें',
+    offlineLegalMessage:
+      'पूरी नीति देखने के लिए इंटरनेट कनेक्शन आवश्यक है। यह https://www.bhajantracker.com पर उपलब्ध है।',
     versionTitle: 'संस्करण',
     versionLabel: 'v2.1.0',
     account: {

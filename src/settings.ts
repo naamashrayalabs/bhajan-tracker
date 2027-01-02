@@ -77,6 +77,7 @@ export interface ReminderSettings {
 
 export interface AppSettings {
   language: AppLanguage;
+  displayName: string;
   themePreference: ThemePreference;
   alwaysReduceMotion: boolean;
   tactileFeedback: boolean;
@@ -100,8 +101,8 @@ export interface AppSettings {
   // First-log target confirmation flags (false until user confirms or edits)
   naamTargetConfirmed: boolean;
   mantraTargetConfirmed: boolean;
-  // Weighted Naam preferences (per-preset 1x vs prescribed mode & Custom Naam weight)
-  mantraWeightModes: Record<string, '1' | 'prescribed'>;
+  // Weighted Naam preferences (per-preset 1x vs prescribed/16 mode & Custom Naam weight)
+  mantraWeightModes: Record<string, '1' | 'prescribed' | '16'>;
   customMantraWeight: number;
   // Structured Reminders (nested under bhakti_settings.reminders)
   reminders: ReminderSettings;
@@ -206,6 +207,7 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   language: 'en',
+  displayName: '',
   themePreference: 'light',
   alwaysReduceMotion: false,
   tactileFeedback: true,
@@ -294,6 +296,21 @@ function sanitizePracticeSchedule(
     message:
       typeof raw?.message === 'string' ? raw.message.slice(0, 200) : defaults.message,
   };
+}
+
+export function hasPersistedLanguagePreference(): boolean {
+  try {
+    const savedLanguage = localStorage.getItem('bhakti_language');
+    if (savedLanguage === 'en' || savedLanguage === 'hi') {
+      return true;
+    }
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    return parsed?.language === 'en' || parsed?.language === 'hi';
+  } catch {
+    return false;
+  }
 }
 
 export function loadAppSettings(): AppSettings {
@@ -456,6 +473,10 @@ export function loadAppSettings(): AppSettings {
 
     return {
       language,
+      displayName:
+        typeof parsed.displayName === 'string'
+          ? parsed.displayName.trim().slice(0, 40)
+          : '',
       themePreference,
       alwaysReduceMotion: Boolean(parsed.alwaysReduceMotion),
       tactileFeedback:
@@ -495,14 +516,14 @@ export function loadAppSettings(): AppSettings {
       naamTargetConfirmed,
       mantraTargetConfirmed,
       mantraWeightModes: (() => {
-        const cleaned: Record<string, '1' | 'prescribed'> = {};
+        const cleaned: Record<string, '1' | 'prescribed' | '16'> = {};
         if (
           parsed.mantraWeightModes &&
           typeof parsed.mantraWeightModes === 'object' &&
           !Array.isArray(parsed.mantraWeightModes)
         ) {
           for (const [k, v] of Object.entries(parsed.mantraWeightModes)) {
-            if (v === '1' || v === 'prescribed') {
+            if (v === '1' || v === 'prescribed' || v === '16') {
               cleaned[k] = v;
             }
           }

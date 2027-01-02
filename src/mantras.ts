@@ -209,7 +209,7 @@ export interface ResolvedMantra extends MantraDefinition {
 export function getEffectiveNaamWeight(
   mantra: Pick<ResolvedMantra, 'id' | 'prescribedNaamPerCompletion'>,
   weightSettings?: {
-    mantraWeightModes?: Record<string, '1' | 'prescribed'>;
+    mantraWeightModes?: Record<string, '1' | 'prescribed' | '16'>;
     customMantraWeight?: number;
   }
 ): number {
@@ -219,7 +219,9 @@ export function getEffectiveNaamWeight(
     return Math.min(108, Math.max(1, Math.round(raw)));
   }
   const prescribed = Math.max(1, Math.round(mantra.prescribedNaamPerCompletion || 1));
-  if (prescribed <= 1) return 1;
+  if (prescribed <= 1) {
+    return weightSettings?.mantraWeightModes?.[mantra.id] === '16' ? 16 : 1;
+  }
   return weightSettings?.mantraWeightModes?.[mantra.id] === '1' ? 1 : prescribed;
 }
 

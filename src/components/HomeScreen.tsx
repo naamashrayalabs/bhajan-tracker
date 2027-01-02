@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback, useId, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
-import { Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar, ChevronRight, Sprout } from 'lucide-react';
+import { Check, Home, SlidersHorizontal, Edit3, Minus, Plus, X, Calendar, ChevronRight, Sprout } from 'lucide-react';
 import {
   BhaktiEntry,
   HeatmapLevel,
   LogMethod,
+  MultiDailyTargets,
   PracticeKind,
   SadhanaTarget,
   TargetHistoryItem,
@@ -14,8 +15,13 @@ import {
   TimerSession,
 } from '../types';
 import {
+  buildWeightedEntryValues,
+  countActiveTargets,
   endSession,
   formatNumber,
+  getCombinedNaamTarget,
+  getEntryEditableValue,
+  getEntryWeight,
   getHeatmapLevel,
   getLastEntry,
   getLastUsedMethod,
@@ -24,16 +30,24 @@ import {
   getRelativeLocalDateString,
   getTargetForDate,
   lifetimeTotals,
+  loadCustomMantra,
   loadEntries,
+  loadMultiTargets,
+  loadSelectedMantraId,
   loadTarget,
   loadTargetHistory,
   maalaToNaam,
   naamEquivalent,
   naamToMaala,
+  perMethodProgressToday,
   progressToday,
+  saveCustomMantra,
   saveEntries,
+  saveMultiTargets,
+  saveSelectedMantraId,
   saveTarget,
   todayBreakdown,
+  updateEntryFromEditableValue,
   weekDots,
 } from '../sadhana';
 import {
@@ -57,6 +71,8 @@ import {
   getEntryOriginLabel,
 } from './DurationWheelPicker';
 import { BrandTitle } from './BrandTitle';
+import { NaamSelectorControl } from './NaamSelectorControl';
+import { getEffectiveNaamWeight, resolveMantra } from '../mantras';
 import { MonthlyCalendarSheet } from './MonthlyCalendarSheet';
 import { InsightsScreen } from './InsightsScreen';
 import { NaamJapScreen } from './NaamJapScreen';
@@ -121,7 +137,7 @@ function AppHeader({
   onSettingsClick: () => void;
   rightSlot?: React.ReactNode;
 }) {
-  const { strings } = useLocalizedStrings();
+  const { locale, strings } = useLocalizedStrings();
   return (
     <div className="px-4 @[340px]:px-5 pt-3.5 pb-2.5 shrink-0 bg-background z-30">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-11">
@@ -324,7 +340,7 @@ export function HomeScreen({
   onOpenAuth?: () => void;
 }) {
   const instanceId = useId();
-  const { strings } = useLocalizedStrings();
+  const { locale, strings } = useLocalizedStrings();
   const [activeMainTab, setActiveMainTab] = useState<'home' | 'naam_jap' | 'lifestyle'>(() =>
     getLandingTab(loadAppSettings())
   );
@@ -332,6 +348,9 @@ export function HomeScreen({
   const [showInsights, setShowInsights] = useState(false);
 
   const [target, setTarget] = useState<SadhanaTarget | null>(() => loadTarget());
+  const [multiTargets, setMultiTargets] = useState<MultiDailyTargets>(() =>
+    loadMultiTargets()
+  );
   const [targetHistory, setTargetHistory] = useState<TargetHistoryItem[]>(() =>
     loadTargetHistory()
   );
@@ -385,6 +404,23 @@ export function HomeScreen({
     time: '15',
   });
 
+  const [selectedMantraId, setSelectedMantraId] = useState<string>(() =>
+    loadSelectedMantraId()
+  );
+  const [customMantraText, setCustomMantraText] = useState<string>(() =>
+    loadCustomMantra()
+  );
+
+  const [multiDraftEnabled, setMultiDraftEnabled] = useState<{
+    maala: boolean;
+    counter: boolean;
+    time: boolean;
+  }>({ maala: false, counter: true, time: false });
+  const [multiDraftValues, setMultiDraftValues] = useState<{
+    maala: string;
+    counter: string;
+    time: string;
+  }>({ maala: '1', counter: '108', time: '15' });
   // Log Naam Jap Sheet
   const [showLogSheet, setShowLogSheet] = useState(false);
   const [logMethod, setLogMethod] = useState<LogMethod>('maala');
@@ -421,7 +457,10 @@ export function HomeScreen({
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const syncFromStorage = useCallback(() => {
+    setSelectedMantraId(loadSelectedMantraId());
+    setCustomMantraText(loadCustomMantra());
     setTarget(loadTarget());
+    setMultiTargets(loadMultiTargets());
     setTargetHistory(loadTargetHistory());
     setEntries(loadEntries());
     setMantraTarget(loadMantraTarget());
@@ -626,6 +665,15 @@ export function HomeScreen({
   }, [week, activeEntries, activeTarget, activeTargetHistory, appSettings.weekStart, strings]);
   const lifetime = lifetimeTotals(activeEntries);
 
+  const selectedNaamMantra = useMemo(
+    () => resolveMantra(selectedMantraId, customMantraText, locale),
+    [selectedMantraId, customMantraText, locale]
+  );
+  const activeNaamWeight = useMemo(
+    () => getEffectiveNaamWeight(selectedNaamMantra, appSettings),
+    [selectedNaamMantra, appSettings]
+  );
+
   const formatTargetSummaryForState = (
     targetVal: SadhanaTarget | null,
     entryList: BhaktiEntry[],
@@ -648,6 +696,8 @@ export function HomeScreen({
         targetLabel: targetText,
         message,
         subLine: null as string | null,
+        weightedTotalLine: null as string | null,
+        heroPercent: p.percent,
       };
     }
 
@@ -659,6 +709,21 @@ export function HomeScreen({
       practice === 'mantra'
         ? strings.home.unitNames.mantra
         : strings.home.unitNames.naam;
+    const hasWeightedTotal =
+      practice === 'naam' && p.completedNaam > p.completedChants;
+    const showExactMultiplication =
+      hasWeightedTotal &&
+      activeNaamWeight > 1 &&
+      p.completedNaam === p.completedChants * activeNaamWeight;
+    const weightedTotalLine = hasWeightedTotal
+      ? showExactMultiplication
+        ? strings.home.weightedTotalLine(
+            formatNumber(p.completedNaam),
+            formatNumber(p.completedChants),
+            formatNumber(activeNaamWeight)
+          )
+        : strings.home.weightedTotalLine(formatNumber(p.completedNaam))
+      : null;
 
     if (targetVal.unit === 'maala') {
       const currentText = formatNumber(p.completedMaalas);
@@ -671,13 +736,13 @@ export function HomeScreen({
       let message = strings.home.progressZero(currentText, targetText);
       if (p.percent >= 100) {
         message = strings.home.progressComplete(currentText, targetText);
-      } else if (p.completedNaam > 0) {
+      } else if (p.completedChants > 0) {
         message = partialMsg(currentText, targetText);
       }
 
       const subLine =
-        p.completedNaam > 0
-          ? `${formatNumber(p.completedNaam)} ${countUnitLabel}`
+        p.completedChants > 0
+          ? `${formatNumber(p.completedChants)} ${countUnitLabel}`
           : null;
 
       return {
@@ -685,24 +750,41 @@ export function HomeScreen({
         targetLabel: targetText,
         message,
         subLine,
+        weightedTotalLine,
+        heroPercent: p.percent,
       };
     }
 
-    const currentText = formatNumber(p.completedNaam);
+    // Chants-first Hero card progress for Naam targets
+    const chantRatio =
+      targetVal.value > 0 ? p.completedChants / targetVal.value : 0;
+    const rawChantPercent = Math.round(chantRatio * 100);
+    const safeChantPercent =
+      chantRatio < 1 && rawChantPercent >= 100 ? 99 : rawChantPercent;
+    const heroPercent = Math.min(100, Math.max(0, safeChantPercent));
+
+    const currentText = formatNumber(p.completedChants);
     const targetText = formatNumber(targetVal.value);
 
     let message = strings.home.progressZero(currentText, targetText);
-    if (p.completedNaam >= targetVal.value) {
+    if (p.completedChants >= targetVal.value) {
       message = strings.home.progressComplete(currentText, targetText);
-    } else if (p.completedNaam > 0) {
+    } else if (p.completedChants > 0) {
       message = partialMsg(currentText, targetText);
     }
 
+    const heroTargetUnitLabel =
+      practice === 'mantra'
+        ? strings.home.unitNames.mantra
+        : strings.home.unitNames.naam;
+
     return {
       bigCurrent: currentText,
-      targetLabel: `${targetText} ${countUnitLabel}`,
+      targetLabel: `${targetText} ${heroTargetUnitLabel}`,
       message,
       subLine: null as string | null,
+      weightedTotalLine,
+      heroPercent,
     };
   };
 
@@ -711,7 +793,15 @@ export function HomeScreen({
     activeEntries,
     activePractice
   );
+  const isMultiTargetActive =
+    activePractice === 'naam' && countActiveTargets(multiTargets) >= 2;
+  const perMethodProgress = useMemo(
+    () => perMethodProgressToday(multiTargets, entries),
+    [multiTargets, entries]
+  );
+
   const showHeroTimeLine =
+    !isMultiTargetActive &&
     breakdown.groups.some((g) => g.method === 'time') &&
     breakdown.totalMinutes > 0 &&
     activeTarget?.unit !== 'time';
@@ -731,6 +821,32 @@ export function HomeScreen({
       : 'naam';
     setDraftUnit(initialUnit);
     setDraftValue(unitDefaults[initialUnit]);
+
+    if (activePractice === 'naam') {
+      const currentMulti = loadMultiTargets();
+      const hasAny = countActiveTargets(currentMulti) > 0;
+      setMultiDraftEnabled({
+        maala: Boolean(currentMulti.maala && currentMulti.maala > 0),
+        counter: hasAny
+          ? Boolean(currentMulti.counter && currentMulti.counter > 0)
+          : true,
+        time: Boolean(currentMulti.time && currentMulti.time > 0),
+      });
+      setMultiDraftValues({
+        maala:
+          currentMulti.maala && currentMulti.maala > 0
+            ? String(currentMulti.maala)
+            : unitDefaults.maala || '1',
+        counter:
+          currentMulti.counter && currentMulti.counter > 0
+            ? String(currentMulti.counter)
+            : unitDefaults.naam || '108',
+        time:
+          currentMulti.time && currentMulti.time > 0
+            ? String(currentMulti.time)
+            : unitDefaults.time || '15',
+      });
+    }
     setShowTargetSheet(true);
   }, [activeTarget, activeTargetHistory, activePractice]);
 
@@ -822,12 +938,28 @@ export function HomeScreen({
     handleUpdateDraftValue(next === 0 ? '' : String(next));
   };
 
-  const handleSaveTarget = () => {
-    const numeric = parseInt(draftValue, 10) || 0;
-    if (numeric <= 0) return;
+  const multiDraftBuilt: MultiDailyTargets = {
+    ...(multiDraftEnabled.maala && (parseInt(multiDraftValues.maala, 10) || 0) > 0
+      ? { maala: parseInt(multiDraftValues.maala, 10) }
+      : {}),
+    ...(multiDraftEnabled.counter &&
+    (parseInt(multiDraftValues.counter, 10) || 0) > 0
+      ? { counter: parseInt(multiDraftValues.counter, 10) }
+      : {}),
+    ...(multiDraftEnabled.time && (parseInt(multiDraftValues.time, 10) || 0) > 0
+      ? { time: parseInt(multiDraftValues.time, 10) }
+      : {}),
+  };
+  const multiDraftCombinedNaam = getCombinedNaamTarget(multiDraftBuilt);
+  const canSaveTarget =
+    activePractice === 'mantra'
+      ? (parseInt(draftValue, 10) || 0) > 0
+      : countActiveTargets(multiDraftBuilt) > 0;
 
-    const updated: SadhanaTarget = { unit: draftUnit, value: numeric };
+  const handleSaveTarget = () => {
     if (activePractice === 'mantra') {
+      const numeric = parseInt(draftValue, 10) || 0;
+      if (numeric <= 0) return;
       saveMantraTarget({
         unit: draftUnit === 'maala' ? 'maala' : 'naam',
         value: numeric,
@@ -838,8 +970,10 @@ export function HomeScreen({
         updateAppSettings({ mantraTargetConfirmed: true });
       }
     } else {
-      saveTarget(updated);
-      setTarget(updated);
+      if (countActiveTargets(multiDraftBuilt) === 0) return;
+      saveMultiTargets(multiDraftBuilt);
+      setMultiTargets(loadMultiTargets());
+      setTarget(loadTarget());
       setTargetHistory(loadTargetHistory());
       if (!appSettings.naamTargetConfirmed) {
         updateAppSettings({ naamTargetConfirmed: true });
@@ -946,7 +1080,36 @@ export function HomeScreen({
   const handleApplyRepeatLast = () => {
     if (!lastEntry) return;
     setLogMethod(lastEntry.method);
-    setLogValue(String(lastEntry.value));
+    setLogValue(String(getEntryEditableValue(lastEntry)));
+  };
+
+  const handleSelectLogMantra = (mantraId: string) => {
+    saveSelectedMantraId(mantraId);
+    setSelectedMantraId(mantraId);
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+  };
+
+  const handleSaveLogCustomMantra = (normalizedText: string, weight: number) => {
+    saveCustomMantra(normalizedText);
+    saveSelectedMantraId('custom');
+    const nextSettings = updateAppSettings({ customMantraWeight: weight });
+    setAppSettings(nextSettings);
+    setCustomMantraText(normalizedText);
+    setSelectedMantraId('custom');
+    window.dispatchEvent(new Event(BHAKTI_DATA_UPDATED_EVENT));
+  };
+
+  const handleSetLogPresetWeightMode = (
+    mantraId: string,
+    choice: '1' | 'prescribed' | '16'
+  ) => {
+    const nextSettings = updateAppSettings({
+      mantraWeightModes: {
+        ...appSettings.mantraWeightModes,
+        [mantraId]: choice,
+      },
+    });
+    setAppSettings(nextSettings);
   };
 
   const logNumeric = parseInt(logValue, 10) || 0;
@@ -957,6 +1120,14 @@ export function HomeScreen({
     const targetPractice: PracticeKind =
       isLoggingFromTimer && logMethod === 'time' ? 'naam' : activePractice;
 
+    const effectiveWeight =
+      targetPractice === 'naam' ? activeNaamWeight : 1;
+    const weightedValues = buildWeightedEntryValues(
+      logMethod,
+      logNumeric,
+      effectiveWeight
+    );
+
     const newEntry: BhaktiEntry = {
       id: createEntryId(),
       date: logDate,
@@ -964,7 +1135,10 @@ export function HomeScreen({
       ...(isLoggingFromTimer && logMethod === 'time'
         ? { source: 'timer' as const }
         : {}),
-      value: logNumeric,
+      value: weightedValues.value,
+      ...(typeof weightedValues.chants === 'number'
+        ? { chants: weightedValues.chants }
+        : {}),
       createdAt: new Date().toISOString(),
     };
 
@@ -1028,7 +1202,7 @@ export function HomeScreen({
   // Edit / Delete Entry Handlers
   const openEditEntry = (entry: BhaktiEntry) => {
     setEditingEntry(entry);
-    setEditEntryValue(String(entry.value));
+    setEditEntryValue(String(getEntryEditableValue(entry)));
   };
 
   const handleEditEntryStep = (deltaSign: 1 | -1) => {
@@ -1048,18 +1222,7 @@ export function HomeScreen({
 
     const mapFn = (item: BhaktiEntry) => {
       if (item.id !== editingEntry.id) return item;
-      if (typeof item.chants === 'number' && editingEntry.value > 0) {
-        const scaledChants = Math.max(
-          1,
-          Math.round((editNumeric / editingEntry.value) * item.chants)
-        );
-        return {
-          ...item,
-          value: editNumeric,
-          ...(scaledChants !== editNumeric ? { chants: scaledChants } : { chants: undefined }),
-        };
-      }
-      return { ...item, value: editNumeric };
+      return updateEntryFromEditableValue(item, editNumeric);
     };
 
     if (activePractice === 'mantra') {
@@ -1357,6 +1520,12 @@ export function HomeScreen({
                 )}
               </div>
 
+              {summary.weightedTotalLine && (
+                <p className="mt-1.5 text-xs font-medium text-accent-text tabular-nums">
+                  {summary.weightedTotalLine}
+                </p>
+              )}
+
               <div className="mt-3 h-2 w-full rounded-full overflow-hidden bg-progress-track">
                 <div
                   className={`h-full rounded-full transition-all duration-500 motion-reduce:transition-none ${
@@ -1364,17 +1533,84 @@ export function HomeScreen({
                       ? 'bg-mantra-heatmap-2'
                       : 'bg-progress-fill'
                   } ${
-                    progress.completedNaam > 0 || progress.completedMinutes > 0
+                    progress.completedChants > 0 || progress.completedMinutes > 0
                       ? 'min-w-[10px]'
                       : ''
                   }`}
-                  style={{ width: `${progress.percent}%` }}
+                  style={{ width: `${summary.heroPercent}%` }}
                 />
               </div>
 
               <p className="mt-2.5 text-xs font-normal text-text-muted leading-relaxed">
                 {summary.message}
               </p>
+
+              {/* Compact per-method rows when 2 or 3 targets are set */}
+              {isMultiTargetActive && (
+                <div className="mt-3 pt-2.5 border-t border-divider flex flex-col gap-1.5">
+                  {perMethodProgress.maalaTarget > 0 && (
+                    <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                      <span className="text-text-muted font-medium truncate">
+                        {strings.home.targetSheet.methodRows.maala}
+                      </span>
+                      <span className="flex items-center gap-1.5 tabular-nums font-semibold text-foreground shrink-0">
+                        <span>
+                          {formatNumber(perMethodProgress.maalaDone)} /{' '}
+                          {formatNumber(perMethodProgress.maalaTarget)}
+                        </span>
+                        {perMethodProgress.maalaMet && (
+                          <Check
+                            size={13}
+                            aria-label={strings.home.targetSheet.methodRows.metLabel}
+                            className="text-accent-text shrink-0"
+                          />
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {perMethodProgress.counterTarget > 0 && (
+                    <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                      <span className="text-text-muted font-medium truncate">
+                        {strings.home.targetSheet.methodRows.counter}
+                      </span>
+                      <span className="flex items-center gap-1.5 tabular-nums font-semibold text-foreground shrink-0">
+                        <span>
+                          {formatNumber(perMethodProgress.counterDone)} /{' '}
+                          {formatNumber(perMethodProgress.counterTarget)}
+                        </span>
+                        {perMethodProgress.counterMet && (
+                          <Check
+                            size={13}
+                            aria-label={strings.home.targetSheet.methodRows.metLabel}
+                            className="text-accent-text shrink-0"
+                          />
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {perMethodProgress.timeTarget > 0 && (
+                    <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                      <span className="text-text-muted font-medium truncate">
+                        {strings.home.targetSheet.methodRows.time}
+                      </span>
+                      <span className="flex items-center gap-1.5 tabular-nums font-semibold text-foreground shrink-0">
+                        <span>
+                          {formatDurationHHMM(perMethodProgress.timeDone)} /{' '}
+                          {formatDurationHHMM(perMethodProgress.timeTarget)}
+                        </span>
+                        {perMethodProgress.timeMet && (
+                          <Check
+                            size={13}
+                            aria-label={strings.home.targetSheet.methodRows.metLabel}
+                            className="text-accent-text shrink-0"
+                          />
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {showHeroTimeLine && (
                 <p className="mt-1.5 text-xs font-medium text-text-muted tabular-nums">
                   {strings.home.timeLoggedToday(
@@ -1476,14 +1712,13 @@ export function HomeScreen({
 
                 const subtotalText =
                   group.method === 'counter'
-                    ? group.subtotalChants !== group.subtotalValue
-                      ? `${formatNumber(group.subtotalValue)} ${countUnitWord} (${strings.logging.chantsLabel(
-                          formatNumber(group.subtotalChants),
-                          group.subtotalChants === 1
-                        )})`
-                      : `${formatNumber(group.subtotalValue)} ${countUnitWord}`
+                    ? group.subtotalChants !== group.subtotalNaam
+                      ? `${formatNumber(group.subtotalChants)} ${countUnitWord} (${formatNumber(group.subtotalNaam)} ${strings.home.unitNames.names})`
+                      : `${formatNumber(group.subtotalChants)} ${countUnitWord}`
                     : group.method === 'maala'
-                      ? `${formatMethodValue('maala', group.subtotalValue, activePractice, strings)} (${formatNumber(group.subtotalNaam)} ${countUnitWord})`
+                      ? group.subtotalNaam > group.subtotalChants
+                        ? `${formatMethodValue('maala', group.subtotalValue, activePractice, strings)} (${formatNumber(group.subtotalChants)} ${countUnitWord} · ${formatNumber(group.subtotalNaam)} ${strings.home.unitNames.names})`
+                        : `${formatMethodValue('maala', group.subtotalValue, activePractice, strings)} (${formatNumber(group.subtotalChants)} ${countUnitWord})`
                       : formatDurationHHMM(group.subtotalValue);
 
                 return (
@@ -1522,18 +1757,16 @@ export function HomeScreen({
                               )}
                               {entry.method === 'maala' && (
                                 <span>
-                                  {formatNumber(naamEquivalent(entry))}{' '}
-                                  {countUnitWord}
+                                  {getEntryWeight(entry) > 1
+                                    ? `${formatNumber(naamEquivalent(entry))} ${strings.home.unitNames.names}`
+                                    : `${formatNumber(naamEquivalent(entry))} ${countUnitWord}`}
                                 </span>
                               )}
                               {entry.method === 'counter' &&
                                 typeof entry.chants === 'number' &&
                                 entry.chants !== entry.value && (
                                   <span className="whitespace-nowrap">
-                                    {strings.logging.chantsLabel(
-                                      formatNumber(entry.chants),
-                                      entry.chants === 1
-                                    )}
+                                    {formatNumber(entry.chants)} {countUnitWord}
                                   </span>
                                 )}
                               <Edit3 size={14} />
@@ -1554,15 +1787,11 @@ export function HomeScreen({
                   {formatNumber(breakdown.totalMaalas)}{' '}
                   {breakdown.totalMaalas === 1
                     ? strings.home.unitNames.maalaSingular
-                    : strings.home.unitNames.maalaPlural}
-                  {breakdown.totalChants !== breakdown.totalNaam
-                    ? ` (${strings.logging.chantsLabel(
-                        formatNumber(breakdown.totalChants),
-                        breakdown.totalChants === 1
-                      )})`
-                    : ''}{' '}
-                  · {formatNumber(breakdown.totalNaam)}{' '}
-                  {countUnitWord}
+                    : strings.home.unitNames.maalaPlural}{' '}
+                  · {formatNumber(breakdown.totalChants)} {countUnitWord}
+                  {breakdown.totalNaam > breakdown.totalChants
+                    ? ` · ${formatNumber(breakdown.totalNaam)} ${strings.home.unitNames.names}`
+                    : ''}
                   {breakdown.totalMinutes > 0
                     ? ` · ${formatDurationHHMM(breakdown.totalMinutes)}`
                     : ''}
@@ -1631,7 +1860,7 @@ export function HomeScreen({
             </div>
             <div>
               <div className="text-2xl font-semibold tracking-tight text-foreground leading-none">
-                {formatNumber(lifetime.naam)}
+                {formatNumber(lifetime.chants)}
               </div>
               <div className="text-xs font-normal text-text-muted mt-1.5">
                 {activePractice === 'mantra'
@@ -1639,6 +1868,16 @@ export function HomeScreen({
                   : strings.home.lifetimeNaamLabel}
               </div>
             </div>
+            {activePractice === 'naam' && lifetime.naam > lifetime.chants && (
+              <div>
+                <div className="text-2xl font-semibold tracking-tight text-foreground leading-none">
+                  {formatNumber(lifetime.naam)}
+                </div>
+                <div className="text-xs font-normal text-text-muted mt-1.5">
+                  {strings.home.lifetimeNamesLabel}
+                </div>
+              </div>
+            )}
             {lifetime.timeMinutes > 0 && (
               <div>
                 <div className="text-2xl font-semibold tracking-tight text-foreground leading-none tabular-nums">
@@ -1789,6 +2028,18 @@ export function HomeScreen({
                 </button>
               </div>
 
+              {/* Naam Dropdown & Count per Chant (Naam Jap logging only) */}
+              {activePractice === 'naam' && (
+                <NaamSelectorControl
+                  selectedMantraId={selectedMantraId}
+                  customText={customMantraText}
+                  appSettings={appSettings}
+                  onSelectMantra={handleSelectLogMantra}
+                  onSaveCustomMantra={handleSaveLogCustomMantra}
+                  onSetPresetWeightMode={handleSetLogPresetWeightMode}
+                />
+              )}
+
               {/* Method Selector: Maala | Counter | Time (or Maala | Counter in Mantra mode) */}
               <div className="flex p-1 rounded-2xl bg-surface-muted border border-border-subtle gap-1">
                 {(activePractice === 'mantra'
@@ -1905,21 +2156,42 @@ export function HomeScreen({
                   </div>
 
                   {logNumeric > 0 && (
-                    <p className="text-center text-xs font-medium text-text-muted -mt-1">
+                    <p className="text-center text-xs font-medium text-text-muted -mt-1 tabular-nums">
                       {logMethod === 'maala' &&
-                        strings.onboarding3.conversionMaala(
-                          formatNumber(logNumeric),
-                          formatNumber(maalaToNaam(logNumeric)),
-                          logNumeric === 1,
-                          countUnitWord
-                        )}
+                        (activePractice === 'naam' && activeNaamWeight > 1
+                          ? strings.onboarding3.conversionWeightedMaala(
+                              formatNumber(logNumeric),
+                              formatNumber(maalaToNaam(logNumeric)),
+                              formatNumber(activeNaamWeight),
+                              formatNumber(
+                                maalaToNaam(logNumeric) * activeNaamWeight
+                              ),
+                              logNumeric === 1,
+                              countUnitWord
+                            )
+                          : strings.onboarding3.conversionMaala(
+                              formatNumber(logNumeric),
+                              formatNumber(maalaToNaam(logNumeric)),
+                              logNumeric === 1,
+                              countUnitWord
+                            ))}
                       {logMethod === 'counter' &&
-                        strings.onboarding3.conversionNaam(
-                          formatNumber(logNumeric),
-                          formatNumber(naamToMaala(logNumeric)),
-                          naamToMaala(logNumeric) === 1,
-                          countUnitWord
-                        )}
+                        (activePractice === 'naam' && activeNaamWeight > 1
+                          ? strings.onboarding3.conversionWeightedCounter(
+                              formatNumber(logNumeric),
+                              formatNumber(activeNaamWeight),
+                              formatNumber(logNumeric * activeNaamWeight),
+                              formatNumber(naamToMaala(logNumeric)),
+                              naamToMaala(logNumeric) === 1,
+                              countUnitWord,
+                              logNumeric === 1
+                            )
+                          : strings.onboarding3.conversionNaam(
+                              formatNumber(logNumeric),
+                              formatNumber(naamToMaala(logNumeric)),
+                              naamToMaala(logNumeric) === 1,
+                              countUnitWord
+                            ))}
                     </p>
                   )}
                 </>
@@ -2095,6 +2367,36 @@ export function HomeScreen({
                 </div>
               )}
 
+              {editingEntry.method !== 'time' &&
+                editNumeric > 0 &&
+                getEntryWeight(editingEntry) > 1 && (
+                  <p className="text-center text-xs font-medium text-text-muted -mt-1 tabular-nums">
+                    {editingEntry.method === 'maala'
+                      ? strings.onboarding3.conversionWeightedMaala(
+                          formatNumber(editNumeric),
+                          formatNumber(maalaToNaam(editNumeric)),
+                          formatNumber(getEntryWeight(editingEntry)),
+                          formatNumber(
+                            maalaToNaam(editNumeric) *
+                              getEntryWeight(editingEntry)
+                          ),
+                          editNumeric === 1,
+                          countUnitWord
+                        )
+                      : strings.onboarding3.conversionWeightedCounter(
+                          formatNumber(editNumeric),
+                          formatNumber(getEntryWeight(editingEntry)),
+                          formatNumber(
+                            editNumeric * getEntryWeight(editingEntry)
+                          ),
+                          formatNumber(naamToMaala(editNumeric)),
+                          naamToMaala(editNumeric) === 1,
+                          countUnitWord,
+                          editNumeric === 1
+                        )}
+                  </p>
+                )}
+
               <div className="flex flex-col gap-2.5 pt-1">
                 <button
                   type="button"
@@ -2143,7 +2445,7 @@ export function HomeScreen({
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 shadow-card"
+              className="bg-surface rounded-t-[28px] border-t border-border-subtle p-6 pb-8 flex flex-col gap-4 max-h-[90%] overflow-y-auto shadow-card"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold tracking-tight text-foreground">
@@ -2167,86 +2469,301 @@ export function HomeScreen({
                 </button>
               </div>
 
-              <div className="flex p-1 rounded-2xl bg-surface-muted border border-border-subtle gap-1">
-                {(activePractice === 'mantra'
-                  ? (['maala', 'naam'] as TargetUnit[])
-                  : (['naam', 'maala', 'time'] as TargetUnit[])
-                ).map((u) => {
-                  const isSelected = draftUnit === u;
-                  return (
-                    <button
-                      key={u}
-                      type="button"
-                      onClick={() => handleSelectTargetUnit(u)}
-                      className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all active:opacity-80 tactile-focus cursor-pointer ${
-                        isSelected
-                          ? 'bg-action-bg text-action-fg shadow-sm'
-                          : 'text-text-muted hover:text-foreground'
-                      }`}
-                    >
-                      {activePractice === 'mantra'
-                        ? strings.logging.mantraTargetUnits[u]
-                        : strings.onboarding3.units[u]}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {draftUnit === 'time' ? (
-                <DurationWheelPicker
-                  valueMinutes={draftNumeric}
-                  onChange={(mins) =>
-                    handleUpdateDraftValue(mins <= 0 ? '' : String(mins))
-                  }
-                  ariaLabel={strings.home.targetSheet.title}
+              {/* Naam Dropdown & Count per Chant (Naam Jap target only) */}
+              {activePractice === 'naam' && (
+                <NaamSelectorControl
+                  selectedMantraId={selectedMantraId}
+                  customText={customMantraText}
+                  appSettings={appSettings}
+                  showFallbackWeightOptions
+                  onSelectMantra={handleSelectLogMantra}
+                  onSaveCustomMantra={handleSaveLogCustomMantra}
+                  onSetPresetWeightMode={handleSetLogPresetWeightMode}
                 />
-              ) : (
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleSheetStep(-1)}
-                    aria-label={strings.logging.decreaseValueAria}
-                    className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
-                  >
-                    <Minus size={20} />
-                  </button>
-
-                  <div className="flex-1 min-w-0">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      value={draftValue}
-                      onChange={(e) =>
-                        handleUpdateDraftValue(
-                          e.target.value.replace(/[^0-9]/g, '')
-                        )
-                      }
-                      placeholder={strings.onboarding3.inputPlaceholder}
-                      aria-label={strings.home.targetSheet.title}
-                      className={`w-full text-center bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] transition-colors ${
-                        draftValue
-                          ? 'text-3xl font-bold text-primary'
-                          : 'text-xs font-medium text-foreground placeholder:text-text-muted'
-                      }`}
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSheetStep(1)}
-                    aria-label={strings.logging.increaseValueAria}
-                    className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
-                  >
-                    <Plus size={20} />
-                  </button>
-                </div>
               )}
 
-              {sheetConversionText && (
-                <p className="text-center text-xs font-medium text-text-muted">
-                  {sheetConversionText}
-                </p>
+              {activePractice === 'naam' ? (
+                <div className="flex flex-col gap-3">
+                  <p className="text-xs text-text-muted leading-relaxed">
+                    {strings.home.targetSheet.multiHelper}
+                  </p>
+
+                  {/* Maala Row */}
+                  <div className="rounded-2xl border border-border-subtle bg-surface-recessed p-3 flex flex-col gap-2.5">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={multiDraftEnabled.maala}
+                      onClick={() =>
+                        setMultiDraftEnabled((prev) => ({
+                          ...prev,
+                          maala: !prev.maala,
+                        }))
+                      }
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left cursor-pointer tactile-focus"
+                    >
+                      <span className="text-sm font-semibold text-foreground">
+                        {strings.home.targetSheet.methodRows.maala}
+                      </span>
+                      <span
+                        className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center ${
+                          multiDraftEnabled.maala
+                            ? 'bg-action-bg justify-end'
+                            : 'bg-surface-muted justify-start'
+                        }`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-surface shadow-sm" />
+                      </span>
+                    </button>
+                    {multiDraftEnabled.maala && (
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = Math.max(
+                              1,
+                              (parseInt(multiDraftValues.maala, 10) || 0) - 1
+                            );
+                            setMultiDraftValues((p) => ({
+                              ...p,
+                              maala: String(next),
+                            }));
+                          }}
+                          aria-label={strings.logging.decreaseValueAria}
+                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                        >
+                          <Minus size={18} />
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={multiDraftValues.maala}
+                          onChange={(e) =>
+                            setMultiDraftValues((p) => ({
+                              ...p,
+                              maala: e.target.value.replace(/[^0-9]/g, ''),
+                            }))
+                          }
+                          aria-label={strings.home.targetSheet.methodRows.maala}
+                          className="flex-1 min-w-0 text-center text-2xl font-bold text-primary bg-transparent border-b-2 border-primary pb-1 outline-none tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next =
+                              (parseInt(multiDraftValues.maala, 10) || 0) + 1;
+                            setMultiDraftValues((p) => ({
+                              ...p,
+                              maala: String(next),
+                            }));
+                          }}
+                          aria-label={strings.logging.increaseValueAria}
+                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                        >
+                          <Plus size={18} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Counter Row */}
+                  <div className="rounded-2xl border border-border-subtle bg-surface-recessed p-3 flex flex-col gap-2.5">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={multiDraftEnabled.counter}
+                      onClick={() =>
+                        setMultiDraftEnabled((prev) => ({
+                          ...prev,
+                          counter: !prev.counter,
+                        }))
+                      }
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left cursor-pointer tactile-focus"
+                    >
+                      <span className="text-sm font-semibold text-foreground">
+                        {strings.home.targetSheet.methodRows.counter}
+                      </span>
+                      <span
+                        className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center ${
+                          multiDraftEnabled.counter
+                            ? 'bg-action-bg justify-end'
+                            : 'bg-surface-muted justify-start'
+                        }`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-surface shadow-sm" />
+                      </span>
+                    </button>
+                    {multiDraftEnabled.counter && (
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = Math.max(
+                              1,
+                              (parseInt(multiDraftValues.counter, 10) || 0) - 100
+                            );
+                            setMultiDraftValues((p) => ({
+                              ...p,
+                              counter: String(next),
+                            }));
+                          }}
+                          aria-label={strings.logging.decreaseValueAria}
+                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                        >
+                          <Minus size={18} />
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={multiDraftValues.counter}
+                          onChange={(e) =>
+                            setMultiDraftValues((p) => ({
+                              ...p,
+                              counter: e.target.value.replace(/[^0-9]/g, ''),
+                            }))
+                          }
+                          aria-label={strings.home.targetSheet.methodRows.counter}
+                          className="flex-1 min-w-0 text-center text-2xl font-bold text-primary bg-transparent border-b-2 border-primary pb-1 outline-none tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next =
+                              (parseInt(multiDraftValues.counter, 10) || 0) + 100;
+                            setMultiDraftValues((p) => ({
+                              ...p,
+                              counter: String(next),
+                            }));
+                          }}
+                          aria-label={strings.logging.increaseValueAria}
+                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                        >
+                          <Plus size={18} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Time Row */}
+                  <div className="rounded-2xl border border-border-subtle bg-surface-recessed p-3 flex flex-col gap-2.5">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={multiDraftEnabled.time}
+                      onClick={() =>
+                        setMultiDraftEnabled((prev) => ({
+                          ...prev,
+                          time: !prev.time,
+                        }))
+                      }
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left cursor-pointer tactile-focus"
+                    >
+                      <span className="text-sm font-semibold text-foreground">
+                        {strings.home.targetSheet.methodRows.time}
+                      </span>
+                      <span
+                        className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center ${
+                          multiDraftEnabled.time
+                            ? 'bg-action-bg justify-end'
+                            : 'bg-surface-muted justify-start'
+                        }`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-surface shadow-sm" />
+                      </span>
+                    </button>
+                    {multiDraftEnabled.time && (
+                      <DurationWheelPicker
+                        valueMinutes={parseInt(multiDraftValues.time, 10) || 0}
+                        onChange={(mins) =>
+                          setMultiDraftValues((p) => ({
+                            ...p,
+                            time: mins <= 0 ? '' : String(mins),
+                          }))
+                        }
+                        ariaLabel={strings.home.targetSheet.methodRows.time}
+                      />
+                    )}
+                  </div>
+
+                  {multiDraftCombinedNaam > 0 && (
+                    <p className="text-center text-xs font-semibold text-accent-text tabular-nums">
+                      {strings.home.targetSheet.combinedPreview(
+                        formatNumber(multiDraftCombinedNaam)
+                      )}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="flex p-1 rounded-2xl bg-surface-muted border border-border-subtle gap-1">
+                    {(['maala', 'naam'] as TargetUnit[]).map((u) => {
+                      const isSelected = draftUnit === u;
+                      return (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => handleSelectTargetUnit(u)}
+                          className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-semibold transition-all active:opacity-80 tactile-focus cursor-pointer ${
+                            isSelected
+                              ? 'bg-action-bg text-action-fg shadow-sm'
+                              : 'text-text-muted hover:text-foreground'
+                          }`}
+                        >
+                          {strings.logging.mantraTargetUnits[u]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleSheetStep(-1)}
+                      aria-label={strings.logging.decreaseValueAria}
+                      className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                    >
+                      <Minus size={20} />
+                    </button>
+
+                    <div className="flex-1 min-w-0">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        value={draftValue}
+                        onChange={(e) =>
+                          handleUpdateDraftValue(
+                            e.target.value.replace(/[^0-9]/g, '')
+                          )
+                        }
+                        placeholder={strings.onboarding3.inputPlaceholder}
+                        aria-label={strings.home.targetSheet.title}
+                        className={`w-full text-center bg-transparent border-b-2 border-primary pb-1.5 outline-none min-h-[48px] transition-colors ${
+                          draftValue
+                            ? 'text-3xl font-bold text-primary'
+                            : 'text-xs font-medium text-foreground placeholder:text-text-muted'
+                        }`}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSheetStep(1)}
+                      aria-label={strings.logging.increaseValueAria}
+                      className="w-12 h-12 min-w-[44px] min-h-[44px] rounded-full bg-surface-muted text-foreground flex items-center justify-center tactile-stepper tactile-focus cursor-pointer shrink-0"
+                    >
+                      <Plus size={20} />
+                    </button>
+                  </div>
+
+                  {sheetConversionText && (
+                    <p className="text-center text-xs font-medium text-text-muted">
+                      {sheetConversionText}
+                    </p>
+                  )}
+                </>
               )}
 
               <p className="text-center text-xs text-text-muted">
@@ -2256,9 +2773,9 @@ export function HomeScreen({
               <button
                 type="button"
                 onClick={handleSaveTarget}
-                disabled={draftNumeric <= 0}
+                disabled={!canSaveTarget}
                 className={`w-full min-h-[50px] py-3 px-6 rounded-full text-sm font-semibold tactile-primary tactile-focus flex items-center justify-center ${
-                  draftNumeric > 0
+                  canSaveTarget
                     ? 'bg-action-bg text-action-fg cursor-pointer'
                     : 'bg-surface-muted text-text-muted cursor-not-allowed pointer-events-none'
                 }`}

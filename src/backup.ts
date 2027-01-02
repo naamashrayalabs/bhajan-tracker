@@ -13,6 +13,8 @@ import {
 } from './mantras';
 import {
   ENTRIES_STORAGE_KEY,
+  MULTI_TARGET_HISTORY_STORAGE_KEY,
+  MULTI_TARGETS_STORAGE_KEY,
   TARGET_HISTORY_STORAGE_KEY,
   TARGET_STORAGE_KEY,
 } from './sadhana';
@@ -28,8 +30,8 @@ import {
   WAKE_UP_WINDOW_STORAGE_KEY,
 } from './wakeUp';
 
-export const BACKUP_APP_ID = 'com.bhajantracker';
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_APP_ID = 'com.naamashrayalabs.bhajantracker';
+export const BACKUP_SCHEMA_VERSION = 2;
 export const BACKUP_PRE_IMPORT_SNAPSHOT_KEY =
   'bhakti_backup_pre_import_snapshot';
 
@@ -38,6 +40,8 @@ export const ALL_BACKUP_KEYS = [
   ENTRIES_STORAGE_KEY,
   TARGET_STORAGE_KEY,
   TARGET_HISTORY_STORAGE_KEY,
+  MULTI_TARGETS_STORAGE_KEY,
+  MULTI_TARGET_HISTORY_STORAGE_KEY,
   SELECTED_MANTRA_STORAGE_KEY,
   CUSTOM_MANTRA_STORAGE_KEY,
   MANTRA_ENTRIES_STORAGE_KEY,
@@ -63,7 +67,7 @@ export type BackupKey = (typeof ALL_BACKUP_KEYS)[number];
 
 export interface BhajanBackupPayload {
   appId: typeof BACKUP_APP_ID;
-  schemaVersion: typeof BACKUP_SCHEMA_VERSION;
+  schemaVersion: number;
   exportedAt: string;
   data: Partial<Record<BackupKey, string>>;
 }
@@ -171,7 +175,7 @@ export function parseAndValidateBackup(
   }
 
   const obj = parsed as Record<string, unknown>;
-  if (obj.appId !== BACKUP_APP_ID) {
+  if (obj.appId !== BACKUP_APP_ID && obj.appId !== 'com.bhajantracker') {
     return { ok: false, error: 'This backup is not from Bhajan Tracker.' };
   }
 

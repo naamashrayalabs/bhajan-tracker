@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Calculator, Hourglass, Minus, Plus, X } from 'lucide-react';
-import { formatNumber, maalaToNaam } from '../sadhana';
+import { formatNumber, maalaToNaam, naamToMaala } from '../sadhana';
 import { useLocalizedStrings } from '../strings';
 
 export type TimerCompletionMethod = 'maala' | 'counter';
@@ -14,6 +14,7 @@ export interface TimerCompletionPayload {
 
 interface TimerCompletionModalProps {
   session: TimerCompletionPayload;
+  naamPerChant?: number;
   onClose: () => void;
   onSave: (method: TimerCompletionMethod, count: number) => void;
 }
@@ -74,9 +75,14 @@ export function formatCompletedElapsed(ms: number): string {
 
 export function TimerCompletionModal({
   session,
+  naamPerChant = 1,
   onClose,
   onSave,
 }: TimerCompletionModalProps) {
+  const safeWeight =
+    Number.isFinite(naamPerChant) && naamPerChant > 1
+      ? Math.min(108, Math.round(naamPerChant))
+      : 1;
   const [method, setMethod] = useState<TimerCompletionMethod>('maala');
   const [maalaStr, setMaalaStr] = useState('1');
   const [counterStr, setCounterStr] = useState('108');
@@ -256,21 +262,49 @@ export function TimerCompletionModal({
             </button>
           </div>
 
-          <p className="text-center text-xs font-medium text-text-muted -mt-1">
+          <p className="text-center text-xs font-medium text-text-muted -mt-1 tabular-nums">
             {method === 'maala'
-              ? copy.maalaCaption(formatNumber(maalaToNaam(currentNum)))
-              : copy.counterCaption}
+              ? safeWeight > 1 && currentNum > 0
+                ? strings.onboarding3.conversionWeightedMaala(
+                    formatNumber(currentNum),
+                    formatNumber(maalaToNaam(currentNum)),
+                    formatNumber(safeWeight),
+                    formatNumber(maalaToNaam(currentNum) * safeWeight),
+                    currentNum === 1,
+                    strings.home.unitNames.naam
+                  )
+                : copy.maalaCaption(formatNumber(maalaToNaam(currentNum)))
+              : safeWeight > 1 && currentNum > 0
+                ? strings.onboarding3.conversionWeightedCounter(
+                    formatNumber(currentNum),
+                    formatNumber(safeWeight),
+                    formatNumber(currentNum * safeWeight),
+                    formatNumber(naamToMaala(currentNum)),
+                    naamToMaala(currentNum) === 1,
+                    strings.home.unitNames.naam,
+                    currentNum === 1
+                  )
+                : copy.counterCaption}
           </p>
         </div>
 
-        {/* D. Primary Action */}
-        <button
-          type="button"
-          onClick={() => onSave(method, currentNum)}
-          className="w-full min-h-[48px] py-3 px-6 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus cursor-pointer flex items-center justify-center"
-        >
-          {copy.saveButton}
-        </button>
+        {/* D. Primary & Quiet Skip Actions */}
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={() => onSave(method, currentNum)}
+            className="w-full min-h-[48px] py-3 px-6 rounded-full bg-action-bg text-action-fg text-sm font-semibold tactile-primary tactile-focus cursor-pointer flex items-center justify-center"
+          >
+            {copy.saveButton}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full min-h-[44px] py-2 px-4 rounded-full text-xs font-medium text-text-muted hover:text-foreground tactile-utility tactile-focus cursor-pointer flex items-center justify-center"
+          >
+            {copy.skipButton}
+          </button>
+        </div>
       </motion.div>
     </motion.div>
   );

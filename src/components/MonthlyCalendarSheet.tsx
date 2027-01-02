@@ -471,7 +471,7 @@ export function MonthlyCalendarSheet({
                   : selectedDayProgress
                     ? formatDateTargetSummary(
                         selectedDayTarget,
-                        selectedDayProgress.completedNaam,
+                        selectedDayProgress.completedChants,
                         selectedDayProgress.completedMaalas,
                         selectedDayProgress.completedMinutes,
                         selectedDayProgress.rawPercent,
@@ -563,18 +563,17 @@ export function MonthlyCalendarSheet({
                               )}
                               {entry.method === 'maala' && (
                                 <span>
-                                  {formatNumber(naamEquivalent(entry))}{' '}
-                                  {countUnitWord}
+                                  {entry.chants &&
+                                  entry.chants > entry.value * 108
+                                    ? `${formatNumber(naamEquivalent(entry))} ${strings.home.unitNames.names}`
+                                    : `${formatNumber(naamEquivalent(entry))} ${countUnitWord}`}
                                 </span>
                               )}
                               {entry.method === 'counter' &&
                                 typeof entry.chants === 'number' &&
                                 entry.chants !== entry.value && (
                                   <span className="whitespace-nowrap">
-                                    {strings.logging.chantsLabel(
-                                      formatNumber(entry.chants),
-                                      entry.chants === 1
-                                    )}
+                                    {formatNumber(entry.chants)} {countUnitWord}
                                   </span>
                                 )}
                               <Edit3 size={14} />
@@ -594,15 +593,12 @@ export function MonthlyCalendarSheet({
                     {formatNumber(selectedBreakdown.totalMaalas)}{' '}
                     {selectedBreakdown.totalMaalas === 1
                       ? strings.home.unitNames.maalaSingular
-                      : strings.home.unitNames.maalaPlural}
-                    {selectedBreakdown.totalChants !== selectedBreakdown.totalNaam
-                      ? ` (${strings.logging.chantsLabel(
-                          formatNumber(selectedBreakdown.totalChants),
-                          selectedBreakdown.totalChants === 1
-                        )})`
-                      : ''}{' '}
-                    · {formatNumber(selectedBreakdown.totalNaam)}{' '}
+                      : strings.home.unitNames.maalaPlural}{' '}
+                    · {formatNumber(selectedBreakdown.totalChants)}{' '}
                     {countUnitWord}
+                    {selectedBreakdown.totalNaam > selectedBreakdown.totalChants
+                      ? ` · ${formatNumber(selectedBreakdown.totalNaam)} ${strings.home.unitNames.names}`
+                      : ''}
                     {selectedBreakdown.totalMinutes > 0
                       ? ` · ${formatDurationHHMM(selectedBreakdown.totalMinutes)}`
                       : ''}

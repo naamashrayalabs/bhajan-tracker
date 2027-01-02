@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "cap:sync:live": "node -e \"const cp=require('node:child_process'); cp.execSync('npx cap sync android',{stdio:'inherit',env:{...process.env,CAP_LIVE_RELOAD_URL:process.env.CAP_LIVE_RELOAD_URL||'http://10.0.2.2:5173'}});\"",
+    "cap:sync:prod": "node -e \"const cp=require('node:child_process'); const env={...process.env}; delete env.CAP_LIVE_RELOAD_URL; cp.execSync('npm run build && npx cap sync android',{stdio:'inherit',env});\""
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
